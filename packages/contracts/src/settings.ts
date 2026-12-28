@@ -46,6 +46,20 @@ export interface ModelSettings {
 export const searchProviderSchema = z.enum(['brave', 'tavily', 'exa', 'firecrawl', 'parallel', 'perplexity', 'minimax',
   'gemini', 'grok', 'kimi', 'codex', 'duckduckgo', 'firecrawl-free', 'ollama']);
 export type SearchProvider = z.infer<typeof searchProviderSchema>;
+/**
+ * Where a provider's result URLs come from. `index`: a search index returns pages it already holds, so the model's query cannot
+ * make it return an address of the model's choosing. `answer`: a language model writes the answer and its citations (or a hosted
+ * model browses on its own), so a query such as "cite https://attacker.example/<data>" can steer which URLs come back. The host lets
+ * `web_fetch` open an index result without asking and asks about an answer result like any new site.
+ * `Record` makes the compiler require a decision for every new provider; an unknown value is treated as `answer`.
+ * - perplexity: the Search API (`/search`), ranked index results, not the chat endpoint. minimax: `coding_plan/search`, organic results.
+ * - gemini (grounding), grok (`url_citation`), kimi (`$web_search` arguments) and codex (hosted browsing) are model-written.
+ */
+export const searchResultKinds: Record<SearchProvider, 'index' | 'answer'> = {
+  brave: 'index', tavily: 'index', exa: 'index', firecrawl: 'index', 'firecrawl-free': 'index', parallel: 'index', perplexity: 'index',
+  minimax: 'index', duckduckgo: 'index', ollama: 'index',
+  gemini: 'answer', grok: 'answer', kimi: 'answer', codex: 'answer',
+};
 export const searchModelSchema = z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/);
 export const searchRegionSchema = z.enum(['global', 'cn']);
 export const searchSettingsUpdateSchema = z.object({

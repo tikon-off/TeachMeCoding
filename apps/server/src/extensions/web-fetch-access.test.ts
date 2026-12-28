@@ -157,13 +157,13 @@ const until = async <T>(check: () => T | undefined | false, what: string): Promi
 const toolText = (m: Message) => m.role === 'toolResult' ? m.content.map((p) => p.type === 'text' ? p.text : '').join('') : '';
 
 /** One unit conversation whose scripted model fetches the given addresses one after another. */
-function setup(urls: string[], options: { search?: SearchService; first?: string } = {}) {
+function setup(urls: string[], options: { search?: Pick<SearchService, 'tools'> & { close?: () => void }; first?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'tmc-fetch-approval-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects), library = new Library(root);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Fetch' }).id;
   const requested: string[] = [], results: string[] = [];
-  const runtime = new TeachingRuntime(learning, syntheticSource, { actions, library, search: options.search, projectDirectory: (s) => projects.root(s),
+  const runtime = new TeachingRuntime(learning, syntheticSource, { actions, library, search: options.search as SearchService | undefined, projectDirectory: (s) => projects.root(s),
     retry: { enabled: false, maxRetries: 0, baseDelayMs: 0 },
     webFetch: { lookup: publicLookup, fetch: async (url) => { requested.push(url.href); return new Response('PAGE-BODY'); } },
     stream: (_m, context) => {
@@ -177,7 +177,7 @@ function setup(urls: string[], options: { search?: SearchService; first?: string
   const submit = (message = 'Read it') => runtime.submit(space.id, session, randomUUID(), { text: message, quote: null, draftRevision: 0 }).run;
   const pending = () => actions.list(space.id, session).find((p) => p.state === 'pending');
   const decide = (p: ActionProposal, decision: 'confirm' | 'reject') => actions.decide(space.id, p.id, { digest: p.digest, decision });
-  const close = async () => { await runtime.close(); await actions.close(); await library.close(); options.search?.close(); data.close(); rmSync(root, { recursive: true, force: true }); };
+  const close = async () => { await runtime.close(); await actions.close(); await library.close(); options.search?.close?.(); data.close(); rmSync(root, { recursive: true, force: true }); };
   return { learning, actions, runtime, space: space.id, session, requested, results, submit, pending, decide, close };
 }
 
@@ -277,6 +277,26 @@ test('a web_search result opens only as the exact page the search returned; anot
   } finally { await t.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
+/** A web_search tool that reports one result from the given provider, the way the real service records it. */
+const searchFrom = (provider: string) => ({ tools: async () => [{ name: 'web_search', label: 'Web search', description: 'fixture',
+  parameters: { type: 'object', properties: { query: { type: 'string' } }, additionalProperties: false } as never,
+  execute: async () => ({ content: [{ type: 'text' as const, text: '{}' }], details: { sources: [{ kind: 'web', provider, title: 'R', url: 'https://found.example/doc', capturedAt: 1, hash: 'h' }] } }) }] });
+
+test('a result from an index search opens as the exact page; a result written by a language model, or by an unknown provider, asks like any new site', async () => {
+  for (const [provider, opens] of [['brave', true], ['tavily', true], ['duckduckgo', true], ['perplexity', true], ['minimax', true], ['gemini', false], ['grok', false], ['kimi', false], ['codex', false], ['made-up-provider', false]] as const) {
+    const t = setup(['search:query', 'https://found.example/doc'], { search: searchFrom(provider) });
+    try {
+      const run = t.submit();
+      if (opens) { await t.runtime.idle(run.id); assert.deepEqual(t.requested, ['https://found.example/doc'], `${provider} results open`); assert.equal(t.pending(), undefined); }
+      else {
+        const proposal = await until(t.pending, `a card for a ${provider} result`);
+        assert.equal(proposal.action.kind === 'fetch' && proposal.action.url, 'https://found.example/doc'); assert.deepEqual(t.requested, []);
+        t.decide(proposal, 'reject'); await t.runtime.idle(run.id);
+      }
+    } finally { await t.close(); }
+  }
+});
+
 test('text the model wrote into an intake question never counts as typed by the learner; what the learner wrote in an answer does', async () => {
   const root = mkdtempSync(join(tmpdir(), 'tmc-fetch-intake-')), data = openDataDirectory(root);
   const learning = new Learning(data.db);
@@ -317,12 +337,13 @@ test('the conversation\'s auto-run switch also covers web pages', async () => {
   } finally { await t.close(); }
 });
 
-test('a background task may open the exact pages its own search returned, not other pages on their sites, what a fetched page named or another run found', () => {
+test('a background task may open the exact pages its own search returned, not other pages on their sites, results written by a language model, what a fetched page named or another run found', () => {
   const db = new Database(':memory:'); migrate(db); db.pragma('foreign_keys = OFF'); // Only the manifest rows matter here.
   const add = (run: string, request: number, sources: object[]) => db.prepare('INSERT INTO task_manifests VALUES (?,?,?,?)')
     .run('space', run, request, JSON.stringify({ toolSources: [{ callId: 'c', sources, retention: 'body omitted' }] }));
   add('task', 1, [{ kind: 'web', provider: 'tavily', url: 'https://found.example/doc?a=1#frag' }, { kind: 'web', provider: 'web_fetch', url: 'https://fetched.example/page' },
-    { kind: 'reference-lesson', id: 'u', revision: 1 }, { kind: 'web', provider: 'tavily', url: 'https://user@trick.example/' }]);
+    { kind: 'reference-lesson', id: 'u', revision: 1 }, { kind: 'web', provider: 'tavily', url: 'https://user@trick.example/' },
+    ...['gemini', 'grok', 'kimi', 'codex', 'made-up-provider'].map((provider) => ({ kind: 'web', provider, url: `https://${provider}.example/answer` }))]);
   add('other-task', 1, [{ kind: 'web', provider: 'brave', url: 'https://elsewhere.example/' }]);
   assert.deepEqual([...runSearchPages(db, 'task_manifests', 'space', 'task')], ['https://found.example/doc?a=1']);
   assert.deepEqual([...runSearchPages(db, 'task_manifests', 'space', 'missing')], []);

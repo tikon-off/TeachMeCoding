@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { searchProviderSchema, type ActionProposal, type QuestionRound } from '@teach-me-coding/contracts';
+import { searchResultKinds, type ActionProposal, type QuestionRound } from '@teach-me-coding/contracts';
 import { answerMessage } from '../modules/intake.js';
 
 /**
@@ -58,7 +58,7 @@ export const pageOf = (url: URL) => { const page = new URL(url.href); page.hash 
 export interface Allowed { sites: Set<string>; pages: Set<string> }
 
 /**
- * Search results allow the exact page the search returned, not its site. A result is something the search engine indexed
+ * Index search results allow the exact page the search returned, not its site. A result is something the search engine indexed
  * before the model wrote anything, so it cannot carry the learner's data; a new path or query on the same site can
  * (`webhook.site/<token>?d=<data>` is a first result for "webhook.site").
  */
@@ -66,8 +66,10 @@ function resultPages(rows: { value: string }[]): Set<string> {
   const pages = new Set<string>();
   for (const row of rows) {
     const source = JSON.parse(row.value) as { kind?: unknown; provider?: unknown; url?: unknown };
-    // Only results of a search provider count: `web_fetch` provenance (a page that was read) never allows anything.
-    if (source.kind !== 'web' || typeof source.url !== 'string' || !searchProviderSchema.safeParse(source.provider).success) continue;
+    // Only results of an index search count: `web_fetch` provenance (a page that was read) and answers written by a language
+    // model (gemini, grok, kimi, codex) never allow anything, and neither does a provider the host does not know.
+    if (source.kind !== 'web' || typeof source.url !== 'string' || typeof source.provider !== 'string'
+      || !Object.hasOwn(searchResultKinds, source.provider) || searchResultKinds[source.provider as keyof typeof searchResultKinds] !== 'index') continue;
     try { const url = new URL(source.url); if (!url.username && !url.password) pages.add(pageOf(url)); } catch { /* Not an address. */ }
   }
   return pages;
