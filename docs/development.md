@@ -1,7 +1,5 @@
 # Development guide
 
-English · [简体中文](development.zh.md)
-
 This guide explains how to set up a development environment and run tests. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the contribution process and conventions, and [Architecture](architecture.md) for the internal design.
 
 ## Requirements

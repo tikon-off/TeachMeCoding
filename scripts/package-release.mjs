@@ -20,8 +20,8 @@ try {
   // dependencies built for the packager's operating system and architecture.
   for (const path of [
     'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.node-version', '.env.example',
-    'LICENSE', 'README.md', 'README.zh.md', 'SECURITY.md', 'SECURITY.zh.md',
-    'CONTRIBUTING.md', 'CONTRIBUTING.zh.md', 'AGENTS.md', 'AGENTS.zh.md', 'docs', 'patches',
+    'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'README.md', 'SECURITY.md',
+    'CONTRIBUTING.md', 'AGENTS.md', 'docs', 'patches',
     'scripts/server.mjs', 'apps/server/package.json', 'apps/server/dist',
     'apps/web/package.json', 'apps/web/dist', 'apps/web/public/icon.svg',
     'packages/contracts/package.json', 'packages/contracts/dist',

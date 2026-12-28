@@ -1,7 +1,5 @@
 # Architecture
 
-English · [简体中文](architecture.zh.md)
-
 This guide describes TeachMeCoding's components, how its Agents run, and the boundaries of local execution. It is intended for contributors who want to understand or modify the internals. See [SECURITY.md](../SECURITY.md) for a summary of the security model and [Configuration](configuration.md) for configuration options.
 
 ## Overview

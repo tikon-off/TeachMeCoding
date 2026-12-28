@@ -1,7 +1,5 @@
 # Contributing UI translations
 
-English · [简体中文](translating.zh.md)
-
 The UI currently supports English (`en`) and Simplified Chinese (`zh-CN`). English is the canonical source and runtime fallback language. Resources ship with the application build and do not depend on an online translation platform. Translations are reviewed through ordinary Git branches and Pull Requests; dictionaries are not written back at runtime.
 
 ## Translation scope
