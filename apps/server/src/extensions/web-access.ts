@@ -14,16 +14,15 @@ import { searchProviderSchema, type ActionProposal } from '@teach-me-coding/cont
  */
 
 /**
- * Documentation sites that need no question. Each is an exact host (no subdomains), listed because the sites are run by
- * the project they document or by a package registry, and a request to them is not visible to a third party who could
- * read it as a message: nobody can run a page on them that logs other people's requests.
- * - docs.python.org, nodejs.org, doc.rust-lang.org, docs.rs, go.dev, pkg.go.dev, react.dev, typescriptlang.org,
- *   docs.oracle.com, en.cppreference.com, developer.mozilla.org: the official documentation of the languages and platforms the lessons teach.
- * - pypi.org and npmjs.com: package registries; a package page is not an address whose logs the package author can read.
+ * Documentation sites that need no question. Each is an exact host (no subdomains). The test for listing one: whoever can
+ * publish content there cannot also read the requests that other people make to it, so an address sent to it reaches no one.
+ * - docs.python.org, nodejs.org, doc.rust-lang.org, docs.rs, go.dev, pkg.go.dev, react.dev, typescriptlang.org, docs.oracle.com,
+ *   en.cppreference.com, developer.mozilla.org: official documentation of the languages and platforms the lessons teach.
+ * - pypi.org and npmjs.com: package registries; a package author sees download counts, not page requests.
  * - github.com and raw.githubusercontent.com: where most libraries keep their README and source. Anyone can publish files
- *   there, but GitHub gives no request log to the owner of a repository, so an address pointing at an attacker's repository
- *   reaches no one. Gists (gist.github.com) and GitHub Pages sites (`*.github.io`) are other hosts and are not listed.
- * The www and bare forms of a site are both listed where the site redirects from one to the other.
+ *   there, but GitHub gives repository owners no request log. Gists (gist.github.com) and GitHub Pages (`*.github.io`) are
+ *   other hosts and are not listed.
+ * The bare and `www.` forms are both listed where a site redirects from one to the other, because a redirect is checked as a new request.
  */
 export const documentationHosts: readonly string[] = [
   'docs.python.org', 'developer.mozilla.org', 'nodejs.org', 'doc.rust-lang.org', 'docs.rs', 'docs.oracle.com',
