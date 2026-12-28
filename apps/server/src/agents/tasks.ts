@@ -25,7 +25,7 @@ export function createTask(learning: Learning, input: FrozenContext, taskId: str
   }
   if (input.scenario === 'evaluation') {
     let artifact: ReturnType<typeof evaluationArtifactSchema.parse> | undefined;
-    return { tools: [{ name: 'submit_evaluation', label: 'Evaluate fixed answers', description: 'Evaluate the immutable submitted answers against the private rubric. Omitted mastered, concerns, evidence and toVerify arrays default to empty arrays. Static reasoning and fixtures never prove executed code correctness.',
+    return { tools: [{ name: 'submit_evaluation', label: 'Evaluate submitted answers', description: 'Evaluate the immutable submitted answers against the private rubric. Omitted mastered, concerns, evidence and toVerify arrays default to empty arrays. Static reasoning and fixtures never prove executed code correctness.',
       parameters: Type.Unsafe<ReturnType<typeof evaluationArtifactSchema.parse>>(JSON.parse(JSON.stringify(evaluationArtifactSchema.toJSONSchema({ io: 'input' })))),
       async execute(_id, args) {
         artifact = evaluationArtifactSchema.parse(args);
@@ -38,7 +38,7 @@ export function createTask(learning: Learning, input: FrozenContext, taskId: str
   }
   let lesson: ReturnType<typeof lessonSubmissionSchema.parse> | undefined;
   const references = createLessonReadTools(learning, input);
-  return { tools: [...references.tools, { name: 'submit_lesson', label: 'Generate lesson', description: 'Submit the complete lesson as a title and Markdown content, written for the learner described in the requirement so they come away understanding it, not as an API reference or source walkthrough. The title is displayed separately; start the content with the introduction. First courseware publishes after normal completion; replacing existing courseware stages a proposal requiring explicit user acceptance. Do not supply block or heading IDs. Put an optional file name on the opening fence line, e.g. ```python file=demo.py. Optional > [!TIP] / > [!WARNING] callouts and ::::practice containers with :::hint / :::solution; none are mandatory. You did not run the code: describe results as expectations. Does not mark assessments passed.',
+  return { tools: [...references.tools, { name: 'submit_lesson', label: 'Generate lesson', description: 'Submit the complete lesson as a title and Markdown content, written for the learner described in the requirement so they come away understanding it, not as an API reference or source walkthrough. The title is displayed separately; start the content with the introduction. The first lesson publishes after normal completion; replacing an existing lesson stages a proposal requiring explicit user acceptance. Do not supply block or heading IDs. Put an optional file name on the opening fence line, e.g. ```python file=demo.py. Optional > [!TIP] / > [!WARNING] callouts and ::::practice containers with :::hint / :::solution; none are mandatory. You did not run the code: describe results as expectations. Does not mark assessments passed.',
     parameters: Type.Unsafe<ReturnType<typeof lessonSubmissionSchema.parse>>(JSON.parse(JSON.stringify(lessonSubmissionSchema.toJSONSchema()))),
     async execute(_id, args) {
       lesson = lessonSubmissionSchema.parse(args);

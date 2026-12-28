@@ -228,7 +228,7 @@ export class TeachingRuntime {
       if (previous.kind === 'lesson') {
         const frozen = JSON.parse(old.input) as FrozenContext;
         if (!frozen.lessonRefs) throw new BusinessError(409, { code: 'LESSON_RETRY_REFERENCES_MISSING' });
-        // Only consumed lesson bodies are dependencies. Unread courseware can
+        // Only consumed lesson bodies are dependencies. Unread lessons can
         // change without invalidating an otherwise reproducible retry.
         const refs = this.learning.db.prepare(`SELECT DISTINCT json_extract(s.value,'$.id') AS unitId,json_extract(s.value,'$.revision') AS revision
           FROM task_manifests m,json_each(m.value,'$.toolSources') t,json_each(t.value,'$.sources') s

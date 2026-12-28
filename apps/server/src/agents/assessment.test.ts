@@ -25,7 +25,7 @@ test('private rubric is separated from public unit, tutor context and task event
     if (tutor) {
       const value = JSON.stringify(context);
       assert.match(value, /Explain where the arguments come from/); assert.doesNotMatch(value, /PRIVATE-RUBRIC/);
-      assert.match(value, /<assessment>/);
+      assert.match(value, /give only hints/);
       return response(reply([{ type: 'text', text: 'Think about what the caller passes in.' }]));
     }
     if (context.messages.at(-1)?.role !== 'toolResult') {

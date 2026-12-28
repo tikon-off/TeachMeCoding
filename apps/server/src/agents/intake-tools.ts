@@ -9,7 +9,7 @@ export function createIntakeTools(learning: Learning, input: FrozenContext, runI
   let draft: ReturnType<typeof requirementSchema.parse> | undefined, questions: QuestionRound | undefined, research: ResearchInput | undefined;
   return {
     tools: [
-      { name: 'ask_user_question', label: 'Confirm learning needs',
+      { name: 'ask_user_question', label: 'Confirm learning requirements',
         description: 'Stage one round of questions. Each question asks about exactly one thing, with 2–4 distinct options that answer that one thing, never combinations of several attributes. Include only independent questions needed now; ask follow-ups that depend on an answer in a later round. The host always allows custom text. End this run normally to publish them; an answer starts a new run. Never ask for information already provided.',
         parameters: Type.Unsafe(JSON.parse(JSON.stringify(questionInputSchema.toJSONSchema()))),
         async execute(_id, args) {
@@ -25,7 +25,7 @@ export function createIntakeTools(learning: Learning, input: FrozenContext, runI
           return { content: [{ type: 'text', text: 'The Markdown research notes are staged and will be published when this turn ends normally.' }], details: {} };
         } },
       { name: 'submit_requirement_draft', label: 'Draft the requirement',
-        description: 'Write the complete editable learning-requirement table as rows of question and answer. Choose useful questions from the conversation; there is no fixed checklist, required wording, category or separate version field. Preserve the user’s answers, goals, important preferences and corrections in their own words and concrete details, without inventing missing information. Do not present your own inferences or suggestions as the user’s answers, or add rows only for the user to fill in. The host associates the whole table with its research document; do not supply IDs, references or row metadata. Update that document when it no longer supports the agreed learning needs. A later call replaces the staged table. Never confirms the requirement for the user.',
+        description: 'Write the complete editable learning-requirement table as rows of question and answer. Choose useful questions from the conversation; there is no fixed checklist, required wording, category or separate version field. Preserve the user’s answers, goals, important preferences and corrections in their own words and concrete details, without inventing missing information. Do not present your own inferences or suggestions as the user’s answers, or add rows only for the user to fill in. The host associates the whole table with its research document; do not supply IDs, references or row metadata. Update that document when it no longer supports the agreed learning requirements. A later call replaces the staged table. Never confirms the requirement for the user.',
         parameters: Type.Unsafe(JSON.parse(JSON.stringify(requirementSchema.toJSONSchema()))),
         async execute(_id, args) {
           draft = requirementSchema.parse(args);
