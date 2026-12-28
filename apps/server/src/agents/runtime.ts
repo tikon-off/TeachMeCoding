@@ -213,7 +213,7 @@ export class TeachingRuntime {
       this.emit(space, id, { type: 'state', state: 'pending', error: null });
       return id;
     });
-    this.launch(space, id, '完成本次独立任务，并通过当前任务工具提交结构化产物。');
+    this.launch(space, id, 'Complete this standalone task and submit the structured result through the current task tool.');
     return this.get(space, id);
   }
   retryTask(space: string, previousId: string, key: string): AgentRun {
@@ -243,7 +243,7 @@ export class TeachingRuntime {
       this.emit(space, id, { type: 'state', state: 'pending', error: null });
       return id;
     });
-    this.launch(space, id, '重试固定输入的独立任务，并提交结构化产物。');
+    this.launch(space, id, 'Retry the standalone task with its fixed input and submit the structured result.');
     return this.get(space, id);
   }
   createSpace(key: string, raw: unknown) {
@@ -263,7 +263,7 @@ export class TeachingRuntime {
   plan(space: string, key: string, raw: unknown): RunSubmission {
     const input = saveRequirementSchema.parse(raw);
     if (this.closing || !this.available) throw this.modelUnavailable();
-    const text = '请根据已确认需求生成完整学习路线，调用路线工具提交阶段、单元及安排说明。';
+    const text = 'Generate the complete learning route from the confirmed requirement. Use the route tools to submit the stages, units and the arrangement rationale.';
     const id = this.learning.once(key, `plan:${space}`, input, () => {
       this.learning.saveRequirement(space, { ...input, confirmed: true });
       const session = this.learning.space(space).sessions.find((s) => s.scope === 'route')!;
@@ -532,7 +532,7 @@ export class TeachingRuntime {
       const saved = restoreAgentSession(this.learning.db, space, frozen.sessionId, id, cwd);
       const approvalSession = frozen.sessionId ?? frozen.approvalSessionId;
       const yolo = approvalSession && this.learning.sessionSettings(space, approvalSession).yolo;
-      const approvalPrompt = yolo ? '<approval_mode>当前会话已开启 YOLO。仍通过现有工具提交产物；正常完成后宿主会自动接受需求、路线、课件、文件修改和学习结论，无需请求用户点击审批。此模式覆盖默认的人工确认要求，但不代表已执行成功，不绕过版本、归属、写入或测评校验。澄清问题仍需用户真实回答，不能编造答案。</approval_mode>' : '';
+      const approvalPrompt = yolo ? '<approval_mode>YOLO is on for this conversation. Keep submitting results through the existing tools; after a normal finish the host automatically accepts the requirement, route, lesson, file changes and learning conclusions, so do not ask the user to click for approval. This mode overrides the default manual-confirmation requirement, but it does not mean anything was executed successfully, and it does not bypass version, ownership, write or assessment checks. Clarifying questions still need the user\'s real answer; never make one up.</approval_mode>' : '';
       const compiled = compileRequest(frozen, saved.history, [], prepared.declarations, `${skills?.prompt ?? ''}${approvalPrompt}`);
       for (const message of compiled.messages.slice(2)) saved.manager.appendMessage(message);
       // The current frozen business baseline replaces the previous baseline, not

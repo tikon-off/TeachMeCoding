@@ -3,8 +3,8 @@
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 
-// 96 网格：底座圆角 96/φ³；气泡宽 96/φ；提示符高 22.66、> 宽 14、间距与笔画 5.35、_ 长 22.66。
-// 与 public/icon.svg 保持同一份几何。
+// 96 grid: base corner radius 96/φ³; bubble width 96/φ; prompt height 22.66, > width 14, spacing and stroke 5.35, _ length 22.66.
+// Keeps the same geometry as public/icon.svg.
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg

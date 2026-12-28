@@ -4,13 +4,13 @@ import Database from 'better-sqlite3';
 const legacyRequirement = (value: string, intake: string) => `json_object('rows', json((
   SELECT json_group_array(json_object('question', field.key, 'answer', field.value))
   FROM json_each(json_object(
-    '学习目标', json_extract(${value}, '$.goal'),
-    '已有基础', json_extract(${value}, '$.background'),
-    '期望达成', json_extract(${value}, '$.outcome'),
-    '时间安排', json_extract(${value}, '$.schedule'),
-    '学习对象', json_extract(${intake}, '$.target.name'),
-    '适用版本', json_extract(${intake}, '$.target.version'),
-    '学习范围', json_extract(${intake}, '$.target.scope')
+    'Learning goal', json_extract(${value}, '$.goal'),
+    'Existing background', json_extract(${value}, '$.background'),
+    'Desired outcome', json_extract(${value}, '$.outcome'),
+    'Schedule', json_extract(${value}, '$.schedule'),
+    'Learning target', json_extract(${intake}, '$.target.name'),
+    'Applicable version', json_extract(${intake}, '$.target.version'),
+    'Learning scope', json_extract(${intake}, '$.target.scope')
   )) AS field WHERE field.value IS NOT NULL AND trim(field.value) != ''
 )))`;
 

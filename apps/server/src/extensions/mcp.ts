@@ -71,12 +71,12 @@ export class McpService {
           execute: async (_id, args, signal, onUpdate) => {
             try {
               const result = await client.callTool(tool.name, args as Record<string, unknown>, { signal, timeoutMs: (config.timeout ?? 60) * 1000,
-                onProgress: (progress) => onUpdate?.({ content: [{ type: 'text', text: progress.message ?? 'MCP 工具正在执行。' }], details: {} }) });
+                onProgress: (progress) => onUpdate?.({ content: [{ type: 'text', text: progress.message ?? 'The MCP tool is running.' }], details: {} }) });
               return { content: toLlmContent(result), ...(result.structuredContent ? { structuredContent: JSON.parse(JSON.stringify(result.structuredContent)) } : {}),
                 isError: result.isError === true, details: { sources: [{ kind: 'mcp', server: name, tool: tool.name }] } };
             } catch {
               // Never copy transport error bodies, headers, env or stderr into a transcript.
-              throw new Error(signal?.aborted ? 'MCP 调用已取消。' : `MCP ${name}/${tool.name} 调用失败，请检查服务器连接。`);
+              throw new Error(signal?.aborted ? 'The MCP call was cancelled.' : `MCP ${name}/${tool.name} call failed; check the server connection.`);
             }
           },
         }));

@@ -16,7 +16,7 @@ export function createRouteTools(current: RouteContent | null, progress: readonl
   if (current === null) {
     let submitted: RouteContent | undefined;
     return { tools: [{
-      name: 'submit_route', label: '提交完整学习路线',
+      name: 'submit_route', label: 'Submit full learning route',
       description: 'Submit the complete initial learning route in one call. Nest units inside stages; array order is learning order. Write each unit summary for the learner in one or two plain sentences: what it helps them do and why it comes at this point, not a list of APIs. Goals describe what the learner will be able to do and check. Summary, goals and the planning rationale note are optional. Do not provide IDs or position numbers; the host creates identities and associations. This only stages the route; successful completion saves and displays it.',
       parameters: Type.Unsafe(JSON.parse(JSON.stringify(routeSubmissionSchema.toJSONSchema()))),
       async execute(_id, args) {
@@ -62,21 +62,21 @@ export function createRouteTools(current: RouteContent | null, progress: readonl
     };
   }
   const tools = [
-    tool('add_route_stage', '添加学习阶段', 'Add one stage. The host returns its stageId; do not invent IDs.',
+    tool('add_route_stage', 'Add learning stage', 'Add one stage. The host returns its stageId; do not invent IDs.',
       z.object({ title: stageSchema.shape.title, position }).strict(), (args) => {
         const at = index(args.position, draft.stages.length, draft.stages.length);
         const value = { id: randomUUID(), title: args.title, units: [] };
         draft.stages.splice(at, 0, value);
         return { stageId: value.id, title: value.title };
       }),
-    tool('add_route_unit', '添加学习单元', 'Add one unit to a stage. Copy stageId from the route or tool result. Summary and goals are optional; write the summary for the learner (what it helps with, why here) and goals they can check; avoid filler and API lists. The host returns unitId.',
+    tool('add_route_unit', 'Add learning unit', 'Add one unit to a stage. Copy stageId from the route or tool result. Summary and goals are optional; write the summary for the learner (what it helps with, why here) and goals they can check; avoid filler and API lists. The host returns unitId.',
       unitContent.partial({ summary: true, goals: true }).extend({ stageId: idSchema, position }).strict(), (args) => {
         const parent = stage(args.stageId), at = index(args.position, parent.units.length, parent.units.length);
         const value = { id: randomUUID(), title: args.title, summary: args.summary ?? '', goals: args.goals ?? [] };
         parent.units.splice(at, 0, value);
         return { stageId: parent.id, unitId: value.id, title: value.title };
       }),
-    tool('update_route_stage', '调整学习阶段', 'Rename or reorder one stage, retaining its ID and units. Omit fields that should stay unchanged.',
+    tool('update_route_stage', 'Adjust learning stage', 'Rename or reorder one stage, retaining its ID and units. Omit fields that should stay unchanged.',
       z.object({ stageId: idSchema, title: stageSchema.shape.title.optional(), position }).strict(), (args) => {
         const value = stage(args.stageId), previous = draft.stages.indexOf(value);
         const at = index(args.position, previous, draft.stages.length - 1);
@@ -84,7 +84,7 @@ export function createRouteTools(current: RouteContent | null, progress: readonl
         draft.stages.splice(previous, 1); draft.stages.splice(at, 0, value);
         return { stageId: value.id, title: value.title };
       }),
-    tool('update_route_unit', '调整学习单元', 'Edit or move one unit, retaining its ID and learning records. Started or active units retain their goals: only correct title/summary wording or move them; put new teaching objectives in supplemental units. Unstarted units can be retargeted. Omit fields that should stay unchanged.',
+    tool('update_route_unit', 'Adjust learning unit', 'Edit or move one unit, retaining its ID and learning records. Started or active units retain their goals: only correct title/summary wording or move them; put new teaching objectives in supplemental units. Unstarted units can be retargeted. Omit fields that should stay unchanged.',
       unitContent.partial().extend({ unitId: idSchema, stageId: idSchema.optional(), position }).strict(), (args) => {
         const { parent, value } = unit(args.unitId), target = args.stageId ? stage(args.stageId) : parent;
         const previous = parent.units.indexOf(value), length = target.units.length - (target === parent ? 1 : 0);
@@ -98,21 +98,21 @@ export function createRouteTools(current: RouteContent | null, progress: readonl
         parent.units.splice(previous, 1); target.units.splice(at, 0, value);
         return { stageId: target.id, unitId: value.id, title: value.title };
       }),
-    tool('remove_route_unit', '移除未开始单元', 'Remove a unit with no saved learning activity or active task, including an unstarted unit from the applied route. Started or active units cannot be removed; move them or add supplements instead. Empty sessions or blank drafts alone do not count as learning.',
+    tool('remove_route_unit', 'Remove unstarted unit', 'Remove a unit with no saved learning activity or active task, including an unstarted unit from the applied route. Started or active units cannot be removed; move them or add supplements instead. Empty sessions or blank drafts alone do not count as learning.',
       z.object({ unitId: idSchema }).strict(), (args) => {
         const { parent, value } = unit(args.unitId);
         if (protectedUnits.has(value.id)) throw new Error('Started or active units cannot be removed; move the unit or add supplements instead.');
         parent.units.splice(parent.units.indexOf(value), 1);
         return { removed: value.id };
       }),
-    tool('remove_route_stage', '移除空阶段', 'Remove an empty stage. Move its units first; this never removes units implicitly.',
+    tool('remove_route_stage', 'Remove empty stage', 'Remove an empty stage. Move its units first; this never removes units implicitly.',
       z.object({ stageId: idSchema }).strict(), (args) => {
         const value = stage(args.stageId);
         if (value.units.length) throw new Error('Move or remove the stage’s units before removing this stage.');
         draft.stages.splice(draft.stages.indexOf(value), 1);
         return { removed: value.id };
       }),
-    tool('submit_route_proposal', '提交路线调整', 'Submit the assembled adjustment for user confirmation, without repeating the whole route. The optional note replaces the route’s arrangement rationale; write it for the learner about the adjusted route. Every stage must contain a unit. Actual content or order changes after submission require resubmission; unchanged updates do not.',
+    tool('submit_route_proposal', 'Submit route adjustment', 'Submit the assembled adjustment for user confirmation, without repeating the whole route. The optional note replaces the route’s arrangement rationale; write it for the learner about the adjusted route. Every stage must contain a unit. Actual content or order changes after submission require resubmission; unchanged updates do not.',
       z.object({ note: routeContentSchema.shape.note.optional() }).strict(), (args) => {
         submitted = routeContentSchema.parse({ ...draft, note: args.note ?? '' });
         return { status: 'staged', stages: submitted.stages.length, units: submitted.stages.reduce((n, stage) => n + stage.units.length, 0),

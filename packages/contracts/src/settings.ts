@@ -55,7 +55,7 @@ export const searchSettingsUpdateSchema = z.object({
   apiKey: z.string().trim().max(4096).regex(/^[^\r\n]*$/).optional(),
   model: searchModelSchema.optional(),
   region: searchRegionSchema.optional(),
-}).strict().refine((value) => Object.keys(value).length > 0, '至少提供一个设置字段。');
+}).strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one setting field.');
 export interface SearchSettings {
   enabled: boolean;
   provider: SearchProvider;
@@ -114,7 +114,7 @@ export const mcpServerSchema = z.object({
     ctx.addIssue({ code: 'custom', message: 'Configure either stdio command/args/env/cwd or HTTP url/headers.' });
   }
 });
-const mcpServerNameSchema = z.string().regex(/^[a-zA-Z0-9_-]+$/, '服务器名称只能包含字母、数字、下划线和连字符。');
+const mcpServerNameSchema = z.string().regex(/^[a-zA-Z0-9_-]+$/, 'The server name may contain only letters, digits, underscores and hyphens.');
 export const mcpServerEntrySchema = z.object({ name: mcpServerNameSchema, configuration: mcpServerSchema }).strict();
 export const mcpConfigurationSchema = z.object({
   mcpServers: z.record(mcpServerNameSchema, mcpServerSchema),
@@ -133,7 +133,7 @@ export const skillConfigurationSchema = z.object({
 }).strict();
 export type SkillConfiguration = z.infer<typeof skillConfigurationSchema>;
 export const skillInstallSchema = z.object({ source: z.string().trim().min(1),
-  skill: z.string().trim().min(1).refine((name) => !name.startsWith('-'), '技能名称不能是命令选项。').optional(),
+  skill: z.string().trim().min(1).refine((name) => !name.startsWith('-'), 'A skill name cannot be a command option.').optional(),
 }).strict();
 export const skillPathSchema = z.object({ filePath: z.string().min(1) }).strict();
 export const skillLocalSchema = z.object({ path: z.string().trim().min(1) }).strict();

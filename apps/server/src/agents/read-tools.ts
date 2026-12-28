@@ -53,7 +53,7 @@ export function readTools(cwd: string): AgentTool[] {
   const lsSchema = Type.Object({ path: pathSchema, offset: offsetSchema });
   const findSchema = Type.Object({ path: pathSchema, pattern: Type.Optional(Type.String({ maxLength: 200 })), offset: offsetSchema });
   const grepSchema = Type.Object({ path: pathSchema, pattern: Type.String({ minLength: 1, maxLength: 200 }), offset: offsetSchema });
-  const tools: AgentTool[] = [{ name: 'read', label: '读取文件', description: `Read a byte page (UTF-8, with base64 for NUL/binary pages). UTF-8 offsets inside a character align back; page ends stop before split characters. A tiny limit serves the first complete character (at most max(limit, 4) bytes). Use returned nextOffset, not requested offset + limit, to continue; source.range reports actual served bytes. Default cwd: ${cwd}. Version is observed at actual read time; changed files have new versions.`,
+  const tools: AgentTool[] = [{ name: 'read', label: 'Read file', description: `Read a byte page (UTF-8, with base64 for NUL/binary pages). UTF-8 offsets inside a character align back; page ends stop before split characters. A tiny limit serves the first complete character (at most max(limit, 4) bytes). Use returned nextOffset, not requested offset + limit, to continue; source.range reports actual served bytes. Default cwd: ${cwd}. Version is observed at actual read time; changed files have new versions.`,
     parameters: readSchema,
     async execute(_id, raw, signal) {
       const args = raw as { path: string; offset?: number; limit?: number }; // Validated by Pi against parameters.

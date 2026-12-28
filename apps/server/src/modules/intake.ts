@@ -88,7 +88,7 @@ export class Intake {
         || (!a.optionIds.length && !a.customText) || (!q.multiple && a.optionIds.length + Number(!!a.customText) !== 1)) {
         throw new BusinessError(422, { code: 'INVALID_ANSWER_OPTIONS' });
       }
-      return `${q.prompt}\n${[...a.optionIds.map((id) => q.options.find((o) => o.id === id)!.label), ...(a.customText ? [a.customText] : [])].join('；')}`;
+      return `${q.prompt}\n${[...a.optionIds.map((id) => q.options.find((o) => o.id === id)!.label), ...(a.customText ? [a.customText] : [])].join('; ')}`;
     });
     this.db.prepare('UPDATE intake_questions SET value=? WHERE space_id=? AND id=?').run(JSON.stringify({ ...round, state: 'answered', answers }), space, roundId);
     return lines.join('\n\n');
