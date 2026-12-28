@@ -59,7 +59,7 @@ test('unicode lookalikes, invisible characters and encodings never pass', () => 
     '\uff4c\uff53', // fullwidth "ls"
     'ls\u00a0-la', // no-break space is not a Bash separator: one odd word
     'ls\u2003-la', 'ls\u200b', 'ls\u200d', 'ls\ufeff', '\u202els', 'ls \u202e', 'ls \u037e', 'ls \uff1b rm x', 'ls \uff06\uff06 rm x', 'ls \u2028rm x', 'ls \u0085rm x',
-    'c\u0430t file', // Cyrillic "а"
+    'c\u0430t file', // Cyrillic a, U+0430
     'cat fil\u0435', 'ls caf\u00e9', 'cat \u{1f600}', 'ls \u0000', 'ls \u001b[31m', 'ls \u007f', 'ls \u0080',
     "grep '\u0430' file", 'git l\u043eg', 'find . -nam\u0435 x', 'ls \udc80',
   ]) assert.equal(isReadOnlyCommand(command), false, JSON.stringify(command));
