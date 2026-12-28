@@ -57,6 +57,8 @@ try {
   assert.equal(adjustment.proposals.at(-1)!.state, 'pending');
   assert.match(adjustment.proposals.at(-1)!.content.note, /predict first, then verify/i);
   assert.deepEqual(adjustment.proposals.at(-1)!.content.stages, w.route.content.stages);
+  // A pending route proposal blocks lesson generation, so the learner declines it before the lesson is written.
+  learning.rejectProposal(space.id, adjustment.proposals.at(-1)!.id, {});
   const unit = learning.space(space.id).route.content!.stages[0]!.units[0]!.id;
   const lesson = runtime.generate(space.id, unit, randomUUID(), { kind: 'lesson', revision: 0 }); await runtime.idle(lesson.id);
   const final = runtime.get(space.id, lesson.id); console.log(JSON.stringify({ scenario: 'lesson', state: final.state, error: final.error }));
