@@ -1,8 +1,9 @@
 // Micro-benchmark for the run persistence path. Not part of the test suite and never run in CI.
-//   pnpm --filter @teach-me-coding/server bench            (defaults: 5000 deltas, 3 runs)
-//   pnpm --filter @teach-me-coding/server bench -- --deltas=5000 --runs=3
+//   pnpm --filter @teach-me-coding/server bench                  (defaults: 5000 deltas, 3 runs, all at once)
+//   pnpm --filter @teach-me-coding/server bench -- --pace=2      (one delta every 2 ms, closer to a real provider)
 // It streams synthetic text deltas through the real TeachingRuntime into a file-backed
-// SQLite database and prints wall time, event-loop stalls, stored rows and database size.
+// SQLite database and prints wall time, event-loop stalls, stored rows and database size,
+// before and after the startup compaction of finished runs.
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,11 +11,12 @@ import { join } from 'node:path';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 import { Learning } from '../modules/learning.js';
 import { openDatabase } from '../storage/database.js';
+import { compactFinishedRuns } from '../storage/run-events.js';
 import { TeachingRuntime } from './runtime.js';
 import { reply, syntheticSource } from './test-support.js';
 
 const arg = (name: string, fallback: number) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
-const deltas = arg('deltas', 5000), runs = arg('runs', 3);
+const deltas = arg('deltas', 5000), runs = arg('runs', 3), pace = arg('pace', 0);
 const word = 'token ';
 
 const dir = mkdtempSync(join(tmpdir(), 'tmc-bench-'));
@@ -30,9 +32,14 @@ const runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => {
   const full = word.repeat(deltas), partial = reply([{ type: 'text', text: full }]);
   stream.push({ type: 'start', partial });
   stream.push({ type: 'text_start', contentIndex: 0, partial });
-  for (let i = 0; i < deltas; i++) stream.push({ type: 'text_delta', contentIndex: 0, delta: word, partial });
-  stream.push({ type: 'text_end', contentIndex: 0, content: full, partial });
-  stream.push({ type: 'done', reason: 'stop', message: partial });
+  void (async () => {
+    for (let i = 0; i < deltas; i++) {
+      stream.push({ type: 'text_delta', contentIndex: 0, delta: word, partial });
+      if (pace) await new Promise((resolve) => setTimeout(resolve, pace));
+    }
+    stream.push({ type: 'text_end', contentIndex: 0, content: full, partial });
+    stream.push({ type: 'done', reason: 'stop', message: partial });
+  })();
   return stream;
 } });
 
@@ -42,6 +49,8 @@ const size = () => {
   return { fileKiB: Math.round(statSync(file).size / 1024), usedKiB: Math.round(used * (db.pragma('page_size', { simple: true }) as number) / 1024) };
 };
 const rows = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+const payloadKiB = () => Math.round((db.prepare('SELECT COALESCE(SUM(LENGTH(value)),0) AS n FROM agent_events').get() as { n: number }).n / 1024);
+const emptySize = size();
 
 // Event-loop health: a 5 ms timer. Its longest gap is how long HTTP, terminals and
 // server-sent events were starved while the run streamed. The fake provider delivers
@@ -59,11 +68,16 @@ clearInterval(heartbeat);
 maxGap = Math.max(maxGap, performance.now() - last); // A loop starved to the end never ticks again.
 const text = learning.session(space.id, session).messages.filter((m) => m.role === 'agent').map((m) => m.text.length);
 await runtime.close();
+const afterRuns = { eventRows: rows('agent_events'), eventPayloadKiB: payloadKiB(), ...size() };
+const parts = JSON.stringify(learning.session(space.id, session).messages.map((m) => m.parts));
+compactFinishedRuns(db); // What the next start does for every finished run not yet merged.
+const afterCompaction = { eventRows: rows('agent_events'), eventPayloadKiB: payloadKiB(), ...size() };
+const sameDisplay = parts === JSON.stringify(learning.session(space.id, session).messages.map((m) => m.parts));
 
 console.log(JSON.stringify({
-  deltasPerRun: deltas, runs,
+  deltasPerRun: deltas, runs, paceMs: pace,
   wallMs: Math.round(wall), msPerDelta: +(wall / (deltas * runs)).toFixed(3),
   timerTicks: ticks, longestEventLoopStallMs: Math.round(maxGap),
-  eventRows: rows('agent_events'), agentTextLengths: text, sizeAfterRuns: size(),
+  agentTextLengths: text, emptyDatabase: emptySize, afterRuns, afterCompaction, displayUnchangedByCompaction: sameDisplay,
 }, null, 1));
 db.close();
