@@ -22,6 +22,7 @@ import { McpService } from '../extensions/mcp.js';
 import { SearchService } from '../extensions/search.js';
 import { SkillService } from '../extensions/skills.js';
 import { TeachingRuntime } from './runtime.js';
+import { configureLogger } from '../logging/logger.js';
 import { providerStream } from './model.js';
 import type { ModelSelection } from '@teach-me-coding/contracts';
 import type { ModelSource } from '../models/service.js';
@@ -1255,4 +1256,27 @@ test('failed or cancelled compaction keeps the original context and never expose
         manifests: db.prepare('SELECT value FROM context_manifests').all() }), /PRIVATE-SUMMARY-ERROR/);
     } finally { summaryStream.end(); await runtime.close(); db.close(); }
   }
+});
+
+test('an aborted run is not logged as an error, but an unexpected failure is', async () => {
+  const lines: string[] = [];
+  configureLogger('debug', (line) => lines.push(line));
+  try {
+    for (const thrown of [new DOMException('This operation was aborted', 'AbortError'), new TypeError('synthetic unexpected failure')]) {
+      const { db, learning, a, sa } = setup();
+      const runtime = new TeachingRuntime(learning, syntheticSource, {
+        scenario: () => ({ tools: [], commit: () => { throw thrown; } }),
+        stream: () => { const stream = createAssistantMessageEventStream(); queueMicrotask(() => stream.push({ type: 'done', reason: 'stop', message: reply([{ type: 'text', text: 'ok' }]) })); return stream; },
+      });
+      try {
+        const { run } = runtime.submit(a.id, sa, randomUUID(), message('go'));
+        await runtime.idle(run.id);
+        assert.deepEqual(runtime.get(a.id, run.id).error, { code: 'MODEL_RUN_INVALID' });
+      } finally { await runtime.close(); db.close(); }
+    }
+    assert.equal(lines.length, 2);
+    assert.match(lines[0]!, / DEBUG Agent run failed unexpectedly\. name=AbortError/);
+    assert.match(lines[1]!, / ERROR Agent run failed unexpectedly\. name=TypeError/);
+    assert.equal(lines.join('').includes('synthetic unexpected failure'), false);
+  } finally { configureLogger('warn'); }
 });

@@ -10,7 +10,7 @@ const maxCauses = 3;
 
 export function parseLogLevel(value: string | undefined): LogLevel {
   if (value === undefined) return 'warn';
-  if (value in severity) return value as LogLevel;
+  if (Object.hasOwn(severity, value)) return value as LogLevel;
   throw new Error('TMC_LOG_LEVEL must be error, warn, info or debug.');
 }
 
@@ -29,14 +29,18 @@ function identity(error: unknown): string {
   return `name=${safeName((error as { name?: unknown }).name)}${code === undefined ? '' : ` code=${code}`}`;
 }
 
+// One V8 stack frame: "    at fn (path:line:col)", "    at path:line:col", "    at async fn (path:line:col)",
+// with "native", "<anonymous>" or "index N" allowed in place of a location. Nothing else is ever copied from a stack.
+const bare = '(?:[^\\s()]+:\\d+:\\d+)';
+const framed = '(?:[^()]+:\\d+:\\d+|native|<anonymous>|index \\d+)';
+const frame = new RegExp(`^ {4}at (?:async )?(?:[^()]+ \\(${framed}\\)|${bare})$`);
+
 function frames(error: unknown): string[] {
-  const stack = typeof error === 'object' && error !== null ? (error as { stack?: unknown }).stack : undefined;
+  const { stack, message } = typeof error === 'object' && error !== null ? error as { stack?: unknown; message?: unknown } : {};
   if (typeof stack !== 'string') return [];
-  // The first stack lines repeat the error message; drop them before keeping only call frames.
-  const { name, message } = error as { name?: unknown; message?: unknown };
-  const header = `${String(name)}: ${String(message)}`;
-  const body = stack.startsWith(header) ? stack.slice(header.length) : stack;
-  return body.split('\n').filter((line) => /^\s+at /.test(line)).slice(0, maxFrames);
+  const text = typeof message === 'string' ? message : '';
+  // A message line can look like a frame, so lines found in the message are dropped as well.
+  return stack.split('\n').filter((line) => frame.test(line) && !text.includes(line.trim())).slice(0, maxFrames);
 }
 
 export function describeError(error: unknown): string {
@@ -67,10 +71,17 @@ export function createLogger(level: LogLevel, write: (line: string) => void): Lo
   return { error: emit('error'), warn: emit('warn'), info: emit('info'), debug: emit('debug') };
 }
 
-let current = createLogger('warn', (line) => process.stderr.write(line));
+// A write to a stderr pipe whose reader has gone away fails later with an asynchronous EPIPE 'error' event.
+// Without a listener that is an uncaught exception and stops the server, so the first log line installs one.
+let guarded = false;
+function toStderr(line: string): void {
+  if (!guarded) { guarded = true; process.stderr.on('error', () => { /* Logging must not stop the server. */ }); }
+  process.stderr.write(line);
+}
+let current = createLogger('warn', toStderr);
 
-export function configureLogger(level: LogLevel): void {
-  current = createLogger(level, (line) => process.stderr.write(line));
+export function configureLogger(level: LogLevel, write: (line: string) => void = toStderr): void {
+  current = createLogger(level, write);
 }
 
 export const log: Logger = {

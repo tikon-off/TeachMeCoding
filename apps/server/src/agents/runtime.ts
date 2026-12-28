@@ -750,7 +750,10 @@ export class TeachingRuntime {
         }
       }
     } catch (error) {
-      if (!(error instanceof BusinessError) && !modelFailure) log.error('Agent run failed unexpectedly.', error);
+      if (!(error instanceof BusinessError) && !modelFailure) {
+        // Stopping a run aborts it on purpose; that is not a failure worth an error line.
+        (error instanceof Error && error.name === 'AbortError' ? log.debug : log.error)('Agent run failed unexpectedly.', error);
+      }
       this.learning.db.transaction(() => this.finish(space, id, 'failed', error instanceof BusinessError
           ? error.detail : modelFailure?.detail ?? { code: 'MODEL_RUN_INVALID' }))();
     } finally {
