@@ -363,7 +363,7 @@ test('inline route review keeps learned history, blocks every composer, and appl
     release(); releaseUnit(); await Promise.all([delivered, retiredUnit]);
     await page.waitForTimeout(500);
     await expect(preview).toHaveCount(0);
-    await expect(page.getByRole('alert').filter({ hasText: 'The unit is not in the current learning path' })).toHaveCount(0);
+    await expect(page.getByRole('alert').filter({ hasText: 'The unit is not in the current learning roadmap' })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`unit=${data.learnedIds[1]}`));
     await page.screenshot({ path: `artifacts/route-review-applied-${info.project.name}.png`, animations: 'disabled' });
   } finally { release(); releaseUnit(); }

@@ -1030,7 +1030,7 @@ test('planning shows real phases without counters, idle warnings or skeletons; f
   await page.clock.fastForward(31_000);
   await expect(tool.getByText('Preparing', { exact: true })).toBeVisible();
   await expect(page.getByTestId('run-inactivity')).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText(/no new progress received|waiting for the model to continue|event connection interrupted|reconnecting|characters of tool arguments/);
+  await expect(page.locator('body')).not.toContainText(/no new progress received|waiting for the model to continue|event connection was interrupted|Please reconnect|characters of tool arguments/);
   await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Stop planning', exact: true })).toBeEnabled();
   await page.screenshot({ path: `artifacts/planning-clean-${info.project.name}.png`, animations: 'disabled' });
@@ -1088,7 +1088,7 @@ test('a silent event connection recovers the terminal state by polling every dur
   expect(cursors).toHaveLength(2);
   expect([1, 2]).toContain(cursors[0]);
   expect(cursors[1]).toBe(cursors[0]! + 500);
-  await expect(page.locator('body')).not.toContainText(/event connection interrupted|reconnecting/);
+  await expect(page.locator('body')).not.toContainText(/event connection was interrupted|Please reconnect/);
   await expect(page.getByTestId('tool-call-issues')).toContainText('1 interrupted');
   await page.getByRole('button', { name: 'Tool calls', exact: true }).click();
   await expect(page.getByTestId('tool-call').getByText('Interrupted', { exact: true })).toBeVisible();
