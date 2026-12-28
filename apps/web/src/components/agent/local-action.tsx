@@ -115,11 +115,16 @@ function Command({ command }: { command: string }) {
   </>
 }
 
+// The host is named separately because approving allows the whole site, not only this page.
+const siteName = (url: string) => { try { return new URL(url).host } catch { return url } }
 // The learner approves the exact address, so it is shown whole and wraps instead of being cut off.
 function WebAddress({ url }: { url: string }) {
   const { t } = useTranslation('workbench')
-  return <pre data-testid="fetch-url" className="whitespace-pre-wrap break-all rounded-lg bg-ide px-3 py-3 font-mono text-[13px] leading-6 text-ide-foreground ring-1 ring-foreground/10"
+  return <>
+    <p data-testid="fetch-site" className="text-xs font-medium text-foreground">{t('action.fetchSite', { host: siteName(url) })}</p>
+    <pre data-testid="fetch-url" className="whitespace-pre-wrap break-all rounded-lg bg-ide px-3 py-3 font-mono text-[13px] leading-6 text-ide-foreground ring-1 ring-foreground/10"
     aria-label={t('action.fetchAddress')}><code>{url}</code></pre>
+  </>
 }
 
 export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
@@ -145,7 +150,7 @@ export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
     </> : <Command command={p.action.command} />}
     <div className="flex flex-wrap items-center gap-2">
       {p.state === 'pending' ? <>
-        <Button disabled={persistence.busy || persistence.filesPending} onClick={() => persistence.decideAction(p.id, 'confirm')}>{web ? t('action.fetchConfirm') : t('action.confirm')}</Button>
+        <Button disabled={persistence.busy || persistence.filesPending} onClick={() => persistence.decideAction(p.id, 'confirm')}>{web && p.action.kind === 'fetch' ? t('action.fetchConfirm', { host: siteName(p.action.url) }) : t('action.confirm')}</Button>
         <Button variant="outline" disabled={persistence.busy} onClick={() => persistence.decideAction(p.id, 'reject')}>{t('controls.reject')}</Button>
         {persistence.filesPending && <span role="status" className="text-xs text-muted-foreground">{t('action.autosave')}</span>}
       </> : <>

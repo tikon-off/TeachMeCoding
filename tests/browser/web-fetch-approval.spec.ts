@@ -25,6 +25,7 @@ test('a web page from a new site shows its full address, is fetched only after A
   const card = page.getByTestId('local-action').last();
   await expect(card.getByTestId('fetch-url')).toHaveText('https://new-site.example/guide?topic=approval');
   await expect(card).toContainText('Open web page');
+  await expect(card.getByTestId('fetch-site')).toHaveText('Site: new-site.example');
   await expect(card).toContainText('The address is sent to the site');
   // The Agent keeps waiting: no page text has reached the conversation.
   await page.waitForTimeout(500);
@@ -37,8 +38,8 @@ test('a web page from a new site shows its full address, is fetched only after A
   // The same request in the next message asks again, and Allow site lets the page through.
   await send('FETCH-APPROVAL second');
   const second = page.getByTestId('local-action').last();
-  await expect(second.getByRole('button', { name: 'Allow site', exact: true })).toBeEnabled();
-  await second.getByRole('button', { name: 'Allow site', exact: true }).click();
+  await expect(second.getByRole('button', { name: 'Allow new-site.example', exact: true })).toBeEnabled();
+  await second.getByRole('button', { name: 'Allow new-site.example', exact: true }).click();
   await expect(second.getByRole('status')).toHaveText('Allowed');
   await expect(page.getByText(/The fetch result was: .*FETCHED-AFTER-APPROVAL/)).toBeVisible();
   expect(errors).toEqual([]);
@@ -47,10 +48,10 @@ test('a web page from a new site shows its full address, is fetched only after A
 test('the auto-run switch lets the Agent open a new site without a question', async ({ page }, info) => {
   test.setTimeout(60000);
   const { send } = await openUnitAgent(page, `Fetch autonomy ${info.project.name}`);
-  const autonomous = page.getByRole('switch', { name: 'Auto-run commands', exact: true });
+  const autonomous = page.getByRole('switch', { name: 'Auto-run commands and web pages', exact: true });
   await autonomous.click(); await expect(autonomous).toBeChecked();
   await send('FETCH-APPROVAL now');
   await expect(page.getByText(/The fetch result was: .*FETCHED-AFTER-APPROVAL/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Allow site', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Allow new-site.example', exact: true })).toHaveCount(0);
   await autonomous.click(); await expect(autonomous).not.toBeChecked();
 });
