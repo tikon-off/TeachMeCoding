@@ -6,20 +6,20 @@ import { test } from 'node:test';
 import { startupEnvironment } from '@teach-me-coding/contracts/startup';
 import { serverConfig } from './server.js';
 
-test('startup files load only the six startup options, without exporting credentials or choosing the runtime mode', () => {
+test('startup files load only the seven startup options, without exporting credentials or choosing the runtime mode', () => {
   const root = mkdtempSync(join(tmpdir(), 'tmc-startup-config-'));
   const path = join(root, '.env');
   const before = process.env.PORT;
   try {
     writeFileSync(path, [
       'TMC_DATA_DIR="/tmp/synthetic data #17"', 'HOST=0.0.0.0', 'PORT=4431 # API', 'TMC_WEB_PORT=5531',
-      'TMC_PREVIEW_ORIGIN=http://127.0.0.1:54492', 'TMC_AGENT_DEBUG_SNAPSHOTS=1',
+      'TMC_PREVIEW_ORIGIN=http://127.0.0.1:54492', 'TMC_AGENT_DEBUG_SNAPSHOTS=1', 'TMC_LOG_LEVEL=debug',
       'NODE_ENV=development', 'OPENROUTER_API_KEY=synthetic-secret', 'OPENROUTER_MODEL=ignored/model',
       'BRAVE_API_KEY=synthetic-search-secret', 'VITE_SECRET=not-public', 'HTTPS_PROXY=http://ignored.test',
     ].join('\n'));
     assert.deepEqual(startupEnvironment({}, path), {
       TMC_DATA_DIR: '/tmp/synthetic data #17', HOST: '0.0.0.0', PORT: '4431', TMC_WEB_PORT: '5531',
-      TMC_PREVIEW_ORIGIN: 'http://127.0.0.1:54492', TMC_AGENT_DEBUG_SNAPSHOTS: '1',
+      TMC_PREVIEW_ORIGIN: 'http://127.0.0.1:54492', TMC_AGENT_DEBUG_SNAPSHOTS: '1', TMC_LOG_LEVEL: 'debug',
     });
     assert.equal(process.env.PORT, before);
     const environment = {
@@ -30,7 +30,7 @@ test('startup files load only the six startup options, without exporting credent
     const original = { ...environment };
     assert.deepEqual(startupEnvironment(environment, path), {
       TMC_DATA_DIR: '/tmp/override', HOST: '127.0.0.1', PORT: '4432', TMC_WEB_PORT: '5532',
-      TMC_PREVIEW_ORIGIN: 'http://localhost:54493', TMC_AGENT_DEBUG_SNAPSHOTS: '0', NODE_ENV: 'production',
+      TMC_PREVIEW_ORIGIN: 'http://localhost:54493', TMC_AGENT_DEBUG_SNAPSHOTS: '0', TMC_LOG_LEVEL: 'debug', NODE_ENV: 'production',
     });
     assert.deepEqual(environment, original);
     assert.throws(() => serverConfig(startupEnvironment({ PORT: '' }, path)), /PORT must be an integer/);

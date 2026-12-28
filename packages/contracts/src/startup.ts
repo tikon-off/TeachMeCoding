@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 
-const keys = ['TMC_DATA_DIR', 'HOST', 'PORT', 'TMC_WEB_PORT', 'TMC_PREVIEW_ORIGIN', 'TMC_AGENT_DEBUG_SNAPSHOTS'] as const;
+const keys = ['TMC_DATA_DIR', 'HOST', 'PORT', 'TMC_WEB_PORT', 'TMC_PREVIEW_ORIGIN', 'TMC_AGENT_DEBUG_SNAPSHOTS', 'TMC_LOG_LEVEL'] as const;
 
 // Source and compiled modules have the same depth relative to the project root.
 export function startupEnvironment(environment: NodeJS.ProcessEnv = process.env, path: string | URL = new URL('../../../.env', import.meta.url)): NodeJS.ProcessEnv {

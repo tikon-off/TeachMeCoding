@@ -21,8 +21,9 @@ Precedence is **startup environment > root `.env` > defaults**. Copy [`.env.exam
 | `TMC_WEB_PORT` | `5173` | Frontend port in development mode |
 | `TMC_PREVIEW_ORIGIN` | Not set | Editor preview origin allowed to embed the interface; see [Embedded editor previews](#embedded-editor-previews) |
 | `TMC_AGENT_DEBUG_SNAPSHOTS` | `0` | Set to `1` to write complete model requests to `agent-debug/` in the data directory |
+| `TMC_LOG_LEVEL` | `warn` | Diagnostic log level on stderr: `error`, `warn`, `info` or `debug`; see [Diagnostic logging](#diagnostic-logging) |
 
-- Only the six entries in the table above are read. Other keys are ignored and are not injected into the process environment.
+- Only the seven entries in the table above are read. Other keys are ignored and are not injected into the process environment.
 - Values in `.env` are read literally; `~`, `${VAR}`, and commands are not expanded. Quote paths containing spaces, for example, `TMC_DATA_DIR="/Users/me/TMC Data"`.
 - Explicitly set empty values also take effect; the server refuses to start if a port, the data directory, or the preview origin is empty.
 - The startup command determines the mode: `pnpm dev` uses development mode, and `pnpm start` uses production mode.
@@ -31,6 +32,12 @@ Precedence is **startup environment > root `.env` > defaults**. Copy [`.env.exam
 
 > [!CAUTION]
 > Debug snapshots may contain source code, file paths, and private grading rubrics. Do not commit or make files in `agent-debug/` public. Disabling snapshots does not delete existing files; stop the server before cleaning them up manually.
+
+### Diagnostic logging
+
+The server writes diagnostic lines to stderr. `TMC_LOG_LEVEL` selects the detail: `error`, `warn` (default), `info` or `debug`. At `warn` you see unexpected server errors and features that failed to start, such as an unreadable MCP or Skills configuration. The API still returns the same error codes as before; the log adds what the response hides.
+
+For an unexpected error the log records only its name, its code and its stack frames. It never records the error message, request content, model or search responses, API keys or other credentials. When you report a problem, attach the relevant lines.
 
 ## Models
 
