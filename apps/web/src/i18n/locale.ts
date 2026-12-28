@@ -1,20 +1,21 @@
-export const supportedLanguages = ['en', 'zh-CN'] as const
+export const supportedLanguages = ['en'] as const
 export type Language = typeof supportedLanguages[number]
 export type LanguagePreference = Language | 'system'
 export const languageStorageKey = 'tmc-language'
 
+const isSupported = (value: unknown): value is Language => supportedLanguages.some((language) => language === value)
+
+// A stored value that names a language this build no longer ships (for example an old "zh-CN") is ignored.
 export function languagePreference(value: unknown): LanguagePreference {
-  return value === 'en' || value === 'zh-CN' ? value : 'system'
+  return isSupported(value) ? value : 'system'
 }
 
 export function resolveLanguage(preference: LanguagePreference, languages: readonly string[]): Language {
   if (preference !== 'system') return preference
   for (const language of languages) {
     try {
-      const locale = new Intl.Locale(language)
-      if (locale.language === 'en') return 'en'
-      if (locale.language !== 'zh' || locale.script === 'Hant') continue
-      if (locale.script === 'Hans' || !locale.region || locale.region === 'CN' || locale.region === 'SG') return 'zh-CN'
+      const { language: base } = new Intl.Locale(language)
+      if (isSupported(base)) return base
     } catch { /* Ignore malformed browser tags and try the next preference. */ }
   }
   return 'en'

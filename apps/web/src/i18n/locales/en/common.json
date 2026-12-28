@@ -13,7 +13,6 @@
   },
   "notices": { "autoApproval": "YOLO automatic approval did not complete: {{error}}", "followup": "The proposal was rejected and your feedback was saved. {{error}}" },
   "assessmentSummary": { "passed": "Your answers meet the requirements for this assessment.", "unverified": "No usable code execution result is available. It is not yet possible to determine whether the code meets the requirements." },
-  "language": { "label": "Language", "system": "Follow browser" },
   "theme": { "light": "Switch to light theme", "dark": "Switch to dark theme" },
   "time": { "justNow": "Just now" },
   "historicalUnit": "Historical Unit",

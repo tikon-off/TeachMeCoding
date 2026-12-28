@@ -3,12 +3,9 @@ import { motion, useIsPresent, useReducedMotion } from 'motion/react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useEscape } from '@/app/escape'
 import { ThemeToggle } from '@/app/theme'
-import { useLanguagePreference } from '@/i18n/language'
-import { languagePreference } from '@/i18n/locale'
 import { uiMotion } from '@/lib/motion'
 import { ModelSettingsForm } from './model-settings'
 import { McpSettingsForm } from './mcp-settings'
@@ -38,7 +35,6 @@ const categories = [
 
 export function SettingsPage({ onBack, onEntered }: { onBack: () => void; onEntered: () => void }) {
   const { t } = useTranslation(['settings', 'common'])
-  const { preference, setPreference } = useLanguagePreference()
   const [category, setCategory] = useState('model')
   const [desktop, setDesktop] = useState(() => matchMedia('(min-width: 768px)').matches)
   const isPresent = useIsPresent()
@@ -70,16 +66,6 @@ export function SettingsPage({ onBack, onEntered }: { onBack: () => void; onEnte
         <span className="h-5 border-l" aria-hidden />
         <h1 ref={title} tabIndex={-1} className="text-base font-semibold outline-none">{t('title')}</h1>
         <div className="ml-auto flex items-center gap-2">
-          <Select value={preference} onValueChange={(value) => { if (value) setPreference(languagePreference(value)) }}>
-            <SelectTrigger aria-label={t('common:language.label')}>
-              <SelectValue>{preference === 'system' ? t('common:language.system') : preference === 'en' ? 'English' : '简体中文'}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="system">{t('common:language.system')}</SelectItem>
-              <SelectItem value="en" lang="en">English</SelectItem>
-              <SelectItem value="zh-CN" lang="zh-CN">简体中文</SelectItem>
-            </SelectContent>
-          </Select>
           <ThemeToggle />
         </div>
       </header>

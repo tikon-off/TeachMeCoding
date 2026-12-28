@@ -1,8 +1,6 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import i18n from './index'
 import { languagePreference, languageStorageKey, resolveLanguage, type Language, type LanguagePreference } from './locale'
-
-const LanguageContext = createContext<{ preference: LanguagePreference; setPreference: (value: LanguagePreference) => void } | null>(null)
 
 function savedPreference(): LanguagePreference {
   try { return languagePreference(localStorage.getItem(languageStorageKey)) }
@@ -38,18 +36,5 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('storage', updatePreference)
     }
   }, [])
-  const choose = (value: LanguagePreference) => {
-    try {
-      if (value === 'system') localStorage.removeItem(languageStorageKey)
-      else localStorage.setItem(languageStorageKey, value)
-    } catch { /* Keep this page usable when browser storage is unavailable. */ }
-    setPreference(value)
-  }
-  return <LanguageContext value={{ preference, setPreference: choose }}>{children}</LanguageContext>
-}
-
-export function useLanguagePreference() {
-  const context = useContext(LanguageContext)
-  if (!context) throw new Error('useLanguagePreference requires LanguageProvider')
-  return context
+  return children
 }
