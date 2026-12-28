@@ -230,7 +230,7 @@ export function IdePanel() {
                   variant="secondary"
                   size="sm"
                   disabled={!persistence.ready || persistence.busy}
-                  onClick={() => createFile(space.kind === 'pytorch' ? 'scratch.py' : 'scratch.rs')}
+                  onClick={() => createFile(space.kind === 'rust' ? 'scratch.rs' : 'scratch.py')}
                 >
                   <Plus data-icon="inline-start" />
                   {t('ide.newFile')}

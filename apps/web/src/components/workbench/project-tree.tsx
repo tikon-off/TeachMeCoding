@@ -99,7 +99,7 @@ export function ProjectTree() {
             if (!submittingRef.current) setEdit(null)
           }
         }}
-        placeholder={edit?.kind === 'directory' ? 'folder' : space.kind === 'pytorch' ? 'example.py' : 'example.rs'}
+        placeholder={edit?.kind === 'directory' ? 'folder' : space.kind === 'rust' ? 'example.rs' : 'example.py'}
         className="h-7 w-full min-w-0 rounded-sm border border-ring bg-background px-1.5 font-mono text-xs outline-none focus:ring-1 focus:ring-ring"
       />
       {!!error && (
