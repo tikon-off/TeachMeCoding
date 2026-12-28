@@ -8,6 +8,7 @@ import { assessmentResultSchema, assessmentSpecSchema, businessErrorResponse, cr
 import { BusinessError, Learning } from '../modules/learning.js';
 import type { ModelSource } from '../models/service.js';
 import { classifyModelFailure } from '../models/failure.js';
+import { log } from '../logging/logger.js';
 import { compileRequest, hash, retainedMessage, xmlText, type FrozenContext } from './context.js';
 import { defaultHttpIdleTimeoutMs, defaultRetryPolicy, failureStream, providerStream } from './model.js';
 import { createModelTransport } from './model-transport.js';
@@ -749,6 +750,7 @@ export class TeachingRuntime {
         }
       }
     } catch (error) {
+      if (!(error instanceof BusinessError) && !modelFailure) log.error('Agent run failed unexpectedly.', error);
       this.learning.db.transaction(() => this.finish(space, id, 'failed', error instanceof BusinessError
           ? error.detail : modelFailure?.detail ?? { code: 'MODEL_RUN_INVALID' }))();
     } finally {

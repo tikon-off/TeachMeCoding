@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { BusinessError, type Learning } from '../modules/learning.js';
 import type { Projects } from '../modules/projects.js';
 import { TeachingRuntime } from '../agents/runtime.js';
+import { log } from '../logging/logger.js';
 
 export function workspaceApi(learning: Learning, projects?: Projects, agents?: TeachingRuntime) {
   const api = new Hono();
@@ -14,6 +15,7 @@ export function workspaceApi(learning: Learning, projects?: Projects, agents?: T
   api.onError((error, c) => {
     if (error instanceof BusinessError) return c.json(error.toResponse(), error.status);
     if (error.name === 'ZodError' || error instanceof SyntaxError) return c.json({ code: 'INVALID_REQUEST' }, 400);
+    log.error('Unexpected workspace API error.', error);
     return c.json({ code: 'LOCAL_DATA_UNAVAILABLE' }, 503);
   });
   api.get('/spaces', (c) => c.json(learning.list()));
@@ -51,7 +53,7 @@ export function workspaceApi(learning: Learning, projects?: Projects, agents?: T
     if (!agents?.executions) throw new BusinessError(503, { code: 'LOCAL_EXECUTION_UNAVAILABLE' });
     const { space, unit } = c.req.param(), input: unknown = await c.req.json();
     const e = learning.once(c.req.header('Idempotency-Key') ?? '', c.req.path, input, () => agents.executions!.create(space, unit, input));
-    void agents.executions.run(space, e.id).catch(() => { console.error('Cannot persist local execution result. Check data directory permissions and available space.'); });
+    void agents.executions.run(space, e.id).catch((error: unknown) => { log.error('Cannot persist local execution result. Check data directory permissions and available space.', error); });
     return c.json(agents.executions.get(space, e.id));
   });
   api.post('/spaces/:space/executions/:execution/stop', (c) => {

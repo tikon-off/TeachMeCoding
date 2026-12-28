@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import { libraryFileLimit } from '@teach-me-coding/contracts';
 import { BusinessError } from '../modules/learning.js';
 import type { Library } from '../modules/library.js';
+import { log } from '../logging/logger.js';
 
 export function libraryApi(library?: Library) {
   const api = new Hono();
   api.onError((error, c) => {
     if (error instanceof BusinessError) return c.json(error.toResponse(), error.status);
     if (error.name === 'ZodError' || error instanceof SyntaxError) return c.json({ code: 'INVALID_LIBRARY_REQUEST' }, 400);
+    log.error('Unexpected library API error.', error);
     return c.json({ code: 'LIBRARY_STORAGE_UNAVAILABLE' }, 503);
   });
   api.use('/library', async (_c, next) => {
