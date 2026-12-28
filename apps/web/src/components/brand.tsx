@@ -38,12 +38,12 @@ export function Brand({ onClick, label }: { onClick?: () => void; label?: string
       <span className="text-sm font-semibold tracking-tight">Remind Me How To Code</span>
     </>
   )
-  if (!onClick) return <div className="flex items-center gap-2">{inner}</div>
+  if (!onClick) return <div className="flex items-center gap-2 max-sm:gap-1.5">{inner}</div>
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted"
+      className="flex items-center gap-2 max-sm:gap-1.5 rounded-md px-1 py-0.5 hover:bg-muted"
       aria-label={label ?? t('backHome')}
     >
       {inner}
