@@ -43,7 +43,7 @@ test('a command outside the read-only allowlist waits for approval and runs only
   // Nothing ran while the question is open, and the Agent is still waiting for the answer.
   await page.waitForTimeout(500);
   expect(await markerStatus(page, goal)).toBe(404);
-  await expect(page.getByText('RAN-AFTER-APPROVAL')).toHaveCount(0);
+  await expect(page.getByText('The command result was:')).toHaveCount(0);
   await page.screenshot({ path: `artifacts/command-approval-pending-${info.project.name}.png`, animations: 'disabled' });
   await action.getByRole('button', { name: 'Confirm execution', exact: true }).click();
   await expect(action.getByRole('status')).toHaveText('Executed');
@@ -66,7 +66,9 @@ test('rejecting a command runs nothing and the autonomous switch skips the quest
   // Autonomous: the same request runs at once, with no question, and the setting survives a reload.
   await autonomous.click(); await expect(autonomous).toBeChecked();
   await page.reload();
-  await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  const toggle = page.getByRole('button', { name: 'Agent', exact: true });
+  await expect(page.getByRole('button', { name: 'Start Unit Assessment', exact: true })).toBeVisible();
+  if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click();
   await expect(autonomous).toBeChecked();
   await send('COMMAND-APPROVAL second');
   await expect(page.getByText('The command result was: RAN-AFTER-APPROVAL').first()).toBeVisible();
