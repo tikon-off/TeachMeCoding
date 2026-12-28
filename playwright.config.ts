@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/browser',
   testIgnore: ['**/teaching.spec.ts', '**/intake.spec.ts'],
-  outputDir: '.amp/in/artifacts/browser',
+  outputDir: 'artifacts/browser',
   use: { channel: 'chrome', locale: 'zh-CN', viewport: { width: 1100, height: 760 } },
   webServer: [
     { command: 'pnpm exec tsx tests/serve-browser.ts production', url: 'http://127.0.0.1:14320/api/health', reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 } },

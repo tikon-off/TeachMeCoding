@@ -131,7 +131,7 @@ for (const { legacyHost, previewOrigin, release } of [
       const root = fileURLToPath(new URL('../', import.meta.url));
       const { name, version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
       const directory = `${name}-${version}`, filename = `${directory}.tar.gz`;
-      const output = join(root, '.amp/in/artifacts/release'), archive = join(output, filename);
+      const output = join(root, 'artifacts/release'), archive = join(output, filename);
       execFileSync(process.execPath, [join(root, 'scripts/package-release.mjs')], { cwd: root });
       const checksum = createHash('sha256').update(await readFile(archive)).digest('hex');
       assert.equal(await readFile(join(output, 'SHA256SUMS'), 'utf8'), `${checksum}  ${filename}\n`);

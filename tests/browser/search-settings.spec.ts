@@ -69,7 +69,7 @@ async function chooseProvider(page: Page, name: string) {
 }
 
 test('search settings persist per-provider secrets and enable state without changing the model, and fit both themes/mobile', async ({ page }, info) => {
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   const errors: string[] = [], responses: Promise<string>[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('response', (response) => {
@@ -97,7 +97,7 @@ test('search settings persist per-provider secrets and enable state without chan
   await expect(providerValue).toHaveText('Brave Search');
   await expect(panel.getByText(/可更换服务商|凭据仅保存在服务端|测试使用已保存配置|搜索查询将发送至所选服务商/)).toHaveCount(0);
   await expect(panel.getByRole('button', { name: '测试搜索', exact: true })).toBeDisabled();
-  await page.screenshot({ path: `.amp/in/artifacts/search-settings-off-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-settings-off-${info.project.name}.png`, animations: 'disabled' });
 
   await key.fill('synthetic-brave-browser-secret');
   await expect(key).toHaveAttribute('type', 'password');
@@ -107,10 +107,10 @@ test('search settings persist per-provider secrets and enable state without chan
   await expect(panel.getByRole('button', { name: '测试搜索', exact: true })).toBeEnabled();
   await toggle.focus(); await page.keyboard.press('Space'); await expect(toggle).toBeChecked();
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `.amp/in/artifacts/search-settings-on-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-settings-on-${info.project.name}.png`, animations: 'disabled' });
   await provider.click();
   await expect(page.getByRole('option', { name: 'Exa', exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/search-settings-provider-menu-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-settings-provider-menu-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('option', { name: 'Tavily', exact: true }).click();
   await expect(key).toHaveValue('');
   await expect(panel.getByText('未配置凭据', { exact: true })).toBeVisible();
@@ -144,7 +144,7 @@ test('search settings persist per-provider secrets and enable state without chan
       return getComputedStyle(element).backgroundColor === getComputedStyle(card).backgroundColor;
     })).toBe(true);
     await panel.evaluate((element) => element.scrollTo(0, 0));
-    await page.screenshot({ path: `.amp/in/artifacts/search-settings-${name}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/search-settings-${name}-${info.project.name}.png`, animations: 'disabled' });
   }
   const stored = JSON.parse(readFileSync(join(seed.root, 'search.json'), 'utf8'));
   expect(stored).toEqual({ enabled: true, provider: 'tavily', apiKeys: { brave: 'synthetic-brave-browser-secret', tavily: 'synthetic-tavily-browser-secret' } });
@@ -201,23 +201,23 @@ test('failed search writes keep drafts and toggle state; diagnostics show safe e
   await key.fill('synthetic-unsaved-key'); await panel.getByRole('button', { name: '保存配置', exact: true }).click();
   await expect(panel.getByText('无法保存或读取设置，请检查数据目录权限和配置文件。', { exact: true })).toBeVisible(); await expect(key).toHaveValue('synthetic-unsaved-key');
   await expect(panel.getByRole('button', { name: '测试搜索', exact: true })).toBeDisabled(); expect(searches).toBe(0);
-  await page.screenshot({ path: `.amp/in/artifacts/search-settings-save-error-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-settings-save-error-${info.project.name}.png`, animations: 'disabled' });
   failWrite = false; await panel.getByRole('button', { name: '保存配置', exact: true }).click(); await expect(key).toHaveValue('');
   const diagnose = panel.getByRole('button', { name: '测试搜索', exact: true });
   await diagnose.click(); await expect(panel.getByText('Tavily 认证失败，请检查 API Key。', { exact: true })).toBeVisible();
   await expect(panel.getByRole('heading', { name: '测试完成', exact: true })).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/search-settings-test-error-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-settings-test-error-${info.project.name}.png`, animations: 'disabled' });
   failTest = false; await diagnose.click();
   await expect(panel.getByRole('heading', { name: '测试完成', exact: true })).toBeVisible();
   await expect(panel.getByText('Tavily · 1 条结果 · 37 ms', { exact: true })).toBeVisible();
   await expect(panel.getByRole('link', { name: '合成检索结果：Rust 官方文档', exact: true })).toHaveAttribute('href', 'https://doc.rust-lang.org/book/');
   expect(await page.evaluate(() => 'searchSnippetExecuted' in window)).toBe(false);
-  await page.screenshot({ path: `.amp/in/artifacts/search-settings-test-results-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-settings-test-results-${info.project.name}.png`, animations: 'disabled' });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(region.getByRole('tablist')).toHaveAttribute('data-orientation', 'horizontal');
   await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await panel.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-  await page.screenshot({ path: `.amp/in/artifacts/search-settings-test-results-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-settings-test-results-mobile-${info.project.name}.png`, animations: 'disabled' });
   empty = true; await diagnose.click(); await expect(panel.getByText('服务已响应，但没有找到匹配的结果。', { exact: true })).toBeVisible();
   await expect(panel.getByText('Tavily · 0 条结果 · 37 ms', { exact: true })).toBeVisible(); expect(searches).toBe(3);
 });
@@ -229,11 +229,11 @@ test('14-provider metadata controls fields, no-key readiness and concise warning
   await provider.click();
   await expect(page.getByRole('option')).toHaveCount(14);
   expect(await page.getByRole('option').allTextContents()).toEqual(fixture.settings.providers.map((entry) => entry.name));
-  await page.screenshot({ path: `.amp/in/artifacts/search-14-dropdown-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-14-dropdown-desktop-${info.project.name}.png`, animations: 'disabled' });
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await provider.click();
-  await page.screenshot({ path: `.amp/in/artifacts/search-14-dropdown-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-14-dropdown-mobile-${info.project.name}.png`, animations: 'disabled' });
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const entry of fixture.settings.providers) {
@@ -266,7 +266,7 @@ test('14-provider metadata controls fields, no-key readiness and concise warning
     await page.setViewportSize({ width, height });
     await panel.evaluate((element) => element.scrollTo(0, 0));
     await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await page.screenshot({ path: `.amp/in/artifacts/search-14-no-key-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/search-14-no-key-${device}-${info.project.name}.png`, animations: 'disabled' });
   }
   await chooseProvider(page, 'Codex Hosted Search'); await save.click();
   await expect(panel.getByText('未登录 · Codex', { exact: true })).toBeVisible();
@@ -328,7 +328,7 @@ test('search model and region drafts survive tabs, toggle and failed saves, then
   for (const [device, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]] as const) {
     await page.setViewportSize({ width, height }); await panel.evaluate((element) => element.scrollTo(0, 0));
     await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await page.screenshot({ path: `.amp/in/artifacts/search-14-model-region-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/search-14-model-region-${device}-${info.project.name}.png`, animations: 'disabled' });
   }
 });
 
@@ -452,7 +452,7 @@ test('Codex OAuth uses existing login routes without selecting a teaching model;
     await expect.poll(() => region.boundingBox()).toEqual({ x: 0, y: 0, width, height });
     await panel.evaluate((element) => element.scrollTo(0, 0));
     await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    await page.screenshot({ path: `.amp/in/artifacts/search-14-codex-login-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/search-14-codex-login-${device}-${info.project.name}.png`, animations: 'disabled' });
   }
   await panel.getByPlaceholder('合成授权码', { exact: true }).fill('synthetic-oauth-answer');
   await panel.getByRole('button', { name: '提交', exact: true }).click();
@@ -491,10 +491,10 @@ test('Codex OAuth uses existing login routes without selecting a teaching model;
     await page.setViewportSize({ width, height });
     await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await resultCard.evaluate((element) => element.scrollIntoView({ block: 'start' }));
-    await page.screenshot({ path: `.amp/in/artifacts/search-14-codex-result-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/search-14-codex-result-${device}-${info.project.name}.png`, animations: 'disabled' });
     if (device === 'mobile') {
       await panel.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-      await page.screenshot({ path: `.amp/in/artifacts/search-14-codex-sources-mobile-${info.project.name}.png`, animations: 'disabled' });
+      await page.screenshot({ path: `artifacts/search-14-codex-sources-mobile-${info.project.name}.png`, animations: 'disabled' });
     }
   }
   withSources = false; await diagnose.click();

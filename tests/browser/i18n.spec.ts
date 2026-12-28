@@ -13,8 +13,8 @@ import { openDatabase } from '../../apps/server/src/storage/database';
 import { seedWorkspaces } from '../seed-workspaces';
 
 test.use({ locale: 'en-US', viewport: { width: 1440, height: 1000 }, colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
-const seed = (info: TestInfo) => JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
-const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: `.amp/in/artifacts/i18n-${name}-${info.project.name}.png`, animations: 'disabled' });
+const seed = (info: TestInfo) => JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: `artifacts/i18n-${name}-${info.project.name}.png`, animations: 'disabled' });
 async function chooseLanguage(page: Page, name: string) {
   await page.getByLabel(/^(Language|语言)$/).click();
   await page.getByRole('option', { name, exact: true }).click();

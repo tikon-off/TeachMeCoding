@@ -1,7 +1,5 @@
 # Development guide
 
-English · [简体中文](development.zh.md)
-
 This guide explains how to set up a development environment and run tests. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the contribution process and conventions, and [Architecture](architecture.md) for the internal design.
 
 ## Requirements
@@ -57,7 +55,7 @@ patches/             pnpm dependency patches
 | --- | --- |
 | `pnpm dev` | Development mode with frontend hot reload |
 | `pnpm build` | Build all packages |
-| `pnpm release:pack` | Package the built application and SHA-256 checksum in `.amp/in/artifacts/release/` (build first) |
+| `pnpm release:pack` | Package the built application and SHA-256 checksum in `artifacts/release/` (build first) |
 | `pnpm start` | Production mode: a single server serves the UI and API at `http://127.0.0.1:4310` (build first) |
 | `pnpm check` | Type-check, including tests and scripts |
 | `pnpm check:i18n` | Check translation resources; see [UI translation](translating.md) |

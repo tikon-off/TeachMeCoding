@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { formatNotice, type NoticeValue } from "@/i18n/notice"
 
 import { Label } from "@/components/ui/label"

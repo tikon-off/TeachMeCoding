@@ -4,7 +4,7 @@ import { expect, test, type TestInfo } from '@playwright/test';
 import type { LoginSession, ModelSelection, ModelSettings, ModelSummary } from '../../packages/contracts/src/settings';
 import type { seedWorkspaces } from '../seed-workspaces';
 
-const seed = (info: TestInfo) => JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+const seed = (info: TestInfo) => JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
 
 for (const [name, viewport] of [
   ['desktop', { width: 1440, height: 1000 }],
@@ -49,7 +49,7 @@ for (const [name, viewport] of [
     const modelOption = popup.getByRole('option').filter({ hasText: 'stealth/space-bunny-alpha' });
     await expect(modelOption).toBeVisible();
     expect(await popup.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await page.screenshot({ path: `.amp/in/artifacts/settings-search-${name}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/settings-search-${name}-${info.project.name}.png`, animations: 'disabled' });
     await modelOption.click();
     await settingsPage.getByLabel('推理强度', { exact: true }).click();
     await page.getByRole('option', { name: '高', exact: true }).click();
@@ -61,7 +61,7 @@ for (const [name, viewport] of [
       const panel = settingsPage.getByRole('tabpanel', { name: category, exact: true });
       await expect(panel.getByRole('button', { name: category === 'MCP' ? '添加 MCP Server' : '导入本地目录', exact: true })).toBeVisible();
       await expect(settingsPage.getByLabel('Provider', { exact: true })).toBeHidden();
-      await page.screenshot({ path: `.amp/in/artifacts/settings-${category.toLowerCase()}-${name}-${info.project.name}.png`, animations: 'disabled' });
+      await page.screenshot({ path: `artifacts/settings-${category.toLowerCase()}-${name}-${info.project.name}.png`, animations: 'disabled' });
     }
     await settingsPage.getByRole('tab', { name: '模型配置', exact: true }).click();
     await expect(settingsPage.getByLabel('推理强度', { exact: true }).locator('[data-slot="select-value"]')).toHaveText('高');
@@ -82,7 +82,7 @@ for (const [name, viewport] of [
     expect((await oauth.boundingBox())!.y + (await oauth.boundingBox())!.height).toBeLessThanOrEqual(viewport.height);
     expect((await settingsPage.getByRole('heading', { name: '设置', exact: true }).boundingBox())!.y).toBeLessThan(64);
     await settingsPage.getByRole('tabpanel', { name: '模型配置', exact: true }).evaluate((el) => el.scrollTo(0, 0));
-    await page.screenshot({ path: `.amp/in/artifacts/settings-page-${name}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/settings-page-${name}-${info.project.name}.png`, animations: 'disabled' });
     expect(errors).toEqual([]);
   });
 }
@@ -133,7 +133,7 @@ test('model search separates queries from selection and fits one card in both th
   await expect(panel.getByText('教学模型已就绪', { exact: true })).toHaveCount(0);
   await expect(panel.getByText('128k 上下文', { exact: true })).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `.amp/in/artifacts/model-settings-a-default-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/model-settings-a-default-${info.project.name}.png`, animations: 'disabled' });
   await picker.focus(); await page.keyboard.press('Enter');
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('');
@@ -179,14 +179,14 @@ test('model search separates queries from selection and fits one card in both th
       }
     }
     await region.getByRole('heading', { name: '设置', exact: true }).focus();
-    await page.screenshot({ path: `.amp/in/artifacts/model-settings-a-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/model-settings-a-${device}-${info.project.name}.png`, animations: 'disabled' });
     await picker.click(); await expect(search).toHaveValue('');
     await search.fill('atlas');
     await expect(popup.getByRole('option')).toHaveCount(2);
     expect(await popup.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     const bounds = (await popup.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: `.amp/in/artifacts/model-settings-a-search-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/model-settings-a-search-${device}-${info.project.name}.png`, animations: 'disabled' });
     await search.press('Escape');
     await expect(popup).toHaveCount(0);
     await expect(picker).toHaveText('Swift Chat'); await expect(save).toBeEnabled();
@@ -268,12 +268,12 @@ test('rejected ChatGPT credentials show reconnection instead of configured, and 
   await expect(panel.getByText('ChatGPT 登录已失效，请在应用设置中重新登录。', { exact: true })).toBeVisible();
   await expect(panel.getByText('需要重新登录', { exact: true })).toBeVisible();
   await expect(panel.getByText('已配置 · OAuth', { exact: true })).toHaveCount(0);
-  await panel.screenshot({ path: `.amp/in/artifacts/oauth-settings-rejected-${info.project.name}.png`, animations: 'disabled' });
+  await panel.screenshot({ path: `artifacts/oauth-settings-rejected-${info.project.name}.png`, animations: 'disabled' });
   await panel.getByRole('button', { name: 'Sign in with ChatGPT', exact: true }).click();
   await expect(panel.getByText('需要重新登录', { exact: true })).toHaveCount(0);
   await expect(panel.getByText('ChatGPT 登录已失效，请在应用设置中重新登录。', { exact: true })).toHaveCount(0);
   await expect(panel.getByText('已配置 · OAuth', { exact: true })).toBeVisible();
-  await panel.screenshot({ path: `.amp/in/artifacts/oauth-settings-recovered-${info.project.name}.png`, animations: 'disabled' });
+  await panel.screenshot({ path: `artifacts/oauth-settings-recovered-${info.project.name}.png`, animations: 'disabled' });
 });
 
 test('settings cancellation waits for its terminal state and credential removal uses POST', async ({ page }, info) => {
@@ -326,10 +326,10 @@ test('settings cancellation waits for its terminal state and credential removal 
     expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await expect(settingsPage.getByRole('button', { name: '取消登录', exact: true })).toBeVisible();
     await panel.evaluate((element) => element.scrollTo(0, 0));
-    await page.screenshot({ path: `.amp/in/artifacts/model-settings-a-login-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/model-settings-a-login-${device}-${info.project.name}.png`, animations: 'disabled' });
     if (width < 768) {
       await settingsPage.getByRole('button', { name: '保存选择', exact: true }).scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `.amp/in/artifacts/model-settings-a-login-${device}-bottom-${info.project.name}.png`, animations: 'disabled' });
+      await page.screenshot({ path: `artifacts/model-settings-a-login-${device}-bottom-${info.project.name}.png`, animations: 'disabled' });
     }
   }
   await settingsPage.getByRole('button', { name: '取消登录', exact: true }).click();
@@ -338,12 +338,12 @@ test('settings cancellation waits for its terminal state and credential removal 
   await expect(settingsPage.getByRole('button', { name: '清除已存凭据', exact: true })).toHaveCount(0);
   await expect(settingsPage.getByText('未配置凭据', { exact: true })).toBeVisible();
   await expect(settingsPage.getByRole('status').getByText('所选 Provider 尚未配置凭据，请在设置中登录或配置 API Key。', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/model-settings-a-unconfigured-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/model-settings-a-unconfigured-${info.project.name}.png`, animations: 'disabled' });
   expect(methods).toEqual(['POST cancel', 'POST logout']);
 });
 
 test('settings preserves the current unit, autosaved code, conversation input and PTY connection', async ({ page }, info) => {
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   // Other browser tests rename seeded files and stop their shell; use a dedicated file and restart if needed.
   writeFileSync(join(seed.root, 'projects', seed.spaceId, 'settings-navigation.rs'), '// saved settings fixture');
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -430,7 +430,7 @@ for (const exit of ['category', 'back', 'late-response'] as const) {
 }
 
 test('real MCP and Skills settings persist, connect, toggle and fit desktop/mobile', async ({ page }, info) => {
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   const automatic = join(seed.root, 'skills', 'reviewing-loops');
   const external = join(seed.root, 'external-skills');
   const manual = join(external, 'explaining-types');
@@ -465,14 +465,14 @@ test('real MCP and Skills settings persist, connect, toggle and fit desktop/mobi
   await expect(settings.getByRole('switch', { name: '启用 unavailable', exact: true })).toBeChecked();
   await expect(settings.getByRole('listitem', { name: 'unavailable', exact: true }).getByText(/个工具/)).toHaveCount(0);
   await expect(settings.getByText('subtract', { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/mcp-server-list-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/mcp-server-list-${info.project.name}.png`, animations: 'disabled' });
   await settings.getByText('4 个工具', { exact: true }).click();
   await expect(settings.getByText('subtract', { exact: true })).toBeVisible();
   await expect(settings.getByText('Subtract right from left.', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/extensions-mcp-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/extensions-mcp-desktop-${info.project.name}.png`, animations: 'disabled' });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await settings.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/extensions-mcp-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/extensions-mcp-mobile-${info.project.name}.png`, animations: 'disabled' });
   await settings.getByRole('switch', { name: '启用 arithmetic', exact: true }).click();
   await expect(settings.getByText('已停用', { exact: true })).toBeVisible();
   await expect(settings.getByRole('switch', { name: '启用 arithmetic', exact: true })).not.toBeChecked();
@@ -489,7 +489,7 @@ test('real MCP and Skills settings persist, connect, toggle and fit desktop/mobi
   await expect(dialog.getByText('配置不是有效 JSON，请检查后再保存。', { exact: true })).toBeVisible();
   await expect(config).toHaveValue('{broken');
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/extensions-mcp-mobile-config-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/extensions-mcp-mobile-config-${info.project.name}.png`, animations: 'disabled' });
   await config.fill(persisted);
   await dialog.getByRole('button', { name: '保存修改', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -510,16 +510,16 @@ test('real MCP and Skills settings persist, connect, toggle and fit desktop/mobi
   await expect(settings.getByRole('heading', { name: 'reviewing-loops', exact: true })).toBeVisible();
   await expect(settings.getByText('仅手动调用', { exact: true })).toBeVisible();
   expect(await settings.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/extensions-skills-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/extensions-skills-mobile-${info.project.name}.png`, animations: 'disabled' });
   await settings.getByRole('button', { name: '管理 explaining-types', exact: true }).click();
   await page.getByRole('menuitem', { name: '查看详情', exact: true }).click();
   await expect(dialog.getByLabel('技能文件内容', { exact: true })).toContainText('Use one concrete example.');
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/extensions-skills-mobile-details-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/extensions-skills-mobile-details-${info.project.name}.png`, animations: 'disabled' });
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await settings.getByRole('heading', { name: 'Skills', exact: true }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/extensions-skills-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/extensions-skills-desktop-${info.project.name}.png`, animations: 'disabled' });
   await settings.getByRole('switch', { name: '启用 reviewing-loops', exact: true }).click();
   await expect(settings.getByRole('switch', { name: '启用 reviewing-loops', exact: true })).not.toBeChecked();
   await settings.getByRole('button', { name: '重新扫描', exact: true }).click();
@@ -583,10 +583,10 @@ for (const system of ['light', 'dark'] as const) {
     expect(await page.evaluate(() => localStorage.getItem('tmc-theme'))).toBe(selected);
     expect(await page.locator('meta[name="theme-color"]').evaluateAll((metas) => metas.map((meta) => meta.getAttribute('content'))))
       .toEqual(selected === 'dark' ? ['#0a0a0a', '#0a0a0a'] : ['#ffffff', '#ffffff']);
-    await page.screenshot({ path: `.amp/in/artifacts/theme-skills-${selected}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/theme-skills-${selected}-${info.project.name}.png`, animations: 'disabled' });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await settings.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await page.screenshot({ path: `.amp/in/artifacts/theme-skills-${selected}-mobile-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/theme-skills-${selected}-mobile-${info.project.name}.png`, animations: 'disabled' });
     await settings.getByRole('button', { name: '返回', exact: true }).click();
     await expect(home).toHaveValue('切换主题时保留未发送的学习需求');
     await expect(page.locator('header')).toHaveCount(1);
@@ -599,9 +599,9 @@ for (const system of ['light', 'dark'] as const) {
     const mobileSpaces = (await spacesButton.boundingBox())!;
     expect((await page.getByRole('button', { name: selectedLabel, exact: true }).boundingBox())!.x)
       .toBeGreaterThanOrEqual(mobileSpaces.x + mobileSpaces.width);
-    await page.screenshot({ path: `.amp/in/artifacts/global-theme-home-${selected}-mobile-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/global-theme-home-${selected}-mobile-${info.project.name}.png`, animations: 'disabled' });
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.screenshot({ path: `.amp/in/artifacts/theme-home-${selected}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/theme-home-${selected}-${info.project.name}.png`, animations: 'disabled' });
     // Opposing system preferences must not override the saved manual choice.
     await page.emulateMedia({ colorScheme: selected });
     await page.emulateMedia({ colorScheme: system });
@@ -613,7 +613,7 @@ for (const system of ['light', 'dark'] as const) {
     await page.goto(`/?space=${data.spaceId}&tab=unit&unit=${data.unitIds[0]}`);
     await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${selected}\\b`));
     await expect(page.getByRole('heading', { name: '所有权与借用', exact: true })).toBeVisible();
-    await page.screenshot({ path: `.amp/in/artifacts/theme-unit-${selected}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/theme-unit-${selected}-${info.project.name}.png`, animations: 'disabled' });
   });
 }
 
@@ -662,7 +662,7 @@ test('global theme controls work throughout learning without opening settings', 
     const next = (await button.getAttribute('aria-label')) === '切换到暗色主题' ? 'dark' : 'light';
     await button.click();
     await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${next}\\b`));
-    await page.screenshot({ path: `.amp/in/artifacts/global-theme-${scene}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/global-theme-${scene}-${info.project.name}.png`, animations: 'disabled' });
   };
   await page.goto('/');
   await page.getByLabel('你想学什么', { exact: true }).fill('全局按钮保留学习需求草稿');

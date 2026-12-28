@@ -1,7 +1,5 @@
 # Configuration
 
-English · [简体中文](configuration.zh.md)
-
 TeachMeCoding has two types of configuration:
 
 - **Startup options**: ports, listen address, data directory, and more. Set these through environment variables or a `.env` file in the project root. Changes require a restart.

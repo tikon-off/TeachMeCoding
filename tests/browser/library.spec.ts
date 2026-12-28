@@ -4,10 +4,10 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { seedWorkspaces } from '../seed-workspaces';
 
 test.use({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
-const seed = (info: TestInfo) => JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+const seed = (info: TestInfo) => JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
 const capture = async (page: Page, info: TestInfo, state: string) => {
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `.amp/in/artifacts/library-${state}-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/library-${state}-${info.project.name}.png`, animations: 'disabled' });
 };
 
 test('standalone library uploads arbitrary bytes, retries safely, shares globally and preserves navigation', async ({ page }, info) => {

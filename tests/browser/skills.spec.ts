@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Skills discovery installs a real bundle, preserves drafts and manages updates, resources and uninstall', async ({ page }, info) => {
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   const source = join(seed.root, 'catalog-fixture', 'reviewing-arrays');
   mkdirSync(join(source, 'reference'), { recursive: true });
   const original = '---\nname: reviewing-arrays\ndescription: Explain array indexing when reviewing learner code.\n---\nRead reference/indexing.md before explaining an index.';
@@ -40,7 +40,7 @@ test('Skills discovery installs a real bundle, preserves drafts and manages upda
   await settings.getByRole('button', { name: '搜索', exact: true }).click();
   await expect(settings.getByRole('alert')).toContainText('暂时无法搜索 skills.sh，请重试。');
   await expect(settings.getByText('没有找到相关技能', { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/skills-search-error-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/skills-search-error-${info.project.name}.png`, animations: 'disabled' });
   outage = false;
   await settings.getByRole('button', { name: '重试', exact: true }).click();
   await expect(settings.getByRole('heading', { name: 'reviewing-arrays', exact: true })).toBeVisible();
@@ -56,7 +56,7 @@ test('Skills discovery installs a real bundle, preserves drafts and manages upda
   await expect(row.getByRole('switch', { name: '启用 reviewing-arrays', exact: true })).toBeChecked();
   const actions = row.getByRole('button', { name: '管理 reviewing-arrays', exact: true });
   expect((await actions.boundingBox())!.x).toBeLessThan((await row.getByRole('switch').boundingBox())!.x);
-  await page.screenshot({ path: `.amp/in/artifacts/skills-installed-light-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/skills-installed-light-${info.project.name}.png`, animations: 'disabled' });
   await actions.click();
   await page.getByRole('menuitem', { name: '查看详情', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -64,7 +64,7 @@ test('Skills discovery installs a real bundle, preserves drafts and manages upda
   await dialog.getByRole('combobox', { name: '技能文件', exact: true }).click();
   await page.getByRole('option', { name: 'reference/indexing.md', exact: true }).click();
   await expect(dialog.getByLabel('技能文件内容', { exact: true })).toHaveText('Use index 3 for the fourth array element.');
-  await page.screenshot({ path: `.amp/in/artifacts/skills-resource-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/skills-resource-${info.project.name}.png`, animations: 'disabled' });
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(actions).toBeFocused();
   writeFileSync(join(source, 'reference/indexing.md'), 'An updated upstream example uses index 5.');
@@ -84,13 +84,13 @@ test('Skills discovery installs a real bundle, preserves drafts and manages upda
   await expect(dialog.getByRole('button', { name: '更新技能', exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/skills-modified-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/skills-modified-mobile-${info.project.name}.png`, animations: 'disabled' });
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await row.getByRole('switch', { name: '启用 reviewing-arrays', exact: true }).click();
   await expect(row.getByRole('switch', { name: '启用 reviewing-arrays', exact: true })).not.toBeChecked();
   await settings.getByRole('button', { name: '切换到暗色主题', exact: true }).click();
   expect(await settings.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/skills-installed-dark-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/skills-installed-dark-mobile-${info.project.name}.png`, animations: 'disabled' });
   await settings.getByRole('button', { name: '从链接安装', exact: true }).click();
   const link = dialog.getByLabel('来源链接', { exact: true });
   await link.fill('--global');
@@ -98,7 +98,7 @@ test('Skills discovery installs a real bundle, preserves drafts and manages upda
   await expect(dialog.getByText('请填写 skills.sh 链接、HTTPS 仓库链接或 owner/repo。', { exact: true })).toBeVisible();
   await expect(link).toHaveValue('--global');
   await link.fill('https://skills.sh/example/repo/reviewing-code');
-  await page.screenshot({ path: `.amp/in/artifacts/skills-link-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/skills-link-mobile-${info.project.name}.png`, animations: 'disabled' });
   await page.keyboard.press('Escape');
   await expect(settings.getByRole('button', { name: '从链接安装', exact: true })).toBeFocused();
   // Settings own a URL, so a reload stays on the settings page.
@@ -148,7 +148,7 @@ test('late skill search responses cannot replace results for a newer query', asy
 });
 
 test('single Markdown references select their actual filename and recover a failed details request', async ({ page }, info) => {
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   const directory = join(seed.root, 'single-reference'); mkdirSync(directory);
   const filePath = join(directory, 'conditions.md');
   writeFileSync(filePath, '---\nname: explaining-conditions\ndescription: Explain conditions when reviewing branch decisions.\n---\nCompare 7 with the threshold 5.');
@@ -229,7 +229,7 @@ test('market loads rankings without a query, retains rows on pagination failure 
   await expect(settings.getByRole('heading', { name: 'late-trending', exact: true })).toHaveCount(0);
   const hot = settings.getByRole('tab', { name: 'Hot', exact: true });
   expect(await hot.evaluate((el) => { const style = getComputedStyle(el, '::after'); return parseFloat(style.width) > parseFloat(style.height) && parseFloat(style.height) === 2 })).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/skills-market-hot-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/skills-market-hot-${info.project.name}.png`, animations: 'disabled' });
   const query = settings.getByRole('textbox', { name: '搜索 skills.sh', exact: true });
   await query.fill('no-match'); await settings.getByRole('button', { name: '搜索', exact: true }).click();
   await expect(settings.getByText('没有找到相关技能', { exact: true })).toBeVisible();
@@ -259,7 +259,7 @@ test('market installs by skill identifier and fits light/dark desktop and mobile
   await expect(settings.getByRole('heading', { name: 'ui-taste', exact: true })).toBeVisible();
   await settings.getByRole('button', { name: '安装 ui-taste', exact: true }).click();
   await expect(settings.getByRole('row', { name: 'ui-taste', exact: true }).getByRole('alert')).toHaveText('技能来源暂时不可用，请重试。');
-  await page.screenshot({ path: `.amp/in/artifacts/skills-market-install-failure-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/skills-market-install-failure-${info.project.name}.png`, animations: 'disabled' });
   installationOutage = false; await settings.getByRole('button', { name: '安装 ui-taste', exact: true }).click();
   await expect(settings.getByRole('row', { name: 'ui-taste', exact: true })).toContainText('已安装');
   await expect(settings.getByRole('row', { name: 'ui-taste', exact: true }).getByRole('alert')).toHaveCount(0);
@@ -272,7 +272,7 @@ test('market installs by skill identifier and fits light/dark desktop and mobile
       for (const category of ['模型配置', 'MCP', 'Skills']) await expect(settings.getByRole('tab', { name: category, exact: true })).toBeVisible();
       expect(await settings.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       expect(await settings.getByRole('table').evaluate((el) => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
-      await page.screenshot({ path: `.amp/in/artifacts/skills-market-${size.name}-${theme}-${info.project.name}.png`, animations: 'disabled' });
+      await page.screenshot({ path: `artifacts/skills-market-${size.name}-${theme}-${info.project.name}.png`, animations: 'disabled' });
     }
   }
 });

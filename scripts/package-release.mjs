@@ -12,7 +12,7 @@ if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== `v$
   throw new Error('Release tag and package version must match.');
 }
 const directory = `${name}-${version}`, filename = `${directory}.tar.gz`;
-const output = join(root, '.amp/in/artifacts/release');
+const output = join(root, 'artifacts/release');
 const temporary = mkdtempSync(join(tmpdir(), 'tmc-release-'));
 try {
   const bundle = join(temporary, directory);
@@ -20,8 +20,8 @@ try {
   // dependencies built for the packager's operating system and architecture.
   for (const path of [
     'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.node-version', '.env.example',
-    'LICENSE', 'README.md', 'README.zh.md', 'SECURITY.md', 'SECURITY.zh.md',
-    'CONTRIBUTING.md', 'CONTRIBUTING.zh.md', 'AGENTS.md', 'AGENTS.zh.md', 'docs', 'patches',
+    'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'README.md', 'SECURITY.md',
+    'CONTRIBUTING.md', 'AGENTS.md', 'docs', 'patches',
     'scripts/server.mjs', 'apps/server/package.json', 'apps/server/dist',
     'apps/web/package.json', 'apps/web/dist', 'apps/web/public/icon.svg',
     'packages/contracts/package.json', 'packages/contracts/dist',

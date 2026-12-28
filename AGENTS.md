@@ -1,7 +1,5 @@
 # Development conventions
 
-English · [简体中文](AGENTS.zh.md)
-
 ## Tool design principles
 
 - Keep tools simple and effective. Every constraint must serve a practical purpose.

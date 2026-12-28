@@ -5,7 +5,7 @@ import type { seedWorkspaces } from '../seed-workspaces';
 
 test.use({ viewport: { width: 1440, height: 1000 }, contextOptions: { reducedMotion: 'reduce' } });
 test('formal IDE auto-connects real PTY, keeps it through refresh/fullscreen and reports exit', async ({ page }, info) => {
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`/?space=${seed.spaceId}&tab=unit&unit=${seed.unitIds[0]}`);
   await page.getByRole('button', { name: 'IDE 与终端', exact: true }).click();
@@ -18,8 +18,8 @@ test('formal IDE auto-connects real PTY, keeps it through refresh/fullscreen and
   await expect(page.locator('.xterm-rows')).toHaveCSS('font-family', /monospace/);
   await input.pressSequentially("printf 'REAL_OUTPUT_73\\n'; export TMC_RECONNECT=kept"); await input.press('Enter');
   await expect(page.locator('.xterm-rows')).toContainText('REAL_OUTPUT_73');
-  await page.screenshot({ path: `.amp/in/artifacts/terminal-normal-${info.project.name}.png` });
-  await page.getByLabel('本机终端', { exact: true }).locator('..').screenshot({ path: `.amp/in/artifacts/terminal-clean-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/terminal-normal-${info.project.name}.png` });
+  await page.getByLabel('本机终端', { exact: true }).locator('..').screenshot({ path: `artifacts/terminal-clean-${info.project.name}.png` });
   await page.getByRole('button', { name: '全屏 IDE', exact: true }).click();
   await expect(page.getByText('使用本机账号权限', { exact: false })).toHaveCount(0);
   await input.pressSequentially('printf "RECONNECTED_%s\\n" "$TMC_RECONNECT"'); await input.press('Enter');
@@ -31,7 +31,7 @@ test('formal IDE auto-connects real PTY, keeps it through refresh/fullscreen and
   await expect(page.locator('.xterm-rows')).toContainText('RECONNECTED_kept');
   await input.pressSequentially('exit 7'); await input.press('Enter');
   await expect(page.getByText('终端已退出：7（信号 无）', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/terminal-exit-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/terminal-exit-${info.project.name}.png` });
   await page.getByRole('button', { name: '新建终端', exact: true }).click();
   await expect(page.getByText('终端已退出：7（信号 无）', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '停止终端', exact: true }).click();
@@ -40,7 +40,7 @@ test('formal IDE auto-connects real PTY, keeps it through refresh/fullscreen and
 });
 
 test('terminal waits for the latest autosave, discovers external files and never replays input after save failure', async ({ page }, info) => {
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   const root = join(seed.root, 'projects', seed.spaceId);
   writeFileSync(join(root, 'run.sh'), 'printf "OLD_17\\n"\n');
   await page.goto(`/?space=${seed.spaceId}&tab=unit&unit=${seed.unitIds[0]}`);
@@ -67,7 +67,7 @@ test('terminal waits for the latest autosave, discovers external files and never
   expect(readFileSync(join(root, 'run.sh'), 'utf8')).toBe('printf "LATEST_83\\n"\n');
   const ide = page.getByRole('region', { name: 'IDE 与终端', exact: true });
   await expect(ide.getByRole('status').filter({ hasText: /^正在保存…$/ })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/terminal-autosaving-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/terminal-autosaving-${info.project.name}.png` });
   release();
   await expect.poll(() => { try { return readFileSync(join(root, 'result.txt'), 'utf8'); } catch { return ''; } }).toBe('LATEST_91\n');
   await expect(page.locator('.xterm-rows')).toContainText('LATEST_91');
@@ -100,12 +100,12 @@ test('terminal waits for the latest autosave, discovers external files and never
   await page.getByRole('button', { name: '引用终端输出', exact: true }).click();
   await expect(page.getByRole('button', { name: '移除引用', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '全屏 IDE', exact: true }).click();
-  await page.screenshot({ path: `.amp/in/artifacts/terminal-files-fullscreen-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/terminal-files-fullscreen-${info.project.name}.png` });
   await page.getByRole('button', { name: '停止终端', exact: true }).click();
 });
 
 test('Ctrl+C and a new shell discard terminal input waiting for an autosave', async ({ page }, info) => {
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   const root = join(seed.root, 'projects', seed.spaceId);
   writeFileSync(join(root, 'cancel-save.txt'), 'original');
   await page.goto(`/?space=${seed.spaceId}&tab=unit&unit=${seed.unitIds[0]}`);
