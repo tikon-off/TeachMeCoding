@@ -4,12 +4,14 @@ import type { ModelService } from '../models/service.js';
 import type { McpService } from '../extensions/mcp.js';
 import type { SkillService } from '../extensions/skills.js';
 import type { SearchService } from '../extensions/search.js';
+import { log } from '../logging/logger.js';
 
 export function settingsApi(models?: ModelService, mcp?: McpService, skills?: SkillService, search?: SearchService) {
   const api = new Hono();
   api.onError((error, c) => {
     if (error instanceof BusinessError) return c.json(error.toResponse(), error.status);
     if (error.name === 'ZodError' || error instanceof SyntaxError) return c.json({ code: 'INVALID_REQUEST' }, 400);
+    log.error('Unexpected settings API error.', error);
     return c.json({ code: 'SETTINGS_READ_FAILED' }, 503);
   });
   api.use('/settings/*', async (c, next) => {

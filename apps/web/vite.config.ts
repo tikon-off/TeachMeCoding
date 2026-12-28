@@ -11,7 +11,7 @@ export default defineConfig({
   plugins: [tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
-    host: environment.HOST ?? '127.0.0.1',
+    host: '127.0.0.1',
     port: Number(environment.TMC_WEB_PORT ?? 5173),
     strictPort: true,
     cors: false,

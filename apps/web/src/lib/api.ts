@@ -7,7 +7,8 @@ const uploads = new WeakMap<File, string>();
 
 function requestId() {
   if (crypto.randomUUID) return crypto.randomUUID();
-  // LAN HTTP is not a secure context; getRandomValues still provides secure randomness.
+  // crypto.randomUUID exists only in secure contexts and in recent browsers (Chrome 92, Firefox 95, Safari 15.4).
+  // An older browser or an editor preview frame inside a non-secure host page may lack it; getRandomValues does not need one.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6]! & 0x0f) | 0x40;
   bytes[8] = (bytes[8]! & 0x3f) | 0x80;

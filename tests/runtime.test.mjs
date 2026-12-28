@@ -39,16 +39,16 @@ test('project startup files work from unrelated directories, agree with Vite, an
     await symlink(fileURLToPath(new URL('../packages/contracts/node_modules', import.meta.url)), join(checkout, 'packages/contracts/node_modules'), 'dir');
     await symlink(fileURLToPath(new URL('../apps/web/dist', import.meta.url)), join(checkout, 'apps/web/dist'), 'dir');
     await writeFile(join(checkout, '.env'), [
-      `TMC_DATA_DIR=${JSON.stringify(data)}`, 'HOST=127.0.0.1', 'PORT=14312', 'TMC_WEB_PORT=15312',
+      `TMC_DATA_DIR=${JSON.stringify(data)}`, 'PORT=14312', 'TMC_WEB_PORT=15312',
       'TMC_PREVIEW_ORIGIN=http://127.0.0.1:15412', 'TMC_AGENT_DEBUG_SNAPSHOTS=0', 'NODE_ENV=development',
       'OPENROUTER_API_KEY=synthetic-file-secret', 'OPENROUTER_MODEL=stealth/space-bunny-alpha',
       'BRAVE_API_KEY=synthetic-search-secret', 'VITE_PRIVATE_TOKEN=synthetic-browser-secret',
     ].join('\n'));
-    await writeFile(join(cwd, '.env'), 'HOST=evil.test\nPORT=0\nTMC_DATA_DIR=./wrong-directory\n');
+    await writeFile(join(cwd, '.env'), 'PORT=0\nTMC_DATA_DIR=./wrong-directory\n');
     for (const path of ['packages/contracts/src/startup.ts', 'packages/contracts/dist/startup.js']) {
       const script = `const {startupEnvironment}=await import(${JSON.stringify(pathToFileURL(join(checkout, path)).href)}); console.log(JSON.stringify(startupEnvironment()));`;
       assert.deepEqual(JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd, env, encoding: 'utf8' })), {
-        TMC_DATA_DIR: data, HOST: '127.0.0.1', PORT: '14313', TMC_WEB_PORT: '15312',
+        TMC_DATA_DIR: data, PORT: '14313', TMC_WEB_PORT: '15312',
         TMC_PREVIEW_ORIGIN: 'http://127.0.0.1:15412', TMC_AGENT_DEBUG_SNAPSHOTS: '0', NODE_ENV: 'production',
       });
     }
@@ -117,12 +117,12 @@ function rawRequest(path, headers = {}, method = 'GET') {
   });
 }
 
-for (const { hostname, previewOrigin, release } of [
-  { hostname: '127.0.0.1' },
-  { hostname: '0.0.0.0' },
-  { hostname: '127.0.0.1', previewOrigin: 'http://127.0.0.1:15372' },
-  { hostname: '127.0.0.1', release: true },
-]) test(`production ${hostname}${previewOrigin ? ' with preview' : ''}${release ? ' release archive' : ''} startup, static routing, HTTP and upgrade boundaries from an unrelated cwd`, { timeout: release ? 180000 : 15000 }, async () => {
+for (const { legacyHost, previewOrigin, release } of [
+  {},
+  { legacyHost: '0.0.0.0' },
+  { previewOrigin: 'http://127.0.0.1:15372' },
+  { release: true },
+]) test(`production loopback${legacyHost ? ` with ignored HOST=${legacyHost}` : ''}${previewOrigin ? ' with preview' : ''}${release ? ' release archive' : ''} startup, static routing, HTTP and upgrade boundaries from an unrelated cwd`, { timeout: release ? 180000 : 15000 }, async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'teach-me-coding-start-'));
   const syntheticSecret = 'server-only-credential-sentinel';
   let entry = fileURLToPath(new URL('../scripts/server.mjs', import.meta.url));
@@ -150,7 +150,7 @@ for (const { hostname, previewOrigin, release } of [
     } catch (error) { await rm(cwd, { recursive: true, force: true }); throw error; }
   }
   const child = spawn(process.execPath, [entry, 'production'], {
-    cwd, env: { ...terminalEnvironment(process.env), HOST: hostname, PORT: '14310', TMC_DATA_DIR: join(cwd, 'data'), OPENROUTER_API_KEY: syntheticSecret, OPENROUTER_MODEL: 'stealth/space-bunny-alpha', ...(previewOrigin ? { TMC_PREVIEW_ORIGIN: previewOrigin } : {}) }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd, env: { ...terminalEnvironment(process.env), ...(legacyHost ? { HOST: legacyHost } : {}), PORT: '14310', TMC_DATA_DIR: join(cwd, 'data'), OPENROUTER_API_KEY: syntheticSecret, OPENROUTER_MODEL: 'stealth/space-bunny-alpha', ...(previewOrigin ? { TMC_PREVIEW_ORIGIN: previewOrigin } : {}) }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   const exited = once(child, 'exit');
   let logs = '';
@@ -175,14 +175,8 @@ for (const { hostname, previewOrigin, release } of [
       assert.ok(health.headers.get('content-security-policy').includes("frame-ancestors 'none'"));
     }
     const lan = Object.values(networkInterfaces()).flat().find((entry) => entry?.family === 'IPv4' && !entry.internal)?.address;
-    if (hostname === '0.0.0.0' && lan) {
-      const network = `http://${lan}:14310`;
-      assert.equal((await fetch(`${network}/api/health`)).status, 200);
-      const bootstrap = await fetch(`${network}/api/access`, { headers: { 'X-TMC-Client': 'browser', Origin: network } });
-      assert.equal(bootstrap.status, 200);
-      const { token } = await bootstrap.json();
-      assert.equal((await fetch(`${network}/api/access/check`, { method: 'POST', headers: { 'X-TMC-Token': token, Origin: network } })).status, 200);
-    }
+    // The server is bound to loopback only: no other local address answers, whatever HOST says.
+    if (lan) await assert.rejects(fetch(`http://${lan}:14310/api/health`), 'a network interface address must not reach the server');
     const html = await (await fetch(`${base}/`)).text();
     assert.match(html, /TeachMeCoding/);
     const asset = html.match(/src="([^"]+\.js)"/)[1];

@@ -16,11 +16,11 @@ Precedence is **startup environment > root `.env` > defaults**. Copy [`.env.exam
 | Variable | Default | Description |
 | --- | --- | --- |
 | `TMC_DATA_DIR` | `~/.teach-me-coding/` | Data directory; must be an absolute path |
-| `HOST` | `127.0.0.1` | Listen address: either `127.0.0.1` or `0.0.0.0`; see [Local network access](#local-network-access) |
 | `PORT` | `4310` | API port; also serves the interface in production mode |
 | `TMC_WEB_PORT` | `5173` | Frontend port in development mode |
 | `TMC_PREVIEW_ORIGIN` | Not set | Editor preview origin allowed to embed the interface; see [Embedded editor previews](#embedded-editor-previews) |
 | `TMC_AGENT_DEBUG_SNAPSHOTS` | `0` | Set to `1` to write complete model requests to `agent-debug/` in the data directory |
+| `TMC_LOG_LEVEL` | `warn` | Diagnostic log level on stderr: `error`, `warn`, `info` or `debug`; see [Diagnostic logging](#diagnostic-logging) |
 
 - Only the six entries in the table above are read. Other keys are ignored and are not injected into the process environment.
 - Values in `.env` are read literally; `~`, `${VAR}`, and commands are not expanded. Quote paths containing spaces, for example, `TMC_DATA_DIR="/Users/me/TMC Data"`.
@@ -31,6 +31,12 @@ Precedence is **startup environment > root `.env` > defaults**. Copy [`.env.exam
 
 > [!CAUTION]
 > Debug snapshots may contain source code, file paths, and private grading rubrics. Do not commit or make files in `agent-debug/` public. Disabling snapshots does not delete existing files; stop the server before cleaning them up manually.
+
+### Diagnostic logging
+
+The server writes diagnostic lines to stderr. `TMC_LOG_LEVEL` selects the detail: `error`, `warn` (default), `info` or `debug`. At `warn` you see unexpected server errors and features that failed to start, such as an unreadable MCP or Skills configuration. The API still returns the same error codes as before; the log adds what the response hides.
+
+For an unexpected error the log records only its name, its code and its stack frames. It never records the error message, request content, model or search responses, API keys or other credentials. When you report a problem, attach the relevant lines.
 
 ## Models
 
@@ -69,19 +75,17 @@ The default is `~/.teach-me-coding/`. Keep learning data outside the source chec
 
 Do not copy only `app.db` while the server is running, and do not edit the database files directly.
 
-## Local network access
+## Using it from another device
 
-By default, the server listens only on `127.0.0.1`. To allow access from other devices on the same trusted network, set `HOST=0.0.0.0`:
+The server listens only on `127.0.0.1`, and there is no option to change that: it has no login or user isolation, so it must not be reachable from a network. The former `HOST` option was removed; a leftover `HOST=...` line in `.env` is ignored, and a value other than `127.0.0.1` prints a warning at startup.
+
+To use the app from another computer, tunnel to the machine that runs it. On the other computer:
 
 ```sh
-HOST=0.0.0.0 pnpm start   # Run pnpm build first; open http://<local IPv4>:4310
-HOST=0.0.0.0 pnpm dev     # Open http://<local IPv4>:5173
+ssh -L 4310:127.0.0.1:4310 <host>   # then open http://127.0.0.1:4310 on the other computer
 ```
 
-At startup, the server adds the IPv4 addresses of the machine's network interfaces to the Host/Origin allowlist. Restart the server if those addresses change.
-
-> [!WARNING]
-> Network mode has **no login authentication or user isolation**. Anyone who can connect to the ports can read and write learning data, call models, use the Agent, operate the local terminal, and run code. Use it only on trusted networks; do not expose it to the public internet.
+Use the same port on both sides, because the server only accepts `127.0.0.1` and `localhost` with its own port in the `Host` header. In development mode tunnel the frontend port instead (`-L 5173:127.0.0.1:5173`). The same works over a private network such as Tailscale: use the machine's private name as `<host>` and keep the tunnel to localhost; do not publish the port with a proxy or `tailscale serve`.
 
 ## Embedded editor previews
 

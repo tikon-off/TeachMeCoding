@@ -137,16 +137,16 @@ Open **Settings → Model configuration** and choose a provider, model, and sign
 
 ## Configuration
 
-- **Startup options** (data directory, port, listen address, and more) are set through environment variables or a `.env` file in the project root. See [`.env.example`](.env.example).
+- **Startup options** (data directory, port, and more) are set through environment variables or a `.env` file in the project root. See [`.env.example`](.env.example).
 - **Models, search, MCP, and Skills** are managed in the application's **Settings** page.
 
-By default, the server listens only on `127.0.0.1`. Set `HOST=0.0.0.0` to allow access over your local network, but **there is no login authentication**. Use this only on a trusted network.
+The server listens only on `127.0.0.1` and has no login authentication. To use it from another device, tunnel to it over SSH; see [Using it from another device](docs/configuration.md#using-it-from-another-device).
 
 See the [configuration guide](docs/configuration.md) for all options, the data directory layout, and backup instructions.
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): startup options, models, data directory and backups, local network access, search, web fetching, MCP, and Skills
+- [Configuration](docs/configuration.md): startup options, models, data directory and backups, using it from another device, search, web fetching, MCP, and Skills
 - [Architecture](docs/architecture.md): components, agent scenarios and tools, proposals and YOLO mode, run lifecycle, and local execution boundaries
 - [Development guide](docs/development.md): development environment, project structure, and tests
 - [UI translation](docs/translating.md): translation conventions and checks
