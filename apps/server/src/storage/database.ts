@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { compactFinishedRuns } from './run-events.js';
 
@@ -163,12 +164,14 @@ export const migrations: Migration[] = [
      BEGIN SELECT RAISE(ABORT, 'A content proposal is already pending'); END;`,
   // Run hot path: keep each run's latest context next to the run instead of searching its events,
   // timestamp idempotency records so they can expire, and merge the per-token events of finished
-  // runs. Merging keeps every character: one row now carries what many rows carried before.
+  // runs that ended over an hour ago. Merging keeps every character: one row now carries what many
+  // rows carried before. A run whose events cannot be merged is skipped; see openDatabase for the backup.
   (db) => {
     for (const table of ['agent_runs', 'task_runs']) {
       const events = table === 'agent_runs' ? 'agent_events' : 'task_events';
       db.exec(`ALTER TABLE ${table} ADD COLUMN context TEXT CHECK(json_valid(context));
         ALTER TABLE ${table} ADD COLUMN compacted INTEGER NOT NULL DEFAULT 0 CHECK(compacted IN (0,1));
+        ALTER TABLE ${table} ADD COLUMN finished_at INTEGER;
         UPDATE ${table} SET context=(SELECT json_extract(e.value,'$.context') FROM ${events} e
           WHERE e.space_id=${table}.space_id AND e.run_id=${table}.id AND json_extract(e.value,'$.type')='context' ORDER BY e.seq DESC LIMIT 1);`);
     }
@@ -195,13 +198,29 @@ export function migrate(db: Database.Database, versions: readonly Migration[] = 
   }
 }
 
+/** Migration whose merging of stored events cannot be undone; a copy of the database is kept before it. */
+const backupBefore = 14;
+
 export function openDatabase(path: string) {
   const db = new Database(path);
   try {
+    backUpBefore(db, path);
     db.pragma('foreign_keys = ON');
     db.pragma('busy_timeout = 5000');
     migrate(db);
     db.pragma('journal_mode = WAL');
     return db;
   } catch (error) { db.close(); throw error; }
+}
+
+// One copy, made once, next to the database: VACUUM INTO writes a consistent snapshot synchronously
+// (better-sqlite3's own backup() is asynchronous and the database opens synchronously). If the copy
+// cannot be made the upgrade does not start, and the existing data stays untouched.
+function backUpBefore(db: Database.Database, path: string) {
+  const version = db.pragma('user_version', { simple: true }) as number;
+  if (path === ':memory:' || path === '' || version === 0 || version >= backupBefore) return;
+  const copy = `${path}.before-migration-${backupBefore}`;
+  if (existsSync(copy)) return;
+  try { db.prepare('VACUUM INTO ?').run(copy); }
+  catch (cause) { throw new Error(`Could not save a copy of the database before migration ${backupBefore}; existing data was preserved.`, { cause }); }
 }

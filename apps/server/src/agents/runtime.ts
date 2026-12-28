@@ -403,7 +403,7 @@ export class TeachingRuntime {
   private launch(space: string, id: string, text: string) {
     if (this.get(space, id).state === 'pending' && !this.live.has(id)) {
       const entry: LiveRun = { space, controller: new AbortController(), done: Promise.resolve(), accepting: true, ended: false, pending: [] };
-      this.store.compactSettled();
+      this.store.compactFinished();
       this.live.set(id, entry);
       entry.done = Promise.resolve().then(() => this.execute(space, id, text, entry)).finally(() => { this.live.delete(id); });
     }
@@ -450,8 +450,9 @@ export class TeachingRuntime {
     if (!changed.changes) return;
     const live = this.live.get(id);
     if (live) live.ended = true;
-    this.store.settle(space, id);
-    this.learning.db.prepare(`UPDATE ${tables.run} SET error=? WHERE space_id=? AND id=?`).run(error ? JSON.stringify(error) : null, space, id);
+    // A batch that cannot be written must not block the final state.
+    this.store.release(space, id);
+    this.learning.db.prepare(`UPDATE ${tables.run} SET error=?,finished_at=? WHERE space_id=? AND id=?`).run(error ? JSON.stringify(error) : null, Date.now(), space, id);
     const context = this.get(space, id).context;
     if (context?.phase === 'compacting' && !['pending', 'running'].includes(state)) this.emit(space, id,
       { type: 'context', context: { ...context, phase: state === 'failed' ? 'failed' : 'interrupted' } });
@@ -738,6 +739,7 @@ export class TeachingRuntime {
       await session.prompt(promptText(skills?.text ?? text, frozen.references), { expandPromptTemplates: false });
       entry.accepting = false;
       await Promise.all(responses);
+      this.store.flush(space, id); // A write failure fails the run here, before it can be committed as succeeded.
       if (entry.ended) return;
       if (failure) throw new BusinessError(422, failure);
       if (completion?.stopReason !== 'stop') throw new BusinessError(422, modelFailure?.detail ?? {

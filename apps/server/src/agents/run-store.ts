@@ -2,7 +2,7 @@ import type Database from 'better-sqlite3';
 import { businessErrorResponse, idSchema, type AgentContext, type AgentEventData, type AgentRun, type BusinessErrorDetail, type RunEvents } from '@teach-me-coding/contracts';
 import { BusinessError } from '../modules/learning.js';
 import { log } from '../logging/logger.js';
-import { coalesceDelta, compactRunEvents, isDelta, runFamilies, type RunTables } from '../storage/run-events.js';
+import { coalesceDelta, compactFinishedRuns, isDelta, runFamilies, type RunTables } from '../storage/run-events.js';
 
 /** How long streamed fragments may wait in memory before they are written as one event; 0 writes each one at once. */
 export const defaultFlushMs = 75;
@@ -22,7 +22,7 @@ interface Pending { space: string; run: string; data: AgentEventData; messageId?
 export class RunStore {
   private families = new Map<string, RunTables>();
   private pending = new Map<string, Pending>();
-  private settled: { space: string; run: string }[] = [];
+  private uncompactable = new Set<string>();
   constructor(private db: Database.Database, private flushMs = defaultFlushMs) {}
 
   /** A run's table family never changes, so it is looked up once. */
@@ -83,27 +83,47 @@ export class RunStore {
     if (this.flushMs <= 0 || this.pending.get(key)!.bytes >= flushBytes) this.flush(space, id);
   }
 
-  /** Write the fragments that are waiting for this run, if any. */
+  /**
+   * Write the fragments that are waiting for this run, if any. They leave memory only once the write
+   * has committed: a failure throws and the batch stays for the next attempt, so text is never dropped
+   * silently and the run ends as failed instead of as a succeeded run with a hole in its reply.
+   */
   flush(space: string, id: string) {
     const key = `${space}\0${id}`, waiting = this.pending.get(key);
     if (!waiting) return;
-    this.pending.delete(key);
-    clearTimeout(waiting.timer);
     this.db.transaction(() => {
       if (waiting.messageId !== undefined && waiting.data.type === 'text') {
         this.db.prepare('UPDATE messages SET text=text||? WHERE space_id=? AND id=?').run(waiting.data.delta, space, waiting.messageId);
       }
       this.write(space, id, waiting.data);
     })();
+    this.pending.delete(key);
+    clearTimeout(waiting.timer);
+  }
+
+  /**
+   * A run that already failed or was stopped must still record its final state, so a batch that cannot
+   * be written is dropped here (and logged) instead of blocking that state.
+   */
+  release(space: string, id: string) {
+    try { this.flush(space, id); }
+    catch (error) {
+      log.error('Could not save streamed run output; it is dropped because the run is ending.', error);
+      const waiting = this.pending.get(`${space}\0${id}`);
+      clearTimeout(waiting?.timer);
+      this.pending.delete(`${space}\0${id}`);
+    }
   }
 
   /** Write everything that is waiting and stop the timers; used when the runtime closes. */
   close() {
-    for (const { space, run } of [...this.pending.values()]) this.flush(space, run);
+    for (const { space, run } of [...this.pending.values()]) this.release(space, run);
   }
 
+  // The batch stays in memory after a failed timer write; the next event, read or the end of the run
+  // retries it and fails the run if it still cannot be saved.
   private flushQuietly(space: string, id: string) {
-    try { this.flush(space, id); } catch (error) { log.error('Could not save streamed run output.', error); }
+    try { this.flush(space, id); } catch (error) { log.error('Could not save streamed run output; will retry.', error); }
   }
 
   private write(space: string, id: string, data: AgentEventData) {
@@ -113,22 +133,11 @@ export class RunStore {
     if (data.type === 'context') this.db.prepare(`UPDATE ${tables.run} SET context=? WHERE space_id=? AND id=?`).run(JSON.stringify(data.context), space, id);
   }
 
-  /** Remember a run that reached a final state; its per-token events are merged when the next run starts. */
-  settle(space: string, id: string) { this.settled.push({ space, run: id }); }
-
   /**
-   * Merge the fragments of earlier finished runs. Waiting until another run starts leaves a client
-   * that is still catching up on a just-finished run its original events.
+   * Merge the fragments of finished runs that are old enough for no open page to hold a cursor inside
+   * them (see compactFinishedRuns). A run that cannot be compacted is skipped until the next start.
    */
-  compactSettled() {
-    for (const { space, run } of this.settled.splice(0)) {
-      const tables = this.tables(space, run);
-      try {
-        this.db.transaction(() => {
-          compactRunEvents(this.db, tables, space, run);
-          this.db.prepare(`UPDATE ${tables.run} SET compacted=1 WHERE space_id=? AND id=?`).run(space, run);
-        })();
-      } catch (error) { log.error('Could not compact a finished run; it is retried at the next start.', error); }
-    }
+  compactFinished() {
+    compactFinishedRuns(this.db, { skip: this.uncompactable });
   }
 }

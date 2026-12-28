@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -248,6 +248,36 @@ test('a database created by v0.2.0 upgrades in place: same replies, merged per-t
         [{ key: 'key-1', fingerprint: 'fingerprint-1', response: '{"saved":"first"}' }, { key: 'key-2', fingerprint: 'fingerprint-2', response: '{"saved":"second"}' }]);
       assert.ok((db.prepare('SELECT MIN(created_at) AS t FROM requests').get() as { t: number }).t > Date.now() - 60_000, 'saved responses start their retention at the upgrade');
       assert.deepEqual(db.pragma('foreign_key_check'), []);
+      // The merging cannot be undone, so a copy of the database as v0.2.0 left it is kept next to it, once.
+      const copy = new Database(`${path}.before-migration-14`, { readonly: true });
+      try {
+        assert.equal(copy.pragma('user_version', { simple: true }), v020);
+        assert.equal(copy.prepare('SELECT COUNT(*) FROM agent_events').pluck().get(), rowsBefore);
+      } finally { copy.close(); }
+    } finally { db.close(); }
+    openDatabase(path).close();
+    assert.equal(new Database(`${path}.before-migration-14`, { readonly: true }).prepare('SELECT COUNT(*) FROM agent_events').pluck().get(), rowsBefore, 'the copy is made once and never replaced');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a stored event that is not an event does not stop the upgrade, and a new database gets no copy', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-upgrade-odd-'));
+  const [space, session, run] = Array.from({ length: 3 }, () => randomUUID()) as [string, string, string];
+  try {
+    const fresh = openDatabase(join(root, 'fresh.db')); fresh.close();
+    assert.equal(existsSync(join(root, 'fresh.db.before-migration-14')), false);
+    const path = join(root, 'app.db'), legacy = new Database(path);
+    legacy.pragma('foreign_keys = ON');
+    migrate(legacy, migrations.slice(0, 13));
+    legacy.exec(`INSERT INTO spaces VALUES ('${space}','Old',5); INSERT INTO requirements(space_id,value) VALUES ('${space}','{"rows":[]}');
+      INSERT INTO routes(space_id) VALUES ('${space}'); INSERT INTO sessions(space_id,id,scope,title) VALUES ('${space}','${session}','intake','');`);
+    seedRun(legacy, space, session, run, 'succeeded', streamedReply(run, 50));
+    legacy.prepare("UPDATE agent_events SET value='null' WHERE seq=3").run();
+    legacy.close();
+    const db = openDatabase(path);
+    try {
+      assert.equal(db.pragma('user_version', { simple: true }), migrations.length);
+      assert.ok((db.prepare('SELECT COUNT(*) FROM agent_events').pluck().get() as number) < 40, 'the rest of the run was still merged');
     } finally { db.close(); }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -5,7 +5,7 @@
 // SQLite database and prints wall time, event-loop stalls, stored rows and database size,
 // before and after the startup compaction of finished runs.
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
@@ -70,7 +70,7 @@ const text = learning.session(space.id, session).messages.filter((m) => m.role =
 await runtime.close();
 const afterRuns = { eventRows: rows('agent_events'), eventPayloadKiB: payloadKiB(), ...size() };
 const parts = JSON.stringify(learning.session(space.id, session).messages.map((m) => m.parts));
-compactFinishedRuns(db); // What the next start does for every finished run not yet merged.
+compactFinishedRuns(db, { minAgeMs: 0 }); // What the next start does for every finished run not yet merged.
 const afterCompaction = { eventRows: rows('agent_events'), eventPayloadKiB: payloadKiB(), ...size() };
 const sameDisplay = parts === JSON.stringify(learning.session(space.id, session).messages.map((m) => m.parts));
 
@@ -81,3 +81,4 @@ console.log(JSON.stringify({
   agentTextLengths: text, emptyDatabase: emptySize, afterRuns, afterCompaction, displayUnchangedByCompaction: sameDisplay,
 }, null, 1));
 db.close();
+rmSync(dir, { recursive: true, force: true });

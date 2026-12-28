@@ -78,18 +78,47 @@ test('the latest context is kept on the run row and a run is found in its own ta
   } finally { store.close(); db.close(); }
 });
 
-test('finished runs are compacted when the next run starts, and their fragments keep every character', () => {
-  const { db, store, space, run } = setup();
+test('a failed write keeps the batch, retries it, and a run that cannot be saved ends without blocking its final state', () => {
+  const { db, store, space, run } = setup(5_000);
+  const prepare = db.prepare.bind(db);
+  let failures = 1;
+  (db as { prepare: unknown }).prepare = (sql: string) => {
+    if (sql.startsWith('UPDATE messages SET text=text||?') && failures-- > 0) throw new Error('disk full');
+    return prepare(sql);
+  };
   try {
-    for (let i = 0; i < 30; i++) { store.emit(space, run, text(`w${i} `), run); store.flush(space, run); }
-    store.emit(space, run, { type: 'state', state: 'succeeded', error: null });
-    db.prepare("UPDATE runs SET state='succeeded' WHERE id=?").run(run);
-    store.settle(space, run);
-    assert.equal(rows(db).length, 31);
-    store.compactSettled();
-    assert.deepEqual(rows(db).map((e) => e.type), ['text', 'state']);
-    assert.equal(rows(db)[0]!.delta, Array.from({ length: 30 }, (_, i) => `w${i} `).join(''));
-    assert.equal(rows(db)[1]!.seq, 31);
+    store.emit(space, run, text('ONE-'), run);
+    assert.throws(() => store.flush(space, run), /disk full/);
+    assert.equal(rows(db).length, 0);
+    store.emit(space, run, text('TWO'), run);
+    store.flush(space, run);
+    assert.deepEqual(rows(db).map((e) => e.delta), ['ONE-TWO'], 'nothing was lost by the failed attempt');
+    assert.equal(db.prepare('SELECT text FROM messages WHERE id=?').pluck().get(run), 'ONE-TWO');
+
+    failures = Infinity;
+    store.emit(space, run, text('LOST'), run);
+    assert.throws(() => store.emit(space, run, { type: 'tool', name: 'read', phase: 'start', callId: 'c' }), /disk full/, 'a milestone cannot overtake text that is not saved');
+    store.release(space, run);
+    failures = 0;
+    store.emit(space, run, { type: 'state', state: 'failed', error: null });
+    assert.deepEqual(rows(db).map((e) => e.type), ['text', 'state'], 'the final state is recorded');
+  } finally { store.close(); db.close(); }
+});
+
+test('a failed timer write is logged and retried, not dropped', async () => {
+  const { db, store, space, run } = setup(10);
+  const prepare = db.prepare.bind(db);
+  let failures = 1;
+  (db as { prepare: unknown }).prepare = (sql: string) => {
+    if (sql.startsWith('UPDATE messages SET text=text||?') && failures-- > 0) throw new Error('disk full');
+    return prepare(sql);
+  };
+  try {
+    store.emit(space, run, text('kept'), run);
+    await wait(60);
+    assert.equal(rows(db).length, 0, 'the timer write failed');
+    store.flush(space, run);
+    assert.deepEqual(rows(db).map((e) => e.delta), ['kept']);
   } finally { store.close(); db.close(); }
 });
 

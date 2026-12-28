@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { AgentEventData } from '@teach-me-coding/contracts';
+import { log } from '../logging/logger.js';
 
 /** The two parallel table families that hold a run: conversation runs and standalone tasks. */
 export const runFamilies = [
@@ -55,7 +56,8 @@ export function compactRunEvents(db: Database.Database, tables: RunTables, space
     group = undefined;
   };
   for (const row of rows) {
-    const data = JSON.parse(row.value) as AgentEventData;
+    const data = JSON.parse(row.value) as AgentEventData | null;
+    if (typeof data !== 'object' || data === null) { close(); continue; } // Not an event: leave the row alone.
     const merged = group ? coalesceDelta(group.merged, data) : null;
     if (group && merged) { group.seqs.push(group.last); group.merged = merged; group.last = row.seq; continue; }
     close();
@@ -65,17 +67,31 @@ export function compactRunEvents(db: Database.Database, tables: RunTables, space
   return removed;
 }
 
-/** Compact every finished run that has not been compacted yet; runs still in progress are never touched. */
-export function compactFinishedRuns(db: Database.Database) {
+/** A reader may hold a cursor inside a finished run's fragments, so a run is merged only once it is this old. */
+export const compactionAgeMs = 60 * 60 * 1000;
+
+/**
+ * Compact the finished runs that have not been compacted yet and ended at least `minAgeMs` ago (a run
+ * that predates the finish timestamp counts from its creation). Runs still in progress are never touched.
+ * Every run is its own transaction: one that fails is logged and skipped, never blocking the caller.
+ */
+export function compactFinishedRuns(db: Database.Database, options: { minAgeMs?: number; skip?: Set<string> } = {}) {
+  const cutoff = Date.now() - (options.minAgeMs ?? compactionAgeMs);
   let removed = 0;
   for (const tables of runFamilies) {
     const ids = db.prepare(`SELECT a.space_id AS space,a.id FROM ${tables.run} a JOIN ${tables.work} w ON w.space_id=a.space_id AND w.id=a.id
-      WHERE a.compacted=0 AND w.state NOT IN ('pending','running')`).all() as { space: string; id: string }[];
+      WHERE a.compacted=0 AND w.state NOT IN ('pending','running') AND COALESCE(a.finished_at,a.created_at)<=?`).all(cutoff) as { space: string; id: string }[];
     for (const { space, id } of ids) {
-      db.transaction(() => {
-        removed += compactRunEvents(db, tables, space, id);
-        db.prepare(`UPDATE ${tables.run} SET compacted=1 WHERE space_id=? AND id=?`).run(space, id);
-      })();
+      if (options.skip?.has(`${space}\0${id}`)) continue;
+      try {
+        db.transaction(() => {
+          removed += compactRunEvents(db, tables, space, id);
+          db.prepare(`UPDATE ${tables.run} SET compacted=1 WHERE space_id=? AND id=?`).run(space, id);
+        })();
+      } catch (error) {
+        options.skip?.add(`${space}\0${id}`);
+        log.error('Could not compact a finished run; its events are left as they are.', error);
+      }
     }
   }
   return removed;

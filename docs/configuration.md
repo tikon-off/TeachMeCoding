@@ -58,6 +58,7 @@ The default is `~/.teach-me-coding/`. Keep learning data outside the source chec
 | `credentials.json`, `search.json`, `mcp.json` | Model credentials, search configuration, and MCP configuration (POSIX mode `0600`) |
 | `bash-output/` | Temporary Agent Bash output, cleaned up when the run ends or the server restarts |
 | `agent-debug/` | Created only when debug snapshots are enabled |
+| `app.db.before-migration-14` | A one-time copy of `app.db` made by the upgrade from v0.2.0 (or older), before it merged the stored per-token events of finished runs. That merging cannot be undone. Created once, never replaced; delete it when you no longer need it. Not created for a new database |
 | `app.lock` | Instance lock |
 
 - New data directories request POSIX mode `0700`. Avoid shared or other-user-readable directories and protect backups the same way.

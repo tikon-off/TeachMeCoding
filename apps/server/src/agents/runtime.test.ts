@@ -1312,7 +1312,7 @@ test('stopping a streaming reply keeps every token that was still waiting to be 
   } finally { await runtime.close(); db.close(); }
 });
 
-test('a finished reply is merged into one row per part when the next run starts, and nothing a reader sees changes', async () => {
+test('a finished reply is merged into one row per part once it is an hour old and another run starts, and nothing a reader sees changes', async () => {
   const { db, learning, a, sa } = setup();
   let call = 0;
   const runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => {
@@ -1333,9 +1333,13 @@ test('a finished reply is merged into one row per part when the next run starts,
     assert.ok(fragments().length > 2, `batched but not yet merged: ${fragments().length}`);
     const before = learning.session(a.id, sa).messages.find((m) => m.id === first.id)!;
     const second = runtime.submit(a.id, sa, randomUUID(), message('second', learning.session(a.id, sa).draft.revision)).run;
-    assert.equal(fragments().length, 1, 'merged as the second run launched');
-    assert.deepEqual(learning.session(a.id, sa).messages.find((m) => m.id === first.id), before, 'text, parts, status, context and resume cursor are identical');
+    assert.ok(fragments().length > 2, 'a reply that just finished keeps its events: an open page may hold a cursor inside them');
     await runtime.idle(second.id);
+    db.prepare('UPDATE agent_runs SET finished_at=? WHERE id=?').run(Date.now() - 2 * 60 * 60 * 1000, first.id);
+    const third = runtime.submit(a.id, sa, randomUUID(), message('third', learning.session(a.id, sa).draft.revision)).run;
+    assert.equal(fragments().length, 1, 'merged as the third run launched');
+    assert.deepEqual(learning.session(a.id, sa).messages.find((m) => m.id === first.id), before, 'text, parts, status, context and resume cursor are identical');
+    await runtime.idle(third.id);
   } finally { await runtime.close(); db.close(); }
 });
 
@@ -1353,4 +1357,36 @@ test('a rejected commit rolls back the result but never the text that already st
     assert.equal(saved.text, 'Streamed answer');
     assert.deepEqual(saved.parts?.map((part) => part.type === 'text' && part.text), ['Streamed answer']);
   } finally { await runtime.close(); db.close(); }
+});
+
+test('a failed write of streamed text is retried, and if it still fails the run fails instead of finishing with a hole in its reply', async () => {
+  for (const persistent of [false, true]) {
+    const { db, learning, a, sa } = setup();
+    const prepare = db.prepare.bind(db);
+    let failures = persistent ? Infinity : 1;
+    (db as { prepare: unknown }).prepare = (sql: string) => {
+      if (sql.startsWith('UPDATE messages SET text=text||?') && failures-- > 0) throw new Error('disk full');
+      return prepare(sql);
+    };
+    const stream = createAssistantMessageEventStream();
+    const partial = reply([{ type: 'text', text: 'ONE-TWO-THREE' }]);
+    const runtime = new TeachingRuntime(learning, syntheticSource, { eventBatchMs: 10, stream: () => stream });
+    try {
+      const { run } = runtime.submit(a.id, sa, randomUUID(), message('write fails'));
+      stream.push({ type: 'start', partial });
+      stream.push({ type: 'text_delta', contentIndex: 0, delta: 'ONE-', partial });
+      await new Promise((r) => setTimeout(r, 60)); // The timer write fails and is retried later.
+      stream.push({ type: 'text_delta', contentIndex: 0, delta: 'TWO-THREE', partial });
+      stream.push({ type: 'done', reason: 'stop', message: partial });
+      await runtime.idle(run.id);
+      const saved = learning.session(a.id, sa).messages.at(-1)!;
+      if (persistent) {
+        assert.equal(runtime.get(a.id, run.id).state, 'failed', 'a write that keeps failing is visible');
+        assert.equal(saved.status, 'error');
+      } else {
+        assert.equal(runtime.get(a.id, run.id).state, 'succeeded');
+        assert.equal(saved.text, 'ONE-TWO-THREE', 'the retry lost nothing');
+      }
+    } finally { await runtime.close(); db.close(); }
+  }
 });
