@@ -9,8 +9,12 @@
 //   with node:zlib and a small ZIP reader.
 // Other binary files (images, archives, fonts) are not inspected.
 //
-// Usage: node scripts/check-language.mjs [--root <repository>]
-// Exit codes: 0 clean, 1 forbidden text found, 2 the check itself could not run.
+// Tracked file names are checked too. A file that cannot be read (a corrupt DOCX, a PDF that pdftotext rejects, a DOCX that
+// inflates beyond 50 MB) is a warning; with --strict (used by CI and `pnpm test`) a warning fails the check, because Han text
+// inside such a file would otherwise pass.
+//
+// Usage: node scripts/check-language.mjs [--strict] [--root <repository>]
+// Exit codes: 0 clean, 1 forbidden text found (or a warning in strict mode), 2 the check itself could not run.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -24,8 +28,10 @@ const extra = /[\u3000-\u30ff\u31f0-\u31ff\uff00-\uffef]/u;
 const forbidden = new RegExp(`${scripts.map((name) => `\\p{Script=${name}}`).join('|')}|${extra.source}`, 'u');
 const scriptOf = (character) => scripts.find((name) => new RegExp(`\\p{Script=${name}}`, 'u').test(character)) ?? 'CJK punctuation or fullwidth form';
 const maxPerSource = 5;
+const maxInflatedBytes = 50 * 1024 * 1024;
 
 const args = process.argv.slice(2);
+const strict = args.includes('--strict');
 const rootIndex = args.indexOf('--root');
 const root = resolve(rootIndex >= 0 ? args[rootIndex + 1] ?? '' : join(dirname(fileURLToPath(import.meta.url)), '..'));
 
@@ -60,8 +66,11 @@ function scan(text, where) {
     const context = lines[index].slice(from, match.index + 25).replace(/\s+/g, ' ').trim();
     findings.push(`${where(index + 1)}:${match.index + 1}: U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} (${scriptOf(character)}) in "${context}"`);
   }
-  if (count > maxPerSource) findings.push(`${where(0).replace(/:0$/, '')}: ${count - maxPerSource} more line(s) with forbidden text`);
+  if (count > maxPerSource) findings.push(`${where(0).replace(/:0( |$)/, '$1')}: ${count - maxPerSource} more line(s) with forbidden text`);
 }
+
+// 0. Tracked file names.
+for (const file of tracked) scan(file, () => `${file} (file name)`);
 
 // 1. Tracked text files. A lenient decode never throws: malformed UTF-8 becomes U+FFFD.
 for (const file of textFiles) {
@@ -109,9 +118,10 @@ function zipData(buffer, entry) {
   const at = entry.local;
   if (buffer.readUInt32LE(at) !== 0x04034b50) throw new Error(`bad local header for ${entry.name}`);
   const start = at + 30 + buffer.readUInt16LE(at + 26) + buffer.readUInt16LE(at + 28);
+  if (entry.compressed > maxInflatedBytes) throw new Error(`${entry.name} is larger than ${maxInflatedBytes >> 20} MB`);
   const raw = buffer.subarray(start, start + entry.compressed);
   if (entry.method === 0) return raw;
-  if (entry.method === 8) return inflateRawSync(raw);
+  if (entry.method === 8) return inflateRawSync(raw, { maxOutputLength: maxInflatedBytes });
   throw new Error(`unsupported compression method ${entry.method} for ${entry.name}`);
 }
 const xmlText = (xml) => xml
@@ -135,8 +145,9 @@ for (const file of tracked.filter((name) => /\.docx$/i.test(name))) {
   }
 }
 
-for (const warning of warnings) console.error(`check-language: warning: ${warning}`);
-if (findings.length) {
+for (const warning of warnings) console.error(`check-language: ${strict ? 'error' : 'warning'}: ${warning}`);
+if (findings.length || (strict && warnings.length)) {
+  if (!findings.length) { console.error('check-language: in strict mode a file that cannot be read fails the check, because forbidden text inside it would pass unseen.'); process.exit(1); }
   console.error(`check-language: forbidden text (Han, Hiragana, Katakana, Hangul or Cyrillic) in:\n${findings.map((finding) => `  ${finding}`).join('\n')}`);
   console.error('The product is English-only. Rewrite the text in English, or discuss an exception in the pull request.');
   process.exit(1);

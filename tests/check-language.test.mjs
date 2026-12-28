@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
 
 const script = new URL('../scripts/check-language.mjs', import.meta.url).pathname;
-const hasPdftotext = spawnSync('pdftotext', ['-v']).error === undefined;
 
 /** A throwaway git repository with the given files tracked (added to the index, never committed). */
 function repository(files) {
@@ -20,8 +19,8 @@ function repository(files) {
   execFileSync('git', ['-C', root, 'add', '-A']);
   return root;
 }
-const check = (root) => {
-  const result = spawnSync('node', [script, '--root', root], { encoding: 'utf8' });
+const check = (root, { strict = false, env = process.env } = {}) => {
+  const result = spawnSync(process.execPath, [script, ...(strict ? ['--strict'] : []), '--root', root], { encoding: 'utf8', env });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
 
@@ -96,8 +95,8 @@ test('English text, other Latin scripts and malformed bytes pass', () => {
 });
 
 for (const [name, sample, label] of [
-  ['Han', '中文', 'Han'], ['Hiragana', 'ひらがな', 'Hiragana'], ['Katakana', 'カタカナ', 'Katakana'],
-  ['Hangul', '한글', 'Hangul'], ['Cyrillic', 'Привет', 'Cyrillic'], ['fullwidth punctuation', '，', 'CJK punctuation'],
+  ['Han', '\u4e2d\u6587', 'Han'], ['Hiragana', '\u3072\u3089\u304c\u306a', 'Hiragana'], ['Katakana', '\u30ab\u30bf\u30ab\u30ca', 'Katakana'],
+  ['Hangul', '\ud55c\uae00', 'Hangul'], ['Cyrillic', '\u041f\u0440\u0438\u0432\u0435\u0442', 'Cyrillic'], ['fullwidth punctuation', '\uff0c', 'CJK punctuation'],
 ]) {
   test(`${name} in a text file is reported with file and line, after unreadable binary files`, () => {
     const root = repository({ ...early, 'docs/guide.md': `first line\nsecond ${sample} line\n`, 'zzz.ts': 'ok\n' });
@@ -109,27 +108,51 @@ for (const [name, sample, label] of [
 }
 
 test('forbidden text next to invalid UTF-8 bytes is still found, and CRLF lines count correctly', () => {
-  const root = repository({ ...early, 'a.txt': Buffer.concat([Buffer.from('one\r\ntwo '), Buffer.from([0xff, 0xfe]), Buffer.from(' 中\n')]) });
+  const root = repository({ ...early, 'a.txt': Buffer.concat([Buffer.from('one\r\ntwo '), Buffer.from([0xff, 0xfe]), Buffer.from(' \u4e2d\n')]) });
   const { status, output } = check(root);
   assert.equal(status, 1, output);
   assert.match(output, /a\.txt:2:\d+: U\+4E2D \(Han\)/);
 });
 
 test('long runs of findings are summarised', () => {
-  const root = repository({ 'long.txt': `${'中\n'.repeat(12)}` });
+  const root = repository({ 'long.txt': `${'\u4e2d\n'.repeat(12)}` });
   const { status, output } = check(root);
   assert.equal(status, 1);
   assert.match(output, /long\.txt: 7 more line\(s\)/);
 });
 
 test('DOCX text is read, stored or deflated, including numeric character references', () => {
-  for (const [label, file] of [['stored', docx('plain 中文 text')], ['deflated', docx('plain Привет text', true)], ['reference', docx('plain &#x4E2D;&#25991; text')]]) {
+  for (const [label, file, codePoint] of [['stored', docx('plain \u4e2d\u6587 text'), 'U+4E2D'], ['deflated', docx('plain \u041f\u0440\u0438\u0432\u0435\u0442 text', true), 'U+041F'], ['reference', docx('plain &#x4E2D;&#25991; text'), 'U+4E2D']]) {
     const root = repository({ ...early, 'tests/fixtures/sample.docx': file });
     const { status, output } = check(root);
     assert.equal(status, 1, `${label}: ${output}`);
-    assert.match(output, /tests\/fixtures\/sample\.docx!word\/document\.xml:2:\d+: U\+/, label);
+    assert.match(output, new RegExp(`tests/fixtures/sample\\.docx!word/document\\.xml:2:\\d+: ${codePoint.replace('+', '\\+')} `), `${label}: ${output}`);
   }
   assert.equal(check(repository({ 'ok.docx': docx('only English &amp; symbols') })).status, 0);
+});
+
+test('a DOCX that inflates beyond the limit is not read into memory', () => {
+  const bomb = docx(' '.repeat(60 * 1024 * 1024), true);
+  assert.ok(bomb.length < 1024 * 1024, 'the sample is small on disk');
+  const root = repository({ 'bomb.docx': bomb });
+  const lenient = check(root);
+  assert.equal(lenient.status, 0, lenient.output);
+  assert.match(lenient.output, /warning: bomb\.docx: text could not be read/);
+  assert.equal(check(root, { strict: true }).status, 1);
+});
+
+test('tracked file names are checked', () => {
+  const { status, output } = check(repository({ ['docs/\u4e2d\u6587.md']: 'English\n' }));
+  assert.equal(status, 1, output);
+  assert.match(output, /\(file name\):6: U\+4E2D \(Han\)/);
+});
+
+test('strict mode fails on a file that cannot be read, because text inside it would pass unseen', () => {
+  const root = repository({ 'broken.docx': Buffer.from('PK not really a zip file') });
+  assert.equal(check(root).status, 0);
+  const strict = check(root, { strict: true });
+  assert.equal(strict.status, 1, strict.output);
+  assert.match(strict.output, /error: broken\.docx/);
 });
 
 test('a corrupt DOCX is a warning, not a crash', () => {
@@ -138,11 +161,11 @@ test('a corrupt DOCX is a warning, not a crash', () => {
   assert.match(output, /warning: broken\.docx: text could not be read/);
 });
 
-test('PDF text is extracted with pdftotext', { skip: !hasPdftotext && 'pdftotext (poppler) is not installed' }, () => {
-  const bad = check(repository({ ...early, 'docs/spec.pdf': pdf(['Page one', 'Second line 中文']) }));
+test('PDF text is extracted with pdftotext', () => {
+  const bad = check(repository({ ...early, 'docs/spec.pdf': pdf(['Page one', 'Second line \u4e2d\u6587']) }));
   assert.equal(bad.status, 1, bad.output);
   assert.match(bad.output, /docs\/spec\.pdf:2 \(pdf page 1\):\d+: U\+4E2D \(Han\)/);
-  const cyrillic = check(repository({ 'a.pdf': pdf(['Привет']) }));
+  const cyrillic = check(repository({ 'a.pdf': pdf(['\u041f\u0440\u0438\u0432\u0435\u0442']) }));
   assert.equal(cyrillic.status, 1, cyrillic.output);
   const good = check(repository({ ...early, 'good.pdf': pdf(['Page one', 'Café and € symbols']) }));
   assert.equal(good.status, 0, good.output);
@@ -151,7 +174,17 @@ test('PDF text is extracted with pdftotext', { skip: !hasPdftotext && 'pdftotext
   assert.match(broken.output, /warning: broken\.pdf: text could not be extracted/);
 });
 
+test('a tracked PDF with pdftotext missing is exit code 2, not a silent skip', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'check-language-bin-'));
+  symlinkSync(execFileSync('which', ['git'], { encoding: 'utf8' }).trim(), join(bin, 'git'));
+  const root = repository({ 'doc.pdf': pdf(['Page one']) });
+  const missing = check(root, { env: { ...process.env, PATH: bin } });
+  assert.equal(missing.status, 2, missing.output);
+  assert.match(missing.output, /need `pdftotext`/);
+  assert.equal(check(repository({ 'a.txt': 'English\n' }), { env: { ...process.env, PATH: bin } }).status, 0, 'without a tracked PDF the tool is not needed');
+});
+
 test('the repository itself is clean', () => {
-  const { status, output } = check(new URL('..', import.meta.url).pathname);
+  const { status, output } = check(new URL('..', import.meta.url).pathname, { strict: true });
   assert.equal(status, 0, output);
 });

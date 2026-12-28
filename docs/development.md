@@ -59,7 +59,7 @@ patches/             pnpm dependency patches
 | `pnpm start` | Production mode: a single server serves the UI and API at `http://127.0.0.1:4310` (build first) |
 | `pnpm check` | Type-check, including tests and scripts |
 | `pnpm check:i18n` | Check UI text resources; see [UI text and languages](translating.md) |
-| `pnpm check:language` | Fail if a tracked file contains Han, Hiragana, Katakana, Hangul or Cyrillic text; see [Language check](#language-check) |
+| `pnpm check:language` | Strict check: fail if a tracked file contains Han, Hiragana, Katakana, Hangul or Cyrillic text; see [Language check](#language-check) |
 | `pnpm test` | Unit and integration tests (build first) |
 | `pnpm test:browser` | Playwright browser tests |
 | `pnpm test:native` | SQLite and PTY native dependency checks |
@@ -132,6 +132,8 @@ The product, its code, tests, documents and fixtures are written in English. `pn
 - Text files: whatever `git grep -I` treats as text, decoded leniently. Malformed UTF-8 or binary files never stop the scan.
 - PDF files: the text that `pdftotext` (poppler-utils, which the application's document reader needs as well) extracts; locations are reported as `file:line (pdf page N)`. If a tracked PDF exists and `pdftotext` is missing, the check exits with code 2 instead of skipping it. A PDF that cannot be read produces a warning.
 - DOCX files: the text of the `word/*.xml` and `docProps/*.xml` parts of the ZIP, including numeric character references; locations are reported as `file!word/document.xml:line`.
+- Tracked file names are checked as well (reported as `name (file name)`).
+- A file that cannot be read (a corrupt DOCX, a PDF that `pdftotext` rejects, a DOCX whose XML inflates beyond 50 MB) is a warning. `pnpm check:language` runs with `--strict`, where a warning fails the check, because forbidden text inside such a file would pass unseen; without `--strict` (`node scripts/check-language.mjs`) warnings do not change the exit code.
 - Other binary files (images, archives, fonts) are not inspected.
 - A real exception, such as a security test that needs a homoglyph, is written with an escape such as `'\u0430'` and a comment that names the character in ASCII.
 
