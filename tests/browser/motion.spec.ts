@@ -3,7 +3,7 @@ import { expect, test, type Locator, type TestInfo } from '@playwright/test';
 import type { seedWorkspaces } from '../seed-workspaces';
 
 test.use({ viewport: { width: 1440, height: 1000 }, contextOptions: { reducedMotion: 'no-preference' }, screenshot: 'off', video: 'off', trace: 'off' });
-const seed = (info: TestInfo) => JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+const seed = (info: TestInfo) => JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
 
 // Sample the rendered transition, not just its declared duration or final state.
 async function disclosureFrames(root: Locator) {

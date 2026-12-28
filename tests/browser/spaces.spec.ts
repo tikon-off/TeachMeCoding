@@ -25,7 +25,7 @@ test('startup header actions share ghost styling, keyboard focus and mobile touc
       await page.mouse.move(0, 0);
       await expect(action).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     }
-    await page.screenshot({ path: `.amp/in/artifacts/startup-actions-${scheme}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/startup-actions-${scheme}-${info.project.name}.png`, animations: 'disabled' });
   }
   await page.getByRole('button', { name: '资料库', exact: true }).focus();
   await page.keyboard.press('Tab');
@@ -53,7 +53,7 @@ test('startup header actions share ghost styling, keyboard focus and mobile touc
   await expect(page.getByRole('button', { name: '切换到暗色主题', exact: true })).toBeVisible();
   await expect(actions.first()).toHaveCSS('color', 'oklch(0.145 0 0)');
   await page.mouse.move(0, 0);
-  await page.screenshot({ path: `.amp/in/artifacts/startup-actions-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/startup-actions-mobile-${info.project.name}.png`, animations: 'disabled' });
   const settings = page.getByRole('button', { name: '应用设置', exact: true });
   const settingsBox = (await settings.boundingBox())!;
   await page.mouse.click(settingsBox.x + settingsBox.width / 2, settingsBox.y + settingsBox.height + 4);
@@ -118,7 +118,7 @@ test('startup light moves without moving content, softens while writing and resp
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const prompt = (await page.locator('.startup-prompt').boundingBox())!;
   expect(prompt.width).toBeLessThanOrEqual(342);
-  await page.screenshot({ path: `.amp/in/artifacts/startup-light-mobile-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/startup-light-mobile-${info.project.name}.png` });
   await input.fill('主题切换后保留这个目标');
   await page.getByRole('button', { name: '切换到暗色主题', exact: true }).click();
   await expect(input).toHaveValue('主题切换后保留这个目标');
@@ -129,7 +129,7 @@ test('startup light moves without moving content, softens while writing and resp
   await input.fill('');
   await expect(surface).toHaveCSS('opacity', '1');
   await expect(page.getByRole('button', { name: '开始', exact: true })).toBeDisabled();
-  await page.screenshot({ path: `.amp/in/artifacts/startup-dark-mobile-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/startup-dark-mobile-${info.project.name}.png` });
 });
 
 test('startup examples only fill the complete goal until manual submission', async ({ page }, info) => {
@@ -144,7 +144,7 @@ test('startup examples only fill the complete goal until manual submission', asy
   const start = page.getByRole('button', { name: '开始', exact: true });
   await expect(page.locator('.startup-examples').getByText('试一试：', { exact: true })).toBeVisible();
   await expect(start).toBeDisabled();
-  await page.screenshot({ path: `.amp/in/artifacts/startup-suggestions-default-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/startup-suggestions-default-${info.project.name}.png`, animations: 'disabled' });
   await input.fill('不要提交这条未发送的草稿');
   for (const goal of ['我想学习 Rust，最后能写一个命令行工具', '我想用 PyTorch 训练一个图像分类模型', '我想学会用 Go 写后端服务']) {
     await page.getByRole('button', { name: goal, exact: true }).click();
@@ -153,10 +153,10 @@ test('startup examples only fill the complete goal until manual submission', asy
     await expect(page).toHaveURL(url);
     await expect(page.getByRole('heading', { name: '今天你想学习什么?' })).toBeVisible();
   }
-  await page.screenshot({ path: `.amp/in/artifacts/startup-suggestions-filled-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/startup-suggestions-filled-${info.project.name}.png`, animations: 'disabled' });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/startup-suggestions-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/startup-suggestions-mobile-${info.project.name}.png`, animations: 'disabled' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   expect(mutations).toEqual([]);
   const editedGoal = '我想学会用 Go 写后端服务，先实现一个健康检查接口';

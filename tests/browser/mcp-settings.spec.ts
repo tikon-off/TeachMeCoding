@@ -23,7 +23,7 @@ test('MCP HTTP form, JSON, cancellation and credentials work in both themes and 
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Fixture did not bind a TCP port.');
   const url = `http://127.0.0.1:${address.port}/mcp`;
-  const seed = JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
   try {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -58,7 +58,7 @@ test('MCP HTTP form, JSON, cancellation and credentials work in both themes and 
     await dialog.getByRole('tab', { name: '远程地址（HTTP）', exact: true }).click();
     await dialog.getByRole('button', { name: /高级配置/ }).click();
     await dialog.getByLabel('请求超时（秒）', { exact: true }).fill('12.5');
-    await page.screenshot({ path: `.amp/in/artifacts/mcp-add-http-light-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/mcp-add-http-light-${info.project.name}.png`, animations: 'disabled' });
     await dialog.getByRole('tab', { name: 'JSON', exact: true }).click();
     const json = dialog.getByLabel('服务器配置 JSON', { exact: true });
     expect(JSON.parse(await json.inputValue())).toEqual({ type: 'http', url, headers: { Authorization: 'Bearer synthetic-form-secret' }, timeout: 12.5, enabled: true });
@@ -68,7 +68,7 @@ test('MCP HTTP form, JSON, cancellation and credentials work in both themes and 
     await expect(dialog.getByText('不再支持 ${VAR} 等环境引用，请编辑此服务器并填写实际值。', { exact: true })).toBeVisible();
     await expect(dialog.getByLabel('请求头值 1', { exact: true })).toHaveValue('Bearer ${HTTP_TOKEN}');
     expect(requests).toEqual([]);
-    await page.screenshot({ path: `.amp/in/artifacts/mcp-environment-reference-error-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/mcp-environment-reference-error-${info.project.name}.png`, animations: 'disabled' });
     await dialog.getByLabel('请求头值 1', { exact: true }).fill('Bearer synthetic-form-secret');
     await dialog.getByRole('button', { name: '添加服务器', exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -77,9 +77,9 @@ test('MCP HTTP form, JSON, cancellation and credentials work in both themes and 
     await expect(settings.getByText('lookup', { exact: true })).toHaveCount(0);
     expect(requests.map((request) => request.method)).toContain('tools/list');
     expect(requests.every((request) => request.authorization === 'Bearer synthetic-form-secret')).toBe(true);
-    await page.screenshot({ path: `.amp/in/artifacts/mcp-list-light-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/mcp-list-light-${info.project.name}.png`, animations: 'disabled' });
     await settings.getByRole('button', { name: '切换到暗色主题', exact: true }).click();
-    await page.screenshot({ path: `.amp/in/artifacts/mcp-list-dark-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/mcp-list-dark-${info.project.name}.png`, animations: 'disabled' });
 
     const menu = settings.getByRole('button', { name: '配置 remote-docs', exact: true });
     await menu.click();
@@ -116,11 +116,11 @@ test('MCP HTTP form, JSON, cancellation and credentials work in both themes and 
     expect(input!.y + input!.height).toBeLessThanOrEqual(footerTop!.y);
     const footer = dialog.getByRole('button', { name: '添加服务器', exact: true });
     expect((await footer.boundingBox())!.y + (await footer.boundingBox())!.height).toBeLessThanOrEqual(844);
-    await page.screenshot({ path: `.amp/in/artifacts/mcp-add-advanced-mobile-dark-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/mcp-add-advanced-mobile-dark-${info.project.name}.png`, animations: 'disabled' });
     await page.keyboard.press('Escape');
     await menu.click();
     await page.getByRole('menuitem', { name: '删除', exact: true }).click();
-    await page.screenshot({ path: `.amp/in/artifacts/mcp-delete-mobile-dark-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/mcp-delete-mobile-dark-${info.project.name}.png`, animations: 'disabled' });
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     await expect(settings.getByRole('heading', { name: 'remote-docs', exact: true })).toBeVisible();
     await menu.click();

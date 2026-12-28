@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import type { seedWorkspaces } from '../seed-workspaces';
 
 test.use({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
-const seed = (info: TestInfo) => JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+const seed = (info: TestInfo) => JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
 const spaceCard = (page: Page, name: string) => page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: name }) });
 async function box(locator: Locator) {
   await expect(locator).toBeVisible();
@@ -12,7 +12,7 @@ async function box(locator: Locator) {
 async function capture(page: Page, info: TestInfo, name: string) {
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(1439, 999);
-  await page.screenshot({ path: `.amp/in/artifacts/persistent-layout-${name}-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/persistent-layout-${name}-${info.project.name}.png`, animations: 'disabled' });
 }
 
 test('real home and intake retain the approved hero, space cards and conversation-summary layout', async ({ page }, info) => {

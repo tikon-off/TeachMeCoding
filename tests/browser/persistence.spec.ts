@@ -6,8 +6,8 @@ import type { SessionDetail, UnitDetail, Workspace } from '../../packages/contra
 import { seedRouteReview, type seedWorkspaces } from '../seed-workspaces';
 
 test.use({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
-const seed = (info: TestInfo) => JSON.parse(readFileSync(`.amp/in/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
-const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: `.amp/in/artifacts/persistent-${name}-${info.project.name}.png` });
+const seed = (info: TestInfo) => JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: `artifacts/persistent-${name}-${info.project.name}.png` });
 const visible = (page: Page, label: string) => page.getByRole('textbox', { name: label, exact: true }).filter({ visible: true });
 const spaceCard = (page: Page, name: string) => page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: name }) });
 const composer = (page: Page) => page.getByRole('complementary', { name: 'Agent', exact: true }).locator('form');
@@ -305,22 +305,22 @@ test('inline route review keeps learned history, blocks every composer, and appl
   await expect(page.getByTestId('route-decision')).toBeVisible();
   await page.getByTestId('route-decision').getByRole('button', { name: '查看路线中的变化', exact: true }).click();
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `.amp/in/artifacts/route-review-pending-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/route-review-pending-${info.project.name}.png`, animations: 'disabled' });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.screenshot({ path: `.amp/in/artifacts/route-review-dark-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/route-review-dark-${info.project.name}.png`, animations: 'disabled' });
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveClass(/light/);
   await page.setViewportSize({ width: 1100, height: 900 });
   await expect(decision.getByRole('button', { name: '确认调整路线', exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/route-review-narrow-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/route-review-narrow-${info.project.name}.png`, animations: 'disabled' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await modified.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/route-review-detail-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/route-review-detail-${info.project.name}.png`, animations: 'disabled' });
   await decision.getByRole('button', { name: '拒绝', exact: true }).click();
   await decision.getByLabel('修改意见（选填）').fill('项目再拆细一些，保留已完成单元。');
   await expect(decision).toContainText('Agent 暂不可用。拒绝和修改意见仍会保存');
-  await page.screenshot({ path: `.amp/in/artifacts/route-review-rejection-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/route-review-rejection-${info.project.name}.png`, animations: 'disabled' });
   await decision.getByRole('button', { name: '返回选择', exact: true }).click();
   await agent.getByRole('button', { name: '新建会话', exact: true }).click();
   await expect(agent.getByRole('button', { name: '切换会话', exact: true })).toContainText('新会话');
@@ -365,7 +365,7 @@ test('inline route review keeps learned history, blocks every composer, and appl
     await expect(preview).toHaveCount(0);
     await expect(page.getByRole('alert').filter({ hasText: '单元不在当前学习路线中' })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`unit=${data.learnedIds[1]}`));
-    await page.screenshot({ path: `.amp/in/artifacts/route-review-applied-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/route-review-applied-${info.project.name}.png`, animations: 'disabled' });
   } finally { release(); releaseUnit(); }
   await otherTab.bringToFront();
   await otherTab.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -624,7 +624,7 @@ test('stored Markdown sections and assessment prompts render headings, tables an
   const diagrams = article.locator('[data-streamdown="mermaid-block"]');
   await diagrams.first().scrollIntoViewIfNeeded();
   await expect(diagrams.first().locator('svg')).toContainText('读取旧版课件');
-  await diagrams.first().locator('..').screenshot({ path: `.amp/in/artifacts/lesson-math-diagram-legacy-${info.project.name}.png`, animations: 'disabled' });
+  await diagrams.first().locator('..').screenshot({ path: `artifacts/lesson-math-diagram-legacy-${info.project.name}.png`, animations: 'disabled' });
   await diagrams.nth(1).scrollIntoViewIfNeeded();
   await expect(diagrams.nth(1).locator('svg')).toContainText('展示结果');
   await expect(article).toContainText('原有图表说明保留。');
@@ -636,9 +636,9 @@ test('stored Markdown sections and assessment prompts render headings, tables an
   await toc.getByRole('link', { name: '编译配置', exact: true }).click();
   await expect(heading).toBeInViewport();
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.screenshot({ path: `.amp/in/artifacts/markdown-lesson-light-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/markdown-lesson-light-${info.project.name}.png`, animations: 'disabled' });
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.screenshot({ path: `.amp/in/artifacts/markdown-lesson-dark-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/markdown-lesson-dark-${info.project.name}.png`, animations: 'disabled' });
   // Render-only compatibility must not modify the source heading or lose code when copied into the IDE.
   expect((await page.evaluate(async ({ space, unit }) => {
     const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
@@ -663,7 +663,7 @@ test('stored Markdown sections and assessment prompts render headings, tables an
   await page.setViewportSize({ width: 1100, height: 1000 });
   await question.evaluate((el) => el.scrollIntoView({ block: 'start' }));
   await expect(question.locator('ol > li').last()).toBeInViewport();
-  await page.screenshot({ path: `.amp/in/artifacts/markdown-assessment-dark-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/markdown-assessment-dark-${info.project.name}.png`, animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -712,13 +712,13 @@ test('Markdown lessons derive directories and offer code, callouts and optional 
   await page.getByRole('button', { name: 'Agent', exact: true }).click();
   await article.locator('..').evaluate((el) => { el.scrollTop = 0; });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-enhanced-default-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-enhanced-default-${info.project.name}.png`, animations: 'disabled' });
   await practice.locator('summary').filter({ hasText: '查看提示' }).click();
   await expect(practice.getByText(/提示内容：/)).toBeVisible();
   await expect(practice.getByText(/参考结论：/)).toBeHidden();
   await practice.locator('summary').filter({ hasText: '参考讲解' }).click();
   await expect(practice.getByText(/参考结论：/)).toBeVisible();
-  await practice.screenshot({ path: `.amp/in/artifacts/lesson-enhanced-expanded-${info.project.name}.png`, animations: 'disabled' });
+  await practice.screenshot({ path: `artifacts/lesson-enhanced-expanded-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: 'Agent', exact: true }).click();
   const input = composer(page).getByRole('textbox');
   await input.fill('我想先自己尝试，不要直接给答案。');
@@ -742,7 +742,7 @@ test('Markdown lessons derive directories and offer code, callouts and optional 
   await drawerPractice.locator('summary').filter({ hasText: '查看提示' }).click();
   await drawerPractice.locator('summary').filter({ hasText: '参考讲解' }).click();
   await drawerPractice.evaluate((el) => el.scrollIntoView({ block: 'end' }));
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-enhanced-drawer-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-enhanced-drawer-${info.project.name}.png`, animations: 'disabled' });
   const ids = await page.locator('.lesson-prose h2[id]').evaluateAll((headings) => headings.map((h) => h.id));
   expect(new Set(ids).size).toBe(ids.length);
   await drawerPractice.getByRole('button', { name: '就此提问', exact: true }).click();
@@ -779,8 +779,8 @@ test('lesson formulas and Mermaid diagrams render in the reader, folded answers 
   const diagram = article.locator('[data-streamdown="mermaid"] svg').first();
   await expect(diagram).toBeVisible();
   await expect(diagram).toContainText('检查边界');
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-math-diagram-light-${info.project.name}.png`, animations: 'disabled' });
-  await article.locator('[data-streamdown="mermaid-block"]').first().screenshot({ path: `.amp/in/artifacts/lesson-mermaid-light-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-math-diagram-light-${info.project.name}.png`, animations: 'disabled' });
+  await article.locator('[data-streamdown="mermaid-block"]').first().screenshot({ path: `artifacts/lesson-mermaid-light-${info.project.name}.png`, animations: 'disabled' });
   await expect(article.locator('.katex')).toHaveCount(4);
   await expect(article.locator('.katex-display')).toHaveCount(1);
   await expect(article.locator('.katex annotation').first()).toHaveText('E=mc^2');
@@ -809,8 +809,8 @@ test('lesson formulas and Mermaid diagrams render in the reader, folded answers 
   expect(await solution.getByText('学习者', { exact: true }).first().evaluate((element) => getComputedStyle(element).fill))
     .toBe(await page.locator('body').evaluate((element) => getComputedStyle(element).color));
   await solution.locator('summary').click();
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-math-diagram-dark-${info.project.name}.png`, animations: 'disabled' });
-  await article.locator('[data-streamdown="mermaid-block"]').first().screenshot({ path: `.amp/in/artifacts/lesson-mermaid-dark-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-math-diagram-dark-${info.project.name}.png`, animations: 'disabled' });
+  await article.locator('[data-streamdown="mermaid-block"]').first().screenshot({ path: `artifacts/lesson-mermaid-dark-${info.project.name}.png`, animations: 'disabled' });
   await article.getByRole('button', { name: '带入 IDE', exact: true }).click();
   await expect(visible(page, `编辑 ${file}`)).toHaveText(code, { useInnerText: true });
   await page.getByRole('button', { name: '全屏 IDE', exact: true }).click();
@@ -820,10 +820,10 @@ test('lesson formulas and Mermaid diagrams render in the reader, folded answers 
   await expect(drawer.locator('[data-streamdown="mermaid"] svg').first()).toBeVisible();
   await drawer.locator('summary').filter({ hasText: '参考讲解' }).click();
   await expect(drawer.locator('details svg')).toBeVisible();
-  await drawer.locator('details').screenshot({ path: `.amp/in/artifacts/lesson-math-diagram-answer-${info.project.name}.png`, animations: 'disabled' });
+  await drawer.locator('details').screenshot({ path: `artifacts/lesson-math-diagram-answer-${info.project.name}.png`, animations: 'disabled' });
   await drawer.locator('.lesson-prose').locator('..').evaluate((element) => { element.scrollTop = 0; });
   await page.setViewportSize({ width: 1100, height: 900 });
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-math-diagram-drawer-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-math-diagram-drawer-${info.project.name}.png`, animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -860,7 +860,7 @@ test('unknown or incomplete lesson markers retain content and cannot bypass Mark
   await expect(article).toContainText('危险链接');
   await expect(article.locator('a[href^="javascript:" i]')).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: '单元材料' }).getByRole('link')).toHaveText(['普通正文', '仍可阅读']);
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-enhanced-fallback-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-enhanced-fallback-${info.project.name}.png`, animations: 'disabled' });
 });
 
 test('a late requirement save does not close or discard a newer edit', async ({ page }, info) => {

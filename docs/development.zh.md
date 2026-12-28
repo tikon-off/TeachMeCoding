@@ -57,7 +57,7 @@ patches/             pnpm 依赖补丁
 | --- | --- |
 | `pnpm dev` | 开发模式，前端热更新 |
 | `pnpm build` | 构建全部包 |
-| `pnpm release:pack` | 将已构建应用及 SHA-256 校验文件打包到 `.amp/in/artifacts/release/`（需先 build） |
+| `pnpm release:pack` | 将已构建应用及 SHA-256 校验文件打包到 `artifacts/release/`（需先 build） |
 | `pnpm start` | 生产模式，单个服务在 `http://127.0.0.1:4310` 提供界面和 API（需先 build） |
 | `pnpm check` | 类型检查，包括测试和脚本 |
 | `pnpm check:i18n` | 检查翻译资源，见[界面翻译](translating.zh.md) |

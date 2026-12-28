@@ -10,7 +10,7 @@ const customAnswer = (page: Page) => page.getByLabel('填写自定义回答', { 
 const shot = async (page: Page, info: TestInfo, state: string) => {
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);
-  await page.screenshot({ path: `.amp/in/artifacts/adaptive-${state}-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/adaptive-${state}-${info.project.name}.png`, animations: 'disabled' });
 };
 async function business<T>(page: Page, path: string, body?: unknown): Promise<{ status: number; value: T }> {
   return page.evaluate(async ({ path, body }) => {
@@ -192,7 +192,7 @@ test('options/custom answers survive a lost receipt, preserve the composer, and 
   await expect(research.locator('pre')).toHaveText('  parse("a");\n');
   await expect(research.getByRole('link')).toHaveAttribute('href', 'https://docs.example.org/cedar/4.7.2');
   await expect(research).not.toContainText(ref.id);
-  await research.screenshot({ path: `.amp/in/artifacts/adaptive-research-${info.project.name}.png`, animations: 'disabled' });
+  await research.screenshot({ path: `artifacts/adaptive-research-${info.project.name}.png`, animations: 'disabled' });
   await page.setViewportSize({ width: 390, height: 844 });
   await research.getByRole('heading', { name: '学习范围', exact: true }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -202,11 +202,11 @@ test('options/custom answers survive a lost receipt, preserve the composer, and 
   // Keep the tested narrow width; a taller capture includes the whole document
   // without clipping it at the requirement panel's scroll-container boundary.
   await page.setViewportSize({ width: 390, height: 1000 });
-  await research.screenshot({ path: `.amp/in/artifacts/adaptive-research-narrow-${info.project.name}.png`, animations: 'disabled' });
+  await research.screenshot({ path: `artifacts/adaptive-research-narrow-${info.project.name}.png`, animations: 'disabled' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出 Markdown', exact: true }).click();
-  const file = await download, filePath = `.amp/in/artifacts/adaptive-dossier-${info.project.name}.md`;
+  const file = await download, filePath = `artifacts/adaptive-dossier-${info.project.name}.md`;
   expect(file.suggestedFilename()).toBe(`research-${ref.id}-v1.md`);
   await file.saveAs(filePath);
   const markdown = readFileSync(filePath, 'utf8');
@@ -482,7 +482,7 @@ test('fullscreen Markdown supports rendered/source modes, dirty-close protection
   const download = page.waitForEvent('download');
   await modal.getByRole('button', { name: '关闭资料预览', exact: true }).click();
   await page.getByRole('button', { name: '导出 Markdown', exact: true }).click();
-  const file = await download, filePath = `.amp/in/artifacts/adaptive-edited-${info.project.name}.md`;
+  const file = await download, filePath = `artifacts/adaptive-edited-${info.project.name}.md`;
   expect(file.suggestedFilename()).toBe(`research-${ref.id}-v2.md`);
   await file.saveAs(filePath); expect(readFileSync(filePath, 'utf8')).toBe(content);
   expect(errors).toEqual([]);

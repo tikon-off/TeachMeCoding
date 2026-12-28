@@ -23,7 +23,7 @@ async function contextShot(page: Page, state: string, project: string) {
   const trigger = (await page.getByRole('button', { name: '查看上下文用量', exact: true }).boundingBox())!;
   const viewport = page.viewportSize()!;
   const x = Math.max(0, Math.min(popup.x, trigger.x) - 12), y = Math.max(0, Math.min(popup.y, trigger.y) - 12);
-  await page.screenshot({ path: `.amp/in/artifacts/context-${state}-${project}.png`, animations: 'disabled', clip: { x, y,
+  await page.screenshot({ path: `artifacts/context-${state}-${project}.png`, animations: 'disabled', clip: { x, y,
     width: Math.min(viewport.width, Math.max(popup.x + popup.width, trigger.x + trigger.width) + 12) - x,
     height: Math.min(viewport.height, Math.max(popup.y + popup.height, trigger.y + trigger.height) + 12) - y } });
 }
@@ -85,7 +85,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByText('继续检查其他文件。', { exact: true })).toBeVisible();
     await expect(page.getByText('公开结果仍显示在工具组外。', { exact: true })).toBeVisible();
     expect((await group.boundingBox())!.height).toBeLessThan(130);
-    await group.screenshot({ path: `.amp/in/artifacts/tool-group-collapsed-${theme}-${info.project.name}.png` });
+    await group.screenshot({ path: `artifacts/tool-group-collapsed-${theme}-${info.project.name}.png` });
     await toggle.focus();
     await page.keyboard.press('Enter');
     const history = group.getByTestId('tool-call-history');
@@ -100,7 +100,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(first.locator('pre')).toContainText('"limit": 7');
     await expect(first.getByText('参数', { exact: true })).toHaveCount(0);
     await expect(group.getByText('已返回', { exact: true })).toHaveCount(0);
-    await group.screenshot({ path: `.amp/in/artifacts/tool-group-expanded-${theme}-${info.project.name}.png` });
+    await group.screenshot({ path: `artifacts/tool-group-expanded-${theme}-${info.project.name}.png` });
     await history.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     await expect(group.getByTestId('tool-call').last().getByText('执行中', { exact: true })).toBeVisible();
     await toggle.click();
@@ -187,7 +187,7 @@ test('formal intake uses streamed API output, editable drafts and explicit confi
   await expect(page.locator('td, dd').filter({ hasText: /^Python 自动化经验$/ })).toBeVisible();
   await expect(page.locator('td, dd').filter({ hasText: opening })).toHaveCount(0);
   await expect(page.getByLabel('回复 Agent', { exact: true })).toHaveValue('');
-  await page.screenshot({ path: `.amp/in/artifacts/intake-opening-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/intake-opening-${info.project.name}.png`, animations: 'disabled' });
   let dropped = false;
   await page.route('**/sessions/*/runs', async (route) => {
     if (!dropped) { dropped = true; await route.fetch(); await route.abort(); } else await route.continue();
@@ -204,7 +204,7 @@ test('formal intake uses streamed API output, editable drafts and explicit confi
   await page.getByLabel('回答 4', { exact: true }).fill('每周 4 小时');
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.locator('td, dd').filter({ hasText: /^每周 4 小时$/ })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-intake-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-intake-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '确认并规划路线', exact: true }).click();
   await expect(page.getByText(`正在为「${opening.slice(0, 80)}」规划学习路线`, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '学习需求', exact: true })).toHaveCount(0);
@@ -215,7 +215,7 @@ test('formal intake uses streamed API output, editable drafts and explicit confi
   await page.reload();
   await expect(page.getByRole('button', { name: '开始学习', exact: true })).toBeVisible();
   await expect(page.locator('td, dd').filter({ hasText: /^每周 4 小时$/ })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-route-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-route-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '开始学习', exact: true }).click();
   await expect(page.getByRole('heading', { name: '参数从哪里来', exact: true })).toBeVisible();
   const lesson = page.locator('.lesson-prose');
@@ -228,7 +228,7 @@ test('formal intake uses streamed API output, editable drafts and explicit confi
   await page.getByRole('button', { name: '发送', exact: true }).click();
   await page.getByRole('button', { name: '采纳结论', exact: true }).click();
   await expect(page.getByText('学习结论 · 已采纳', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-tutor-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-tutor-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '撤销采纳', exact: true }).click();
   await expect(page.getByText('学习结论 · 待采纳', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '开始单元测评', exact: true }).click();
@@ -257,7 +257,7 @@ test('formal intake uses streamed API output, editable drafts and explicit confi
     await page.getByLabel('你的回答', { exact: true }).fill('评估期间的新草稿');
     await page.getByRole('button', { name: '保存答案草稿', exact: true }).click();
     await expect(page.getByRole('button', { name: '保存答案草稿', exact: true })).toBeDisabled();
-    await page.screenshot({ path: `.amp/in/artifacts/teaching-evaluating-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/teaching-evaluating-${info.project.name}.png`, animations: 'disabled' });
   } finally { release(); }
   await expect(page.getByText('这次还有需要修改的地方', { exact: true })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('有 1 项检查的输出与题目要求不一致。', { exact: true })).toBeVisible();
@@ -265,7 +265,7 @@ test('formal intake uses streamed API output, editable drafts and explicit confi
   await expect(page.getByText('固定提交：由程序的调用者传入', { exact: true })).toBeVisible();
   await expect(page.getByText('本次做对的地方', { exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1200 });
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-code-mismatch-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-code-mismatch-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '重新测评', exact: true }).click();
   await expect(page.getByLabel('你的回答', { exact: true })).toHaveValue('评估期间的新草稿');
   await expect(page.getByRole('button', { name: '保存答案草稿', exact: true })).toBeDisabled();
@@ -293,7 +293,7 @@ test('long Markdown questions and omitted grading arrays remain usable after sav
   expect(unit.assessment.q1.length).toBeGreaterThan(200);
   expect(unit.assessment.q1).toMatch(/^  ## 长题干验收\n/);
   expect(unit.assessment.starter).toBe(''); expect(unit.assessment.execution).toBeUndefined();
-  await page.screenshot({ path: `.amp/in/artifacts/minor-assessment-long-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/minor-assessment-long-${info.project.name}.png`, animations: 'disabled' });
   await page.getByLabel('你的回答', { exact: true }).fill('由调用者传入。');
   await page.getByLabel('分析题回答', { exact: true }).fill('零个输入和两个输入不同。');
   await page.getByRole('button', { name: '提交测评', exact: true }).click();
@@ -305,7 +305,7 @@ test('long Markdown questions and omitted grading arrays remain usable after sav
   await page.reload();
   await expect(page.getByText('请补充不同输入下的解释。', { exact: true })).toBeVisible();
   await expect(page.getByText('补充反馈', { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/minor-assessment-minimal-result-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/minor-assessment-minimal-result-${info.project.name}.png`, animations: 'disabled' });
   expect(errors).toEqual([]);
 });
 
@@ -314,7 +314,7 @@ test('stream survives page reload and session switching; stop and model failure 
   await create(page, opening);
   await expect(page.getByRole('button', { name: '停止', exact: true })).toBeVisible();
   await expect(page.getByText('正在逐步整理。', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-stream-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-stream-${info.project.name}.png`, animations: 'disabled' });
   await page.reload();
   await expect(page.getByRole('button', { name: '停止', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '切换会话', exact: true }).click();
@@ -328,7 +328,7 @@ test('stream survives page reload and session switching; stop and model failure 
   const failure = page.getByRole('alert').filter({ hasText: 'openrouter 登录已失效，请在应用设置中重新登录。' });
   await expect(failure).toBeVisible();
   await expect(page.locator('body')).not.toContainText('PRIVATE-OAUTH-TOKEN');
-  await failure.screenshot({ path: `.amp/in/artifacts/oauth-conversation-failure-${info.project.name}.png`, animations: 'disabled' });
+  await failure.screenshot({ path: `artifacts/oauth-conversation-failure-${info.project.name}.png`, animations: 'disabled' });
   await page.reload();
   await expect(failure).toBeVisible();
   await expect(page.getByText('OAuth 续期失效', { exact: true })).toHaveCount(1);
@@ -344,10 +344,10 @@ test('reasoning assessment failure retries the same attempt; expired evidence st
   await page.getByRole('button', { name: '开始单元测评', exact: true }).click();
   await page.getByLabel('分析题回答', { exact: true }).fill('零个参数不会有用户输入，两个则包含两个字符串。');
   await page.getByLabel('你的回答', { exact: true }).fill('FAIL-ONCE：调用者');
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-reasoning-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-reasoning-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '提交测评', exact: true }).click();
   await expect(page.getByText('任务失败或已中断；原题目和答案仍保留。', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-task-failure-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-task-failure-${info.project.name}.png`, animations: 'disabled' });
   await page.getByLabel('你的回答', { exact: true }).fill('NEW-DRAFT');
   await page.getByRole('button', { name: info.project.name === 'development' ? '重试' : '重试原任务', exact: true }).click();
   await expect(page.getByText('本次测评通过', { exact: true })).toBeVisible({ timeout: 15000 });
@@ -355,7 +355,7 @@ test('reasoning assessment failure retries the same attempt; expired evidence st
   await expect(page.getByText('FAIL-ONCE：调用者', { exact: true })).toBeVisible();
   await expect(page.getByText(/第 1 次测评/)).toBeVisible();
   await expect(page.getByText('分析题', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-nonexecution-result-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-nonexecution-result-${info.project.name}.png`, animations: 'disabled' });
   const changed = await page.evaluate(async () => {
     const id = new URLSearchParams(location.search).get('space');
     const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
@@ -368,7 +368,7 @@ test('reasoning assessment failure retries the same attempt; expired evidence st
   await page.reload();
   await expect(page.getByText('此结果基于旧版本，请重新测评', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^进入下一单元/ })).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/teaching-expired-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/teaching-expired-${info.project.name}.png`, animations: 'disabled' });
 });
 
 test('a lost opening response retries one space, message and automatically started run', async ({ page }, info) => {
@@ -433,7 +433,7 @@ test('unit access follows published courseware and lesson generation reads earli
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await expect(page.locator('html')).toHaveClass(new RegExp(theme));
-    await stage.screenshot({ path: `.amp/in/artifacts/unit-order-locked-${theme}-${info.project.name}.png`, animations: 'disabled' });
+    await stage.screenshot({ path: `artifacts/unit-order-locked-${theme}-${info.project.name}.png`, animations: 'disabled' });
   }
   await row('参数与输入').getByRole('button', { name: '进入', exact: true }).click();
   await expect(page.getByRole('heading', { name: '参数从哪里来', exact: true })).toBeVisible();
@@ -446,7 +446,7 @@ test('unit access follows published courseware and lesson generation reads earli
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await expect(page.locator('html')).toHaveClass(new RegExp(theme));
-    await stage.screenshot({ path: `.amp/in/artifacts/unit-order-unlocked-${theme}-${info.project.name}.png`, animations: 'disabled' });
+    await stage.screenshot({ path: `artifacts/unit-order-unlocked-${theme}-${info.project.name}.png`, animations: 'disabled' });
   }
   await secondRow.getByRole('button', { name: '进入', exact: true }).click();
   await expect(page.locator('.lesson-prose')).toContainText('承接前一单元介绍的命令行参数');
@@ -477,7 +477,7 @@ test('empty requirements are editable and late intake cannot replace saved or un
     await expect(page.getByRole('button', { name: '停止', exact: true })).toBeVisible();
     await expect(page.getByText('暂无需求。', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '确认并规划路线', exact: true })).toBeDisabled();
-    if (!saveEarly) await page.screenshot({ path: `.amp/in/artifacts/intake-empty-${info.project.name}.png`, animations: 'disabled' });
+    if (!saveEarly) await page.screenshot({ path: `artifacts/intake-empty-${info.project.name}.png`, animations: 'disabled' });
     await page.getByRole('button', { name: '修改', exact: true }).click();
     await page.getByLabel('问题 1', { exact: true }).fill('想分析什么？');
     await page.getByLabel('回答 1', { exact: true }).fill('手动指定：分析日志文件');
@@ -491,7 +491,7 @@ test('empty requirements are editable and late intake cannot replace saved or un
       await expect(page.getByText('需求草稿已更新，请检查右侧摘要。', { exact: false })).toBeVisible();
       await expect(page.getByLabel('回答 1', { exact: true })).toHaveValue('手动指定：分析日志文件');
       await expect(page.getByLabel('回答 2', { exact: true })).toHaveValue('只会 SQL');
-      await page.screenshot({ path: `.amp/in/artifacts/intake-manual-${info.project.name}.png`, animations: 'disabled' });
+      await page.screenshot({ path: `artifacts/intake-manual-${info.project.name}.png`, animations: 'disabled' });
       await page.getByRole('button', { name: '保存', exact: true }).click();
     } else await expect(page.getByRole('alert').filter({ hasText: '内容已改变，请重新读取后再保存；本次修改未写入。' })).toBeVisible();
     await expect(page.locator('td, dd').filter({ hasText: /^手动指定：分析日志文件$/ })).toBeVisible();
@@ -514,7 +514,7 @@ test('standalone planning survives reload and leaving; only later route adjustme
   await expect(page.getByRole('button', { name: '执行进度', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('分析学习需求', { exact: true })).toBeVisible();
   await expect(page.getByTestId('tool-call')).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/planning-initial-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/planning-initial-${info.project.name}.png`, animations: 'disabled' });
   await page.reload();
   await expect(title).toBeVisible();
   await expect(page.getByLabel('回复 Agent', { exact: true })).toHaveCount(0);
@@ -533,7 +533,7 @@ test('standalone planning survives reload and leaving; only later route adjustme
   await expect(routeTool.locator('pre')).toContainText('"title": "错误与输出"');
   await expect(routeTool.locator('pre')).not.toContainText('"stageId"');
   await expect(toolGroup).toHaveCount(1);
-  await page.screenshot({ path: `.amp/in/artifacts/planning-progress-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/planning-progress-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '返回全部学习空间', exact: true }).click();
   await expect(title).toHaveCount(0);
   // Completion updates its own space without navigating away from the space list.
@@ -549,7 +549,7 @@ test('standalone planning survives reload and leaving; only later route adjustme
   await page.getByRole('textbox', { name: '路线调整想法', exact: true }).press('Enter');
   await expect(page.getByTestId('route-proposal')).toContainText('调整后增加边界练习', { timeout: 15000 });
   expect((await workspace(page, goal)).route).toEqual(first.route);
-  await page.screenshot({ path: `.amp/in/artifacts/planning-adjustment-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/planning-adjustment-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '确认调整路线', exact: true }).click();
   await expect(page.getByTestId('route-proposal')).toHaveCount(0);
   expect((await workspace(page, goal)).route.content.note).toBe('调整后增加边界练习');
@@ -589,7 +589,7 @@ test('blank rejection ends a round; feedback rejection survives response loss an
   await decision.getByRole('button', { name: '拒绝', exact: true }).click();
   await decision.getByLabel('修改意见（选填）').fill(feedback);
   await expect(decision).toContainText('从当前已应用路线重新提出调整');
-  await page.screenshot({ path: `.amp/in/artifacts/route-feedback-rejection-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/route-feedback-rejection-${info.project.name}.png`, animations: 'disabled' });
   let dropped = false;
   const keys: string[] = [];
   await page.route(`**/proposals/${aId}/reject`, async (route) => {
@@ -610,7 +610,7 @@ test('blank rejection ends a round; feedback rejection survives response loss an
   expect(pending.proposals.filter((proposal: { state: string }) => proposal.state === 'pending')).toHaveLength(1);
   expect(pending.proposals.find((proposal: { id: string }) => proposal.id === aId).feedback).toBe(feedback);
   expect(pending.proposals.at(-1).content.stages[0].units.map((unit: { id: string }) => unit.id)).toEqual(original.route.content.stages[0].units.map((unit: { id: string }) => unit.id));
-  await page.screenshot({ path: `.amp/in/artifacts/route-feedback-revised-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/route-feedback-revised-${info.project.name}.png`, animations: 'disabled' });
 
   let release!: () => void, received!: () => void, heldOnce = false;
   const held = new Promise<void>((resolve) => { release = resolve; });
@@ -639,7 +639,7 @@ test('blank rejection ends a round; feedback rejection survives response loss an
     expect(applied.route.revision).toBe(original.route.revision + 1);
     expect(applied.proposals.find((proposal: { id: string }) => proposal.id === bId).state).toBe('applied');
     expect(applied.tasks).toHaveLength(0);
-    await page.screenshot({ path: `.amp/in/artifacts/route-feedback-applied-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/route-feedback-applied-${info.project.name}.png`, animations: 'disabled' });
   } finally { release(); }
 });
 
@@ -676,7 +676,7 @@ test('planning response loss, provider failure and cancellation remain recoverab
   expect(failed.route.content).toBeNull();
   await page.reload();
   await expect(page.getByRole('heading', { name: '路线规划未完成', exact: true })).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/planning-failed-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/planning-failed-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '返回修改需求', exact: true }).click();
   await page.getByRole('button', { name: '查看规划进度', exact: true }).click();
   await page.getByRole('button', { name: '重试规划', exact: true }).click();
@@ -716,7 +716,7 @@ test('AI Elements renders ordered reasoning, tools and Markdown after stream rep
   const reasoning = page.getByTestId('reasoning');
   await reasoning.first().getByRole('button').click();
   await expect(reasoning.first()).toContainText('先核对已有基础。');
-  await page.screenshot({ path: `.amp/in/artifacts/ai-reasoning-stream-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/ai-reasoning-stream-${info.project.name}.png`, animations: 'disabled' });
   await page.reload();
   await expect(page.getByRole('heading', { name: '学习建议', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '停止', exact: true })).toHaveCount(0);
@@ -736,7 +736,7 @@ test('AI Elements renders ordered reasoning, tools and Markdown after stream rep
   await expect(page.getByTestId('tool-call').locator('pre')).toContainText('"question": "时间安排？"');
   await expect(page.getByTestId('tool-call').locator('pre')).toContainText('"answer": "每周两次"');
   await expect(page.getByTestId('tool-call').getByText('参数', { exact: true })).toHaveCount(0);
-  await page.getByTestId('tool-call').screenshot({ path: `.amp/in/artifacts/tool-arguments-${info.project.name}.png`, animations: 'disabled' });
+  await page.getByTestId('tool-call').screenshot({ path: `artifacts/tool-arguments-${info.project.name}.png`, animations: 'disabled' });
   await expect(page.locator('button button')).toHaveCount(0);
   const snapshots = await page.evaluate(async () => {
     const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
@@ -747,7 +747,7 @@ test('AI Elements renders ordered reasoning, tools and Markdown after stream rep
   });
   expect(snapshots).not.toContain('PRIVATE-SIGNATURE');
   await page.setViewportSize({ width: 1440, height: 1200 });
-  await page.screenshot({ path: `.amp/in/artifacts/ai-reasoning-complete-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/ai-reasoning-complete-${info.project.name}.png`, animations: 'disabled' });
   await send(page, '再核对一次学习需求');
   await expect(page.getByRole('button', { name: '停止', exact: true })).toHaveCount(0);
   const groups = page.getByTestId('tool-call-group');
@@ -790,7 +790,7 @@ for (const language of ['zh-CN', 'en'] as const) {
     await expect(queue.getByRole('status')).toHaveText(language === 'en' ? 'Queued · 2' : '待发送 · 2');
     await input.fill('仍在编辑的下一条');
     await expect(page.getByRole('button', { name: labels.stop, exact: true })).toBeEnabled();
-    await page.screenshot({ path: `.amp/in/artifacts/prompt-queue-running-${language}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/prompt-queue-running-${language}-${info.project.name}.png`, animations: 'disabled' });
     await page.reload();
     await expect(input).toHaveValue('');
     await expect(queue).toContainText('后续：再比较边界');
@@ -814,7 +814,7 @@ for (const language of ['zh-CN', 'en'] as const) {
       await page.keyboard.press('Escape');
       await page.mouse.move(0, 0);
     }
-    await page.screenshot({ path: `.amp/in/artifacts/prompt-queue-idle-${language}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/prompt-queue-idle-${language}-${info.project.name}.png`, animations: 'disabled' });
   });
 }
 
@@ -852,7 +852,7 @@ test('tutor queues survive stop and withdrawal restores the reference without ov
   await expect(queue).toContainText('针对这段文字补充一个例子');
   await expect(queue).toContainText('已暂停');
   await expect(queue).toContainText('引用：参数与输入 · 课件');
-  await page.screenshot({ path: `.amp/in/artifacts/prompt-queue-paused-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/prompt-queue-paused-${info.project.name}.png`, animations: 'disabled' });
   await input.fill('语言切换时保留的草稿');
   await page.getByRole('button', { name: '应用设置', exact: true }).click();
   await page.getByLabel('语言', { exact: true }).click();
@@ -864,7 +864,7 @@ test('tutor queues survive stop and withdrawal restores the reference without ov
   await expect(englishQueue).toContainText('针对这段文字补充一个例子');
   await expect(englishQueue.getByRole('button', { name: 'Retrieve queued message 1', exact: true })).toHaveAttribute('title', 'Move back to input');
   await expect(page.getByLabel('Ask Agent', { exact: true })).toHaveValue('语言切换时保留的草稿');
-  await agent.screenshot({ path: `.amp/in/artifacts/prompt-queue-paused-en-${info.project.name}.png`, animations: 'disabled' });
+  await agent.screenshot({ path: `artifacts/prompt-queue-paused-en-${info.project.name}.png`, animations: 'disabled' });
   await page.reload();
   await expect(englishQueue).toContainText('Quote: 参数与输入 · Lesson');
   await expect(englishQueue.getByRole('status')).toHaveText('Queued · 1 · Paused');
@@ -882,7 +882,7 @@ test('tutor queues survive stop and withdrawal restores the reference without ov
   await expect(queue.getByRole('listitem')).toHaveCount(2);
   await expect(queue.getByRole('listitem').first()).toContainText('已暂停');
   await expect(queue.getByRole('listitem').last()).not.toContainText('已暂停');
-  await page.screenshot({ path: `.amp/in/artifacts/prompt-queue-mixed-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/prompt-queue-mixed-${info.project.name}.png`, animations: 'disabled' });
   await input.fill('刷新后正在写的新问题');
   await queue.getByRole('button', { name: '取回第 1 条待发送消息', exact: true }).click();
   await expect(input).toHaveValue('针对这段文字补充一个例子\n\n刷新后正在写的新问题');
@@ -923,7 +923,7 @@ test('a failed queued reply keeps later prompts paused and clears its error only
   const queue = agent.getByRole('region', { name: 'Queued messages', exact: true });
   await expect(queue).toContainText('Queued · 1 · Paused');
   await expect(agent.locator('.is-assistant').first()).not.toContainText('Retry first question');
-  await agent.screenshot({ path: `.amp/in/artifacts/prompt-queue-segment-error-en-${info.project.name}.png`, animations: 'disabled' });
+  await agent.screenshot({ path: `artifacts/prompt-queue-segment-error-en-${info.project.name}.png`, animations: 'disabled' });
   const response = page.waitForResponse((response) => response.request().method() === 'POST' && /\/runs\/.+\/retry$/.test(new URL(response.url()).pathname));
   await retry.click();
   expect((await response).ok()).toBe(true);
@@ -938,7 +938,7 @@ test('a failed queued reply keeps later prompts paused and clears its error only
   await expect(queue).toContainText('Paused');
   await expect(input).toBeEnabled();
   await expect(failure).toHaveCount(0);
-  await agent.screenshot({ path: `.amp/in/artifacts/prompt-queue-retry-recovered-en-${info.project.name}.png`, animations: 'disabled' });
+  await agent.screenshot({ path: `artifacts/prompt-queue-retry-recovered-en-${info.project.name}.png`, animations: 'disabled' });
 });
 
 test('reasoning cancellation retains partial thought and new input; IME does not submit', async ({ page }, info) => {
@@ -959,7 +959,7 @@ test('reasoning cancellation retains partial thought and new input; IME does not
   await input.press('Shift+Enter');
   await expect(input).toHaveValue('下一条未发送输入\n');
   expect(sends).toBe(0);
-  await page.screenshot({ path: `.amp/in/artifacts/ai-reasoning-stopped-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/ai-reasoning-stopped-${info.project.name}.png`, animations: 'disabled' });
   await page.reload();
   await expect(input).toHaveValue('');
   await page.getByRole('button', { name: '思考已中断', exact: true }).click();
@@ -988,14 +988,14 @@ test('fullscreen tutor keeps reasoning, Markdown and the composer inside the dar
   const tool = agent.getByTestId('tool-call');
   await tool.getByRole('button').click();
   await expect(tool.locator('pre')).toContainText('根据已有基础继续练习。');
-  await tool.screenshot({ path: `.amp/in/artifacts/tool-arguments-dark-${info.project.name}.png`, animations: 'disabled' });
+  await tool.screenshot({ path: `artifacts/tool-arguments-dark-${info.project.name}.png`, animations: 'disabled' });
   const composer = await agent.getByLabel('向 Agent 提问', { exact: true }).boundingBox();
   const panel = (await agent.boundingBox())!;
   expect(panel.width).toBe(384);
   expect(composer!.x).toBeGreaterThanOrEqual(panel.x);
   expect(composer!.x + composer!.width).toBeLessThanOrEqual(panel.x + panel.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: `.amp/in/artifacts/ai-reasoning-dark-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/ai-reasoning-dark-${info.project.name}.png`, animations: 'disabled' });
   await agent.getByRole('button', { name: '查看上下文用量', exact: true }).click();
   const context = page.locator('[data-slot="context-content"]');
   await expect(context).toHaveClass(/dark/);
@@ -1029,7 +1029,7 @@ test('planning shows real phases without counters, idle warnings or skeletons; f
   await expect(page.getByText('生成路线内容', { exact: true }).locator('../..')).toHaveClass(/text-foreground/);
   await expect(page.getByText('校验路线结构', { exact: true }).locator('../..')).toHaveClass(/text-muted-foreground\/50/);
   await expect(tool.getByText('执行中', { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/planning-clean-detail-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/planning-clean-detail-${info.project.name}.png`, animations: 'disabled' });
   const resumed: number[] = [];
   page.on('request', (r) => { if (r.url().includes('/stream?after=')) resumed.push(Number(new URL(r.url()).searchParams.get('after'))); });
   await page.reload();
@@ -1046,7 +1046,7 @@ test('planning shows real phases without counters, idle warnings or skeletons; f
   await expect(page.locator('body')).not.toContainText(/未收到新进度|等待模型继续响应|事件连接中断|正在重连|字符的工具参数/);
   await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '停止规划', exact: true })).toBeEnabled();
-  await page.screenshot({ path: `.amp/in/artifacts/planning-clean-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/planning-clean-${info.project.name}.png`, animations: 'disabled' });
   await expect(page.getByRole('heading', { name: '路线规划未完成', exact: true })).toBeVisible({ timeout: 20000 });
   await expect(group.getByTestId('tool-call-issues')).toContainText('1 次中断');
   await group.getByRole('button', { name: '工具调用', exact: true }).click();
@@ -1065,7 +1065,7 @@ test('planning shows real phases without counters, idle warnings or skeletons; f
   await expect(page.getByRole('alert')).toContainText('模型响应未正常完成');
   await expect(page.getByRole('alert')).not.toContainText('检查模型服务状态');
   expect(await page.locator('body').innerText()).not.toContain('PRIVATE-');
-  await page.screenshot({ path: `.amp/in/artifacts/planning-clean-failed-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/planning-clean-failed-${info.project.name}.png`, animations: 'disabled' });
 });
 
 test('a silent event connection recovers the terminal state by polling every durable event page', async ({ page }, info) => {
@@ -1142,7 +1142,7 @@ test('lesson review gates all sessions, rejects from the applied baseline and ac
   expect(await preview.getByRole('button', { name: '带入 IDE', exact: true }).evaluateAll((buttons) => buttons.every((button) => (button as HTMLButtonElement).disabled))).toBe(true);
   await expect(preview.getByRole('button', { name: /^(正文变化|原课件|提议课件|源码差异|显示空白|复制原源码|复制提议源码)$/ })).toHaveCount(0);
   await expect(preview.getByRole('heading', { name: '参数从哪里来', exact: true })).toHaveCount(1);
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-diff-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-diff-${info.project.name}.png`, animations: 'disabled' });
   const toc = preview.getByTestId('lesson-preview-toc');
   await toc.locator('summary').click();
   await toc.getByRole('link', { name: '+ 补充讲解 A', exact: true }).click();
@@ -1153,9 +1153,9 @@ test('lesson review gates all sessions, rejects from the applied baseline and ac
   const diagram = preview.locator('svg').filter({ hasText: 'Validate' });
   await expect(diagram).toBeVisible();
   await diagram.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-rich-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-rich-${info.project.name}.png`, animations: 'disabled' });
   await preview.getByRole('region', { name: '动手试试', exact: true }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-exercise-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-exercise-${info.project.name}.png`, animations: 'disabled' });
   await preview.evaluate((element) => { element.scrollTop = 0; });
   await toc.locator('summary').click();
   await page.setViewportSize({ width: 1100, height: 760 });
@@ -1163,7 +1163,7 @@ test('lesson review gates all sessions, rejects from the applied baseline and ac
   await expect(decision.getByTestId('lesson-reject')).toBeInViewport();
   await preview.evaluate((element) => element.scrollTo({ top: 0, behavior: 'instant' }));
   await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBe(0);
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-diff-compact-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-diff-compact-${info.project.name}.png`, animations: 'disabled' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await decision.getByTestId('lesson-reject').click();
   await expect(decision).toContainText('不会自动生成另一份提案');
@@ -1194,7 +1194,7 @@ test('lesson review gates all sessions, rejects from the applied baseline and ac
   await decision.getByTestId('lesson-reject').click();
   const feedback = '从生效课件细化：保留说明，补充三步练习';
   await decision.getByTestId('lesson-rejection-feedback').fill(feedback);
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-feedback-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-feedback-${info.project.name}.png`, animations: 'disabled' });
   let rejectionDropped = false;
   await page.route(`**/lesson-proposals/${aId}/reject`, async (route) => {
     if (!rejectionDropped) { rejectionDropped = true; await route.fetch(); await route.abort(); } else await route.continue();
@@ -1219,7 +1219,7 @@ test('lesson review gates all sessions, rejects from the applied baseline and ac
   await page.getByRole('button', { name: '学习路线', exact: true }).click();
   await expect(preview).toHaveCount(0);
   await expect(decision.getByTestId('lesson-review')).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-review-away-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-review-away-${info.project.name}.png`, animations: 'disabled' });
   const otherUnit = original.route.content.stages[0].units[1];
   await page.locator('li').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: otherUnit.title }) })
     .getByRole('button', { name: '进入', exact: true }).click();
@@ -1257,7 +1257,7 @@ test('lesson review gates all sessions, rejects from the applied baseline and ac
     expect(applied.lesson?.content).not.toContain('只在课件提案 A 中存在');
     expect(work.route).toEqual(original.route); expect(work.lessonProposals.find((proposal: { id: string }) => proposal.id === bId).state).toBe('applied');
     expect(keys).toHaveLength(2); expect(new Set(keys).size).toBe(1); expect(errors).toEqual([]);
-    await page.screenshot({ path: `.amp/in/artifacts/lesson-applied-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/lesson-applied-${info.project.name}.png`, animations: 'disabled' });
   } finally { release(); }
 });
 
@@ -1291,7 +1291,7 @@ test('lesson review preserves historical passes and answers, permits continuatio
   await expect(page.getByText('旧版已通过 / 新版尚未测评', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^进入下一单元/ })).toBeEnabled();
   await expect(page.getByTestId('assessment-record-source')).toContainText('课件第 1 版 · 测评题第 1 版');
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-historical-pass-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-historical-pass-${info.project.name}.png`, animations: 'disabled' });
   await page.reload();
   await expect(page.getByRole('button', { name: /^进入下一单元/ })).toBeEnabled();
   await page.getByRole('button', { name: '自愿测评新版', exact: true }).click();
@@ -1300,7 +1300,7 @@ test('lesson review preserves historical passes and answers, permits continuatio
   expect((await readUnit(page, original.id, unit)).assessmentSources).toEqual({ requirement: original.requirement.revision, lesson: 2 });
   await page.reload(); await expect(page.getByRole('button', { name: '提交测评', exact: true })).toBeEnabled();
   await expect(page.getByLabel('分析题回答', { exact: true })).toHaveValue(passed.draft.q2);
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-new-assessment-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-new-assessment-${info.project.name}.png`, animations: 'disabled' });
 });
 
 test('lesson review of independent regeneration keeps the applied document readable until explicit acceptance', async ({ page }, info) => {
@@ -1367,7 +1367,7 @@ test('lesson review exposes link and whitespace changes inline without a source 
   expect(proposal.content.content).toContain('末段保持不变。\r\n');
   expect((await readUnit(page, original.id, unit)).lesson).toEqual(before.lesson);
   await notes.filter({ hasText: 'https://docs.example.org/args/v1' }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-inline-details-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-inline-details-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: '应用设置', exact: true }).click();
   await page.getByLabel('语言', { exact: true }).click();
   await page.getByRole('option', { name: 'English', exact: true }).click();
@@ -1377,14 +1377,14 @@ test('lesson review exposes link and whitespace changes inline without a source 
   await expect(notes.filter({ hasText: 'Trailing whitespace changed' })).toHaveCount(2);
   await expect(preview.getByRole('heading', { name: '资料与格式', exact: true })).toHaveCount(1);
   await notes.filter({ hasText: 'https://docs.example.org/args/v1' }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/i18n-lesson-diff-en-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/i18n-lesson-diff-en-${info.project.name}.png`, animations: 'disabled' });
   await page.getByRole('button', { name: 'Application settings', exact: true }).click();
   await page.getByLabel('Language', { exact: true }).click();
   await page.getByRole('option', { name: '简体中文', exact: true }).click();
   await page.getByRole('button', { name: '返回', exact: true }).click();
   await expect(notes.filter({ hasText: '链接与图片地址' })).toHaveCount(2);
   await finalLine.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-inline-format-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-inline-format-${info.project.name}.png`, animations: 'disabled' });
   await expect(page.getByTestId('lesson-accept')).toBeInViewport();
   await page.getByTestId('lesson-accept').click();
   await expect(page.getByTestId('lesson-decision')).toHaveCount(0);
@@ -1411,7 +1411,7 @@ test('lesson review of title-only edits remains actionable in a readonly fullscr
   await page.getByLabel('向 Agent 提问', { exact: true }).press('Enter');
   await expect(page.getByTestId('lesson-review')).toBeVisible();
   await expect(page.getByTestId('lesson-proposal-preview').filter({ visible: true })).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-review-ide-closed-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-review-ide-closed-${info.project.name}.png`, animations: 'disabled' });
   await page.getByTestId('lesson-review').click();
   const preview = page.getByTestId('lesson-proposal-preview').filter({ visible: true });
   await expect(preview).toHaveAttribute('data-location', 'drawer');
@@ -1427,7 +1427,7 @@ test('lesson review of title-only edits remains actionable in a readonly fullscr
   await expect(preview).toHaveAttribute('data-location', 'drawer');
   await expect(page.getByTestId('lesson-review')).toHaveCount(0);
   await expect(page.getByTestId('lesson-accept')).toBeVisible();
-  await page.screenshot({ path: `.amp/in/artifacts/lesson-ide-title-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/lesson-ide-title-${info.project.name}.png`, animations: 'disabled' });
   await page.getByTestId('lesson-accept').click();
   await expect(page.getByTestId('lesson-decision')).toHaveCount(0);
   await expect(editor).toHaveText('UNSAVED_BUFFER = 17\n', { useInnerText: true });
@@ -1471,7 +1471,7 @@ test('YOLO accepts files, lessons and conclusions without clicks, persists per c
   await expect(mode).not.toBeChecked();
   await ask('本机提案文件');
   await expect(last.getByRole('button', { name: '确认执行', exact: true })).toBeEnabled();
-  await page.screenshot({ path: `.amp/in/artifacts/yolo-off-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/yolo-off-desktop-${info.project.name}.png`, animations: 'disabled' });
   await input.fill('接着解释参数边界');
   await mode.focus(); await page.keyboard.press('Space');
   await expect(mode).toBeChecked();
@@ -1486,7 +1486,7 @@ test('YOLO accepts files, lessons and conclusions without clicks, persists per c
   await expect(last.getByRole('status')).toHaveText('已修改');
   await expect(editor).toHaveText('# Use the caller input\nprintf "UPDATED_83\\n"\n', { useInnerText: true });
   await expect(last.getByRole('button', { name: '确认执行', exact: true })).toHaveCount(0);
-  await page.screenshot({ path: `.amp/in/artifacts/yolo-on-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/yolo-on-desktop-${info.project.name}.png`, animations: 'disabled' });
   await ask('只改课件标题');
   await expect.poll(async () => (await readUnit(page, original.id, unit)).lesson?.title).toBe('参数与输入：边界详解');
   await expect(page.getByTestId('lesson-decision')).toHaveCount(0);
@@ -1502,7 +1502,7 @@ test('YOLO accepts files, lessons and conclusions without clicks, persists per c
   const decision = page.getByTestId('lesson-decision');
   await expect(decision.getByTestId('lesson-accept')).toBeEnabled();
   expect((await readUnit(page, original.id, unit)).lesson?.revision).toBe(2);
-  await page.screenshot({ path: `.amp/in/artifacts/yolo-lesson-review-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/yolo-lesson-review-desktop-${info.project.name}.png`, animations: 'disabled' });
   await decision.getByRole('switch', { name: 'YOLO 模式', exact: true }).click();
   await expect(decision).toHaveCount(0);
   expect((await readUnit(page, original.id, unit)).lesson?.revision).toBe(3);
@@ -1526,7 +1526,7 @@ test('YOLO confirms a ready intake and applies route adjustments, including an a
   await expect(page.getByRole('button', { name: '停止', exact: true })).toHaveCount(0);
   const mode = page.getByRole('switch', { name: 'YOLO 模式', exact: true });
   await expect(mode).not.toBeChecked();
-  await page.screenshot({ path: `.amp/in/artifacts/yolo-intake-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/yolo-intake-desktop-${info.project.name}.png`, animations: 'disabled' });
   await mode.click();
   await expect(page.getByRole('button', { name: '开始学习', exact: true })).toBeVisible();
   const initial = await workspace(page, goal);
@@ -1538,7 +1538,7 @@ test('YOLO confirms a ready intake and applies route adjustments, including an a
   await expect(decision).toBeVisible();
   await expect(mode).not.toBeChecked();
   expect((await workspace(page, goal)).route.content.stages[0].units).toHaveLength(2);
-  await page.screenshot({ path: `.amp/in/artifacts/yolo-route-review-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/yolo-route-review-desktop-${info.project.name}.png`, animations: 'disabled' });
   await mode.click();
   await expect(decision).toHaveCount(0);
   await expect(mode).toBeChecked();
@@ -1571,7 +1571,7 @@ test('file proposals require confirmation, recover pending cards and preserve au
   await expect(last.locator('[data-change="removed"]')).toHaveCount(0);
   expect(await last.innerText()).not.toMatch(/工作目录|提案|沙箱|权限|KiB|UUID/);
   await last.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/action-file-pending-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/action-file-pending-${info.project.name}.png` });
   await page.reload();
   await expect(last.getByRole('button', { name: '确认执行', exact: true })).toBeEnabled();
   await last.getByRole('button', { name: '拒绝', exact: true }).click();
@@ -1590,7 +1590,7 @@ test('file proposals require confirmation, recover pending cards and preserve au
   await expect(last.locator('[data-change="added"]').last().getByText('2', { exact: true })).toBeVisible();
   await expect.poll(() => last.locator('[data-change="added"] code').last().evaluate((el) =>
     new Set([...el.querySelectorAll('span')].map((token) => getComputedStyle(token).color)).size)).toBeGreaterThan(1);
-  await last.screenshot({ path: `.amp/in/artifacts/action-file-diff-${info.project.name}.png` });
+  await last.screenshot({ path: `artifacts/action-file-diff-${info.project.name}.png` });
   await last.getByRole('button', { name: '拒绝', exact: true }).click();
   await expect(last.getByRole('status')).toHaveText('已拒绝');
   await ask('本机提案文件替换');
@@ -1602,7 +1602,7 @@ test('file proposals require confirmation, recover pending cards and preserve au
   await page.getByLabel('编辑 proposal.sh', { exact: true }).filter({ visible: true }).fill('new buffer');
   await expect(last.getByRole('button', { name: '确认执行', exact: true })).toBeDisabled();
   await expect(last.getByRole('status')).toHaveText('等待自动保存');
-  await last.screenshot({ path: `.amp/in/artifacts/action-autosaving-${info.project.name}.png` });
+  await last.screenshot({ path: `artifacts/action-autosaving-${info.project.name}.png` });
   await page.getByLabel('编辑 proposal.sh', { exact: true }).filter({ visible: true }).fill('printf "CONFIRMED_47\\n"\n');
   release();
   await expect(page.getByRole('region', { name: 'IDE 与终端', exact: true }).getByRole('status').filter({ hasText: /^已保存$/ })).toBeVisible();
@@ -1625,7 +1625,7 @@ test('file proposals require confirmation, recover pending cards and preserve au
   await page.getByRole('treeitem', { name: 'proposal.sh', exact: true }).click();
   await expect(page.getByLabel('编辑 proposal.sh', { exact: true }).filter({ visible: true })).toHaveText('# Use the caller input\nprintf "UPDATED_83\\n"\n', { useInnerText: true });
   await last.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/action-file-result-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/action-file-result-${info.project.name}.png` });
   const visible = await page.getByRole('log', { name: 'Agent 会话', exact: true }).innerText();
   expect(visible).not.toMatch(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|工作目录|本机操作 |取消或中断不代表/);
 });
@@ -1664,7 +1664,7 @@ test('real code assessment shows errors and cancellation, fixes output and keeps
   await stderr.evaluate((e) => { e.scrollTop = 0; });
   await page.setViewportSize({ width: 1440, height: 1400 });
   await result.scrollIntoViewIfNeeded();
-  await result.screenshot({ path: `.amp/in/artifacts/code-error-${info.project.name}.png` });
+  await result.screenshot({ path: `artifacts/code-error-${info.project.name}.png` });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await code.fill('while(true) {}');
   let staleListDelivered = false;
@@ -1687,7 +1687,7 @@ test('real code assessment shows errors and cancellation, fixes output and keeps
   await page.getByRole('button', { name: '停止代码运行', exact: true }).click();
   await expect(result).toContainText('本次运行已停止，代码检查未完成。');
   await expect(result).toContainText('不会自动重跑');
-  await result.screenshot({ path: `.amp/in/artifacts/feedback-cancel-${info.project.name}.png` });
+  await result.screenshot({ path: `artifacts/feedback-cancel-${info.project.name}.png` });
   const correct = 'console.log(process.argv.slice(2).length)';
   await code.fill('process.stdout.write("2 ")');
   await page.getByRole('button', { name: '运行', exact: true }).click();
@@ -1728,7 +1728,7 @@ test('real code assessment shows errors and cancellation, fixes output and keeps
   await result.getByText('运行详情（命令与完整输出）', { exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 1400 });
   await page.getByText('本次测评通过', { exact: true }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `.amp/in/artifacts/code-verified-${info.project.name}.png` });
+  await page.screenshot({ path: `artifacts/code-verified-${info.project.name}.png` });
   const saved = await workspace(page, name), unit = saved.route.content.stages[0].units[0].id;
   const evidence = await page.evaluate(async ({ space, unit }) => {
     const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
