@@ -46,8 +46,9 @@ for (const theme of ['light', 'dark'] as const) {
     expect(frames.at(-1)).toMatchObject({ width: 0, retained: false });
     // The aside is gone now; the resizable panel remains mounted.
     const stableDock = page.locator('#agent');
-    // Follow the animation by its rendered width instead of fixed delays: reverse once the panel is
-    // visibly opening, then again once it is visibly closing, so each reversal starts mid-transition.
+    // Follow the animation by its rendered width instead of fixed delays: reverse once the panel is a
+    // quarter open (about where a 55 ms timer used to land), then again once it has visibly started to
+    // close, so each reversal starts well inside the transition and not on its first pixel.
     const reversal = await stableDock.evaluate(async (el) => {
       const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Agent"]')!;
       const width = () => el.getBoundingClientRect().width;
@@ -59,11 +60,11 @@ for (const theme of ['light', 'dark'] as const) {
         }
       };
       toggle.click();
-      await until(() => width() > 1, 'the panel to start opening');
+      await until(() => width() >= 96, 'the panel to open a quarter of the way');
       const input = el.querySelector('textarea');
       const peak = width();
       toggle.click();
-      await until(() => width() < peak - 1, 'the panel to start closing again');
+      await until(() => width() < peak - 24, 'the panel to close visibly again');
       const before = width();
       toggle.click();
       await new Promise(requestAnimationFrame);
@@ -76,7 +77,8 @@ for (const theme of ['light', 'dark'] as const) {
     expect(reversal.after).toBeGreaterThan(0);
     expect(reversal.after).toBeLessThan(384);
     expect(reversal.sameInput).toBe(true);
-    await expect(stableDock).toHaveCSS('width', '384px');
+    // The settled width can differ from 384 by a fraction of a pixel after rapid toggles (px/percent rounding).
+    await expect.poll(async () => (await stableDock.boundingBox())!.width).toBeCloseTo(384, 0);
     await expect(page.getByRole('textbox', { name: 'Ask Agent', exact: true })).toHaveValue('Do not lose this unsent question');
     await page.getByRole('separator', { name: 'Resize conversation panel', exact: true }).press('ArrowLeft');
     await expect.poll(async () => (await stableDock.boundingBox())!.width).toBeGreaterThan(389);
