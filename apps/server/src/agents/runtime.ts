@@ -526,7 +526,7 @@ export class TeachingRuntime {
         allows: (url) => {
           const site = siteOf(url);
           if (documentationHosts.includes(site) || this.options.webFetch?.allowedSites?.includes(site)) return true;
-          if (!conversation) return runSearchPages(this.learning.db, this.tables(space, id).manifests as 'task_manifests' | 'context_manifests', space, id).has(pageOf(url));
+          if (!conversation) return runSearchPages(this.learning.db, this.store.tables(space, id).manifests as 'task_manifests' | 'context_manifests', space, id).has(pageOf(url));
           if (!this.closing && this.learning.sessionSettings(space, conversation).autonomousCommands) return true;
           const allowed = conversationAccess(this.learning.db, space, conversation);
           return allowed.sites.has(site) || allowed.pages.has(pageOf(url));
