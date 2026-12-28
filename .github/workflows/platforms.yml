@@ -44,6 +44,18 @@ jobs:
       - run: pnpm test
       - run: pnpm test:native
       - run: pnpm check:i18n
+      # Linux runs every browser spec in the browser job; macOS keeps the code-execution spec, its only browser coverage.
+      - if: runner.os == 'macOS'
+        run: pnpm exec playwright install chrome
+      - if: runner.os == 'macOS'
+        run: pnpm test:browser tests/browser/execution.spec.ts --workers=1
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'macOS'
+        with:
+          name: execution-macOS
+          path: artifacts/
+          include-hidden-files: true
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
