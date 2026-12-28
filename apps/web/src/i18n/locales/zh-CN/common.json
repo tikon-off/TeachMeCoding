@@ -7,6 +7,7 @@
   "receipts": {
     "file": "文件修改{{status}}：{{path}}。",
     "command": "命令执行{{status}}。",
+    "fetch": "Web page access {{status}}: {{url}}.",
     "exitCode": "退出码 {{code}}。",
     "status": { "pending": "待确认", "running": "执行中", "succeeded": "已完成", "failed": "失败", "rejected": "已拒绝", "expired": "已失效", "cancelled": "已取消", "interrupted": "已中断" }
   },

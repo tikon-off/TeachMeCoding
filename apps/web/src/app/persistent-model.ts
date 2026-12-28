@@ -738,9 +738,9 @@ export function usePersistentModel(): AppModel {
     }
   }
   useEffect(() => {
-    // A command the Agent asked to run waits for the learner while its run is still streaming, so look for the proposal while a bash call is open.
+    // A command the Agent asked to run waits for the learner while its run is still streaming, so look for the proposal while a bash or web_fetch call is open.
     const awaitingCommand = (s: StoredSpace) => s.ui.sessions.some((chat) => chat.messages.some((message) =>
-      message.parts?.some((part) => part.type === 'tool' && part.name === 'bash' && (part.status === 'running' || part.status === 'ready'))))
+      message.parts?.some((part) => part.type === 'tool' && (part.name === 'bash' || part.name === 'web_fetch') && (part.status === 'running' || part.status === 'ready'))))
     const active = Object.values(cache.current).filter((s) => s.actions.some((p) => p.state === 'running') || s.executions.some((e) => ['pending', 'running'].includes(e.state)) || awaitingCommand(s))
     if (!active.length) return
     const timer = setTimeout(() => {

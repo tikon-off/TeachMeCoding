@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/browser',
-  testIgnore: ['**/teaching.spec.ts', '**/intake.spec.ts', '**/command-approval.spec.ts'],
+  testIgnore: ['**/teaching.spec.ts', '**/intake.spec.ts', '**/command-approval.spec.ts', '**/web-fetch-approval.spec.ts'],
   outputDir: 'artifacts/browser',
   use: { channel: 'chrome', locale: 'zh-CN', viewport: { width: 1100, height: 760 } },
   webServer: [

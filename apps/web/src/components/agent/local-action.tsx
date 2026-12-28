@@ -5,7 +5,7 @@ import { formatNotice } from '@/i18n/notice'
 import { LanguageDescription } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { structuredPatch } from 'diff'
-import { Check, FileCode2, LoaderCircle, SquareTerminal } from 'lucide-react'
+import { Check, FileCode2, Globe, LoaderCircle, SquareTerminal } from 'lucide-react'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { bundledLanguages, type BundledLanguage } from 'shiki/langs'
@@ -115,25 +115,37 @@ function Command({ command }: { command: string }) {
   </>
 }
 
+// The learner approves the exact address, so it is shown whole and wraps instead of being cut off.
+function WebAddress({ url }: { url: string }) {
+  const { t } = useTranslation('workbench')
+  return <pre data-testid="fetch-url" className="whitespace-pre-wrap break-all rounded-lg bg-ide px-3 py-3 font-mono text-[13px] leading-6 text-ide-foreground ring-1 ring-foreground/10"
+    aria-label={t('action.fetchAddress')}><code>{url}</code></pre>
+}
+
 export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
   const { t } = useTranslation('workbench')
   const { persistence } = useApp()
-  const file = p.action.kind === 'file', title = file ? t('action.fileTitle') : t('action.commandTitle')
-  const Icon = file ? FileCode2 : SquareTerminal
+  const file = p.action.kind === 'file', web = p.action.kind === 'fetch'
+  const title = file ? t('action.fileTitle') : web ? t('action.fetchTitle') : t('action.commandTitle')
+  const Icon = file ? FileCode2 : web ? Globe : SquareTerminal
   const status = p.state === 'failed' && p.result ? {
     succeeded: t('action.completed'), failed: file ? t('action.fileFailed') : t('action.commandFailed'), 'timed-out': t('action.timedOut'),
     cancelled: t('action.cancelled'), 'output-limit': t('action.outputLimit'), unavailable: t('action.unavailable'),
   }[p.result.status] : {
-    pending: '', running: file ? t('action.fileRunning') : t('action.running'), succeeded: file ? t('action.fileSucceeded') : t('action.commandSucceeded'),
+    pending: '', running: file ? t('action.fileRunning') : t('action.running'),
+    succeeded: file ? t('action.fileSucceeded') : web ? t('action.fetchSucceeded') : t('action.commandSucceeded'),
     failed: file ? t('action.fileFailed') : t('action.commandFailed'), rejected: t('action.rejected'), expired: t('action.expired'), cancelled: t('action.cancelled'), interrupted: t('action.interrupted'),
   }[p.state]
   return <section className="min-w-0 space-y-3 py-1" aria-label={title} data-testid="local-action">
     <h3 className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4 text-muted-foreground" aria-hidden />{title}</h3>
-    {p.action.kind === 'command' && p.action.reason && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{p.action.reason}</p>}
-    {p.action.kind === 'file' ? <FileChange action={p.action} /> : <Command command={p.action.command} />}
+    {p.action.kind !== 'file' && p.action.reason && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{p.action.reason}</p>}
+    {p.action.kind === 'file' ? <FileChange action={p.action} /> : p.action.kind === 'fetch' ? <>
+      <WebAddress url={p.action.url} />
+      {p.state === 'pending' && <p className="text-xs text-muted-foreground">{t('action.fetchNote')}</p>}
+    </> : <Command command={p.action.command} />}
     <div className="flex flex-wrap items-center gap-2">
       {p.state === 'pending' ? <>
-        <Button disabled={persistence.busy || persistence.filesPending} onClick={() => persistence.decideAction(p.id, 'confirm')}>{t('action.confirm')}</Button>
+        <Button disabled={persistence.busy || persistence.filesPending} onClick={() => persistence.decideAction(p.id, 'confirm')}>{web ? t('action.fetchConfirm') : t('action.confirm')}</Button>
         <Button variant="outline" disabled={persistence.busy} onClick={() => persistence.decideAction(p.id, 'reject')}>{t('controls.reject')}</Button>
         {persistence.filesPending && <span role="status" className="text-xs text-muted-foreground">{t('action.autosave')}</span>}
       </> : <>
@@ -141,7 +153,7 @@ export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
           {p.state === 'running' && <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden />}
           {p.state === 'succeeded' && <Check className="size-3.5" aria-hidden />}{status}
         </span>
-        {p.result?.exitCode !== null && p.result?.exitCode !== undefined && !file && <span className="text-xs text-muted-foreground">{t('action.exitCode', { code: p.result.exitCode })}</span>}
+        {p.result?.exitCode !== null && p.result?.exitCode !== undefined && !file && !web && <span className="text-xs text-muted-foreground">{t('action.exitCode', { code: p.result.exitCode })}</span>}
         {p.state === 'running' && <Button variant="outline" onClick={() => persistence.decideAction(p.id, 'cancel')}>{t('action.cancel')}</Button>}
       </>}
     </div>

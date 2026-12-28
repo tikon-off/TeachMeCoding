@@ -117,7 +117,7 @@ Usage notes:
 
 ## Web fetching
 
-The `web_fetch` tool is always available, requires no API Key, and is not controlled by the search switch. Use it to read public web pages or links from search results.
+The `web_fetch` tool is always available, requires no API Key, and is not controlled by the search switch. Use it to read public web pages or links from search results. A site that the learner has not typed, that did not appear in search results and that is not a well-known documentation host is shown to the learner for approval first (see [SECURITY.md](../SECURITY.md)).
 
 - Sends only HTTP(S) GET requests, without cookies or any credentials.
 - Extracts the main content from HTML with Readability, then converts it to Markdown or plain text. Markdown, plain text, and JSON are also supported. It does not execute JavaScript or support pages requiring sign-in or PDFs.

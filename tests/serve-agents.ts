@@ -32,8 +32,11 @@ const agents = new TeachingRuntime(learning, syntheticSource, { stream: commandA
   // readable fixtures. Production keeps Pi's default 20,000 recent tokens.
   compaction: { keepRecentTokens: 64 },
   webFetch: {
-    lookup: async (hostname) => { if (hostname !== 'docs.example.org') throw new Error('Unexpected fixture host'); return [{ address: '8.8.8.8', family: 4 }]; },
+    // The research fixtures read this site without a question; any other site (new-site.example) waits for the learner.
+    allowedSites: ['docs.example.org'],
+    lookup: async (hostname) => { if (!['docs.example.org', 'new-site.example'].includes(hostname)) throw new Error('Unexpected fixture host'); return [{ address: '8.8.8.8', family: 4 }]; },
     fetch: async (url) => {
+      if (url.href === 'https://new-site.example/guide?topic=approval') return new Response('FETCHED-AFTER-APPROVAL', { headers: { 'content-type': 'text/plain' } });
       if (url.href !== 'https://docs.example.org/cedar/4.7.2') throw new Error('Unexpected fixture URL');
       return new Response('Cedar is a streaming parser toolkit.\nVersion 4.7.2 requires Node 24.\nFULL-PAGE-ONLY: irrelevant text is not saved.',
         { headers: { 'content-type': 'text/plain' } });

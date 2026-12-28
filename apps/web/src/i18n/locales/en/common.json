@@ -7,6 +7,7 @@
   "receipts": {
     "file": "File change {{status}}: {{path}}.",
     "command": "Command execution {{status}}.",
+    "fetch": "Web page access {{status}}: {{url}}.",
     "exitCode": "Exit code {{code}}.",
     "status": { "pending": "pending approval", "running": "in progress", "succeeded": "completed", "failed": "failed", "rejected": "rejected", "expired": "expired", "cancelled": "cancelled", "interrupted": "interrupted" }
   },

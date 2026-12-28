@@ -47,7 +47,7 @@ All scenarios also receive these shared tools:
 - `read`, `ls`, `find`, `grep`: Read files with the current space's project directory as the working directory. Reads are confined by the read scope (see [Agent read scope](#agent-read-scope)): a path outside it is refused with a message that tells the model to ask the learner to copy the file into the project.
 - `bash`: Pi's Bash tool with the current space's project directory as its working directory, wrapped by the host (`agents/bash-tool.ts`). A single read-only command from an allowlist runs at once; every other command becomes a command proposal that waits for the user's confirmation (see [Agent Bash](#agent-bash)).
 - `list_library_files`: List library files for on-demand consultation with the read tools.
-- `web_fetch`: Read public web pages; `web_search` is also available when a search service is enabled.
+- `web_fetch`: Read public web pages, asking the learner first for a site that is new to the conversation (see [Web fetch approval](#web-fetch-approval)); `web_search` is also available when a search service is enabled.
 - Enabled MCP tools, named in the form `mcp__<server>__<tool>`.
 
 Enabled Skills are not tools. Instead, they are listed as a catalog in the system prompt, and the model loads their contents with `read`. A tool name conflict causes the run to fail immediately rather than allowing tools to overwrite one another.
@@ -107,7 +107,16 @@ What the Agent may open on its own is limited by one object, `ReadScope` (`agent
 - **Resolution.** `physicalPath` walks the path one component at a time like the kernel: symbolic links are followed (up to 40), `..` applies to the real parent, a component that does not exist is kept as written. The tools then read exactly the resolved path, with `O_NOFOLLOW`. `~` and `~/` expand to the home folder (so they are outside unless the project is there).
 - **Membership by identity.** A path is inside when it, or one of its parents, has the same device and inode as a root. Text is never compared, so case variants on case-insensitive file systems, `/var` against `/private/var` and `project-evil` against `project` need no special cases.
 - **Refusal.** A tool call outside the scope throws `ReadScopeError`; Pi returns its message to the model: reading is limited to the project, library and skills, and the learner can copy the file into the project. A shell command with such an operand is not read-only and goes through the normal approval. Approved and autonomous commands are not limited by the scope.
-- **Not covered.** `web_fetch`, enabled MCP tools (separate processes that the learner configured) and the search service do not use the scope. Directory traversal never follows links, so a link inside the project is listed as a link and not searched through.
+- **Not covered.** `web_fetch` (its own rule is below), enabled MCP tools (separate processes that the learner configured) and the search service do not use the scope. Directory traversal never follows links, so a link inside the project is listed as a link and not searched through.
+
+### Web fetch approval
+
+`web_fetch` can send data to a site whose operator the learner never chose (an address built from project code, library text or chat content), so the host decides per site, not per address (`extensions/web-access.ts`, `extensions/web-fetch.ts`).
+
+- **Site key.** `siteOf` takes `URL.host` as the URL parser leaves it (lower case, punycode, default port dropped) and strips trailing dots. There is no subdomain matching; a non-default port is part of the key. A URL with a user name or password is refused before any decision, and local or private-network addresses fail before anyone is asked.
+- **Allowed without asking.** The runtime builds a `WebFetchAccess` for every run. It allows the built-in `documentationHosts` list, then (only in a conversation) the sites in `conversationSites`: complete `http(s)://` addresses in the learner's own stored messages (role `user`; quotes, agent text and bare names do not count), the URLs of `web_search` results recorded in the run manifests of that session (provider is one of the search providers, so pages fetched by `web_fetch` never allow anything), and the URLs of approved `fetch` proposals. It also allows everything while the conversation's `autonomousCommands` switch is on. All of it is read from the database for every request and every redirect hop; none of it comes from tool arguments, which are strictly validated.
+- **Asking.** Any other site creates an `Actions` proposal of kind `fetch` (the same table, card, digest and 30-minute expiry as commands) with the full address; for a redirect the reason says which host redirected. The run waits for it while the fetch's 30-second limit is paused. `Confirm` only marks the proposal `succeeded` (nothing runs in `Actions`); the waiting tool then fetches. `Reject`, expiry and cancellation return a plain text answer to the model, not an error. A run without a conversation (background tasks) has no `propose`, so an unknown site gets an "ask the learner" message.
+- **Codex hosted search.** `web_search` with the Codex provider lets OpenAI's hosted search open pages on its own; the app never receives or fetches a URL the teaching model chose, so there is nothing to check at that point.
 
 ### Project files
 

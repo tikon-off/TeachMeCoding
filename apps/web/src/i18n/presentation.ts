@@ -30,8 +30,8 @@ export function receiptProposal(message: { id: string; text: string; parts?: unk
 
 export function localizedActionReceipt(proposal: ActionProposal): string {
   const status = i18n.t(`receipts.status.${proposal.state}`)
-  const text = proposal.action.kind === 'file'
-    ? i18n.t('receipts.file', { status, path: proposal.action.path }) : i18n.t('receipts.command', { status })
+  const text = proposal.action.kind === 'file' ? i18n.t('receipts.file', { status, path: proposal.action.path })
+    : proposal.action.kind === 'fetch' ? i18n.t('receipts.fetch', { status, url: proposal.action.url }) : i18n.t('receipts.command', { status })
   const exit = proposal.action.kind === 'command' && proposal.result?.exitCode !== null && proposal.result?.exitCode !== undefined
     ? i18n.t('receipts.exitCode', { code: proposal.result.exitCode }) : ''
   const output = proposal.result?.error ? formatNotice(proposal.result.error)
