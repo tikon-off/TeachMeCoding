@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -11,6 +11,7 @@ import type { TerminalEvent } from '@teach-me-coding/contracts';
 import { Terminals } from './terminals.js';
 import { createLocalAccess, terminalUpgradeGate } from '../http/local-access.js';
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(check: () => boolean) {
   for (let n = 0; n < 200; n++) { if (check()) return; await new Promise((r) => setTimeout(r, 20)); }
   assert.fail('Expected terminal event did not arrive');
@@ -74,4 +75,31 @@ test('protected PTY restores one process, resizes, exits, rejects stale input an
   await terminals.close();
   for (const child of pids) await until(() => { try { process.kill(child, 0); return false; } catch { return true; } });
   assert.throws(() => readFileSync(join(root, 'must-not-exist')), { code: 'ENOENT' });
+});
+
+test('Stop in the terminal panel keeps the programs\' chance to clean up but never lets the shell run the rest of the line', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-terminals-stop-'));
+  const terminals = new Terminals(() => root), server = createServer();
+  const clients: WebSocket[] = [];
+  t.after(async () => { clients.forEach((c) => c.terminate()); await terminals.close(); await new Promise<void>((r) => server.close(() => r())); rmSync(root, { recursive: true, force: true }); });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const port = (server.address() as { port: number }).port;
+  const access = createLocalAccess({ port });
+  server.on('upgrade', terminalUpgradeGate(access, terminals, () => {}));
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/api/terminal/socket?space=stop-space`, ['tmc-terminal', `tmc-token.${access.token}`], { origin: `http://127.0.0.1:${port}` });
+  const events: TerminalEvent[] = [];
+  socket.on('message', (raw) => events.push(JSON.parse(raw.toString()))); clients.push(socket);
+  await until(() => events.some((e) => e.type === 'snapshot'));
+  const id = (events.find((e) => e.type === 'snapshot') as { id: string }).id;
+  const send = (type: string, rest = {}) => socket.send(JSON.stringify({ type, id, ...rest }));
+  const output = () => stripVTControlCharacters(events.map((e) => e.type === 'data' ? e.data : e.type === 'snapshot' ? e.output : '').join(''));
+  // The shell itself traps TERM (an interactive bash ignores it anyway); `cleaned` is written by a program that was told to stop.
+  send('input', { data: `trap 'echo SHELL-TRAP' TERM; bash -c "trap 'touch cleaned; exit' TERM; echo READY; sleep 30 & wait"; touch escaped\r` });
+  await until(() => /READY/.test(output()));
+  await wait(200);
+  send('stop');
+  await until(() => events.some((e) => e.type === 'exit'));
+  await wait(300);
+  assert.equal(existsSync(join(root, 'cleaned')), true, 'the program got its TERM and time to clean up');
+  assert.equal(existsSync(join(root, 'escaped')), false, 'the shell must not run the rest of the typed line');
 });

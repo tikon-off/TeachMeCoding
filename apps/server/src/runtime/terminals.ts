@@ -14,6 +14,8 @@ const messageSchema = z.discriminatedUnion('type', [
 ]);
 type Session = { id: string; pty: IPty; output: string; exit: { exitCode: number; signal?: number } | null; done: Promise<void>; stopping: boolean };
 const outputLimit = 256 * 1024;
+// The learner pressing Stop: their programs may clean up on TERM; the shell itself is frozen meanwhile (see processes.ts).
+const stopGraceMs = 100;
 
 export class Terminals {
   readonly sockets = new WebSocketServer({ noServer: true, maxPayload: 70_000, handleProtocols: () => 'tmc-terminal' });
@@ -86,7 +88,7 @@ export class Terminals {
   private stop(session: Session) {
     if (session.exit || session.stopping) return;
     session.stopping = true;
-    const done = stopProcessTree(session.pty.pid).then(() => session.done);
+    const done = stopProcessTree(session.pty.pid, { grace: stopGraceMs }).then(() => session.done);
     this.cleanups.add(done);
     void done.then(() => this.cleanups.delete(done), () => this.cleanups.delete(done));
   }

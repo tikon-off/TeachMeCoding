@@ -61,7 +61,7 @@ export async function runCommand(command: string, cwd: string, signal: AbortSign
     // shell exit, so a background writer cannot outlive the operation.
     child.on('exit', () => {
       clearTimeout(timer);
-      if (child.pid && !cleanup) { cleanup = stopProcessTree(child.pid, true); void cleanup.catch(() => {}); }
+      if (child.pid && !cleanup) { cleanup = stopProcessTree(child.pid, { exited: true }); void cleanup.catch(() => {}); }
     });
     child.on('close', (code, exitSignal) => {
       clearTimeout(timer); signal.removeEventListener('abort', abort);

@@ -44,7 +44,7 @@ export const createBashOperations = (extraEnv: Record<string, string> = {}): Bas
       // are intentionally left running by an Agent tool invocation.
       child.on('exit', () => {
         if (timer) clearTimeout(timer);
-        if (child.pid && !cleanup) { cleanup = stopProcessTree(child.pid, true); void cleanup.catch(() => {}); }
+        if (child.pid && !cleanup) { cleanup = stopProcessTree(child.pid, { exited: true }); void cleanup.catch(() => {}); }
       });
       child.on('close', (code, exitSignal) => {
         if (timer) clearTimeout(timer);
