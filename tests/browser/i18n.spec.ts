@@ -257,7 +257,7 @@ test('marker catalogs expose untranslated text and accessibility attributes acro
     for (const namespace of i18n.options.ns) i18n.addResourceBundle('en', namespace, mark(i18n.getResourceBundle('en', namespace), namespace), true, true);
     await i18n.changeLanguage('en');
   });
-  await settings(page);
+  await page.getByRole('button', { name: '⟦settings.openSettings⟧', exact: true }).click();
   const unmarked = () => page.evaluate((content) => {
     const allowed = new Set(['TeachMeCoding', 'Agent', 'YOLO', 'IDE', 'Enter', 'Shift', 'CRLF', 'UTF-8', 'npx', 'https://example.com/mcp', ...content]);
     const violations: string[] = [];
