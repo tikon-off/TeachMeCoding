@@ -53,7 +53,8 @@ function words(command: string): Word[] | null {
 
 const number = /^[0-9]{1,6}$/;
 // Reading these never ends or reveals other processes; refuse them outright.
-const specialPath = /(^|\/)(dev|proc|sys)\//;
+// Case-insensitive: macOS and Windows file systems open /DEV/zero too.
+const specialPath = /(^|\/)(dev|proc|sys)\//i;
 
 /** Option and operand rules for one program. Options not listed are refused. */
 interface Rules {
@@ -181,10 +182,10 @@ export function isReadOnlyCommand(command: string): boolean {
   if (name === 'find') return readOnlyFind(args);
   if (name === 'git') {
     const sub = args[0];
-    if (!sub || sub.quoted) return false;
-    const rules = gitRules[sub.value];
-    return !!rules && accepts(args.slice(1), rules);
+    // Own keys only: `constructor` or `valueOf` must not match Object.prototype, and git resolves aliases case-insensitively.
+    if (!sub || sub.quoted || !/^[a-z][a-z-]*$/.test(sub.value) || !Object.hasOwn(gitRules, sub.value)) return false;
+    return accepts(args.slice(1), gitRules[sub.value]!);
   }
-  const rules = programs[name];
-  return !!rules && accepts(args, rules);
+  if (!Object.hasOwn(programs, name)) return false;
+  return accepts(args, programs[name]!);
 }

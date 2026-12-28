@@ -220,3 +220,24 @@ setInterval(()=>{},1000);
     assert.throws(() => process.kill(Number(readFileSync(join(root, 'background'), 'utf8')), 0), { code: 'ESRCH' });
   } finally { if (previous === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = previous; rmSync(root, { recursive: true, force: true }); }
 });
+
+test('agent file proposals never reach a .git directory, in any letter case or spelling', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-actions-git-')), data = openDataDirectory(root);
+  const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
+  const { space, units } = populated(learning);
+  const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Git' }).id;
+  const run = randomUUID();
+  data.db.prepare("INSERT INTO runs VALUES (?,?,?,?,?,'succeeded')").run(space.id, run, units[0]!.id, session, 'tutor');
+  const propose = (path: string) => actions.prepare(space.id, session, run, 'file', { path, content: '[core]\n\tfsmonitor = false\n', reason: 'Test' });
+  try {
+    for (const path of ['.git/config', '.GIT/config', '.Git/hooks/pre-commit', './sub/../.git/hooks/x', 'sub/.git/config', 'a/b/.GiT/config', '.git', '.git ', '.git.', '.git/', '.git\\config'])
+      assert.throws(() => propose(path), { message: 'PROJECT_UNSAFE_PATH' }, path);
+    for (const path of ['.gitignore', '.github/workflows/ci.yml', 'notes/git.txt', 'a/.gitattributes', 'dot.git/config'])
+      assert.doesNotThrow(() => propose(path), path);
+    // A proposal saved before the rule existed is refused at confirmation as well, and nothing is written.
+    const legacy = { ...propose('plain.txt'), action: { ...propose('plain.txt').action, path: '.GIT/config' } } as ReturnType<typeof propose>;
+    actions.save(space.id, legacy);
+    assert.throws(() => actions.decide(space.id, legacy.id, { digest: legacy.digest, decision: 'confirm' }), { message: 'PROJECT_UNSAFE_PATH' });
+    assert.equal(existsSync(join(projects.root(space.id), '.GIT')), false);
+  } finally { await actions.close(); data.close(); rmSync(root, { recursive: true, force: true }); }
+});

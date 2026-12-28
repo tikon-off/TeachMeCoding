@@ -77,3 +77,19 @@ test('the policy is total: it never throws on odd input', () => {
     assert.doesNotThrow(() => isReadOnlyCommand(command));
   assert.equal(isReadOnlyCommand("ls ''"), false, 'an empty operand is not understood');
 });
+
+test('Object.prototype names are not programs or git subcommands, and git aliases cannot be reached through odd spellings', () => {
+  for (const command of [
+    'constructor', 'constructor x y', 'toString', 'valueOf', 'hasOwnProperty', '__proto__', 'isPrototypeOf', 'propertyIsEnumerable',
+    'git constructor', 'git constructor x y', 'git valueOf', 'git valueof', 'git toString', 'git hasOwnProperty', 'git __proto__', 'git isPrototypeOf',
+    'git Log', 'git LOG', 'git STATUS', 'git log2', 'git status2', 'git lo', 'git -log', 'git 1log', 'git log_x', 'git "log"x', "git 'status'x",
+  ]) assert.equal(isReadOnlyCommand(command), false, command);
+  for (const command of ['git log', 'git status', 'git diff', 'git show']) assert.equal(isReadOnlyCommand(command), true, command);
+});
+
+test('the /dev, /proc and /sys ban holds in any letter case', () => {
+  for (const command of [
+    'tail /DEV/zero', 'wc -c /DEV/zero', 'cat /Dev/zero', 'grep x /DEV/zero', 'head -c 10 /dEv/urandom', 'cat /PROC/self/environ', 'cat /Proc/self/environ', 'ls /SYS/', 'cat ../../DEV/zero',
+    'rg x /DEV/zero', 'find /DEV/ -name x', 'git show HEAD:/DEV/zero',
+  ]) assert.equal(isReadOnlyCommand(command), false, command);
+});

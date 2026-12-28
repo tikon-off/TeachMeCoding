@@ -4,7 +4,7 @@ import { Type } from '@earendil-works/pi-ai';
 import { createBashTool, type BashToolInput } from '@earendil-works/pi-coding-agent';
 import type { ActionProposal } from '@teach-me-coding/contracts';
 import type { Library } from '../modules/library.js';
-import { bashOperations } from '../runtime/bash.js';
+import { bashOperations, createBashOperations } from '../runtime/bash.js';
 import { isReadOnlyCommand } from './command-policy.js';
 
 /**
@@ -20,6 +20,24 @@ export interface CommandApproval {
    */
   propose?: (command: string, reason: string, signal: AbortSignal) => Promise<ActionProposal>;
 }
+
+/**
+ * Environment for commands that run without asking. Git reads this ahead of every config file, so a
+ * hostile or planted repository config cannot make an allowlisted `git status` or `git diff` start a program
+ * (core.fsmonitor, diff.external, hooks). Textconv and external diff drivers are also switched off per command.
+ */
+export const readOnlyEnvironment: Record<string, string> = {
+  GIT_CONFIG_COUNT: '4',
+  GIT_CONFIG_KEY_0: 'core.fsmonitor', GIT_CONFIG_VALUE_0: 'false',
+  GIT_CONFIG_KEY_1: 'diff.external', GIT_CONFIG_VALUE_1: '',
+  GIT_CONFIG_KEY_2: 'core.hooksPath', GIT_CONFIG_VALUE_2: '/dev/null',
+  GIT_CONFIG_KEY_3: 'core.pager', GIT_CONFIG_VALUE_3: 'cat',
+  GIT_EXTERNAL_DIFF: '', GIT_PAGER: 'cat', GIT_OPTIONAL_LOCKS: '0',
+};
+/** `git log|diff|show` get the flags that stop external diff and textconv programs; `status` has no such programs. */
+export const readOnlyCommand = (command: string) => command.replace(/^(\s*git\s+)(log|diff|show)(?=\s|$)/, '$1$2 --no-ext-diff --no-textconv');
+/** Commands without approval have no model-visible deadline, so the host gives them one. */
+export const readOnlyTimeoutSeconds = 60;
 
 const outputLimit = 30_000;
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
@@ -40,6 +58,7 @@ const unavailable = 'This command needs the learner\'s approval, but this run ha
 export function createAgentBash(input: { library: Library; runId: string; cwd: string; approval: CommandApproval }): AgentTool {
   const run = input.library.bashRun(input.runId);
   const bash = createBashTool(input.cwd, { operations: bashOperations, exposeSessionEnvironment: false, tempDirectory: run.directory });
+  const readOnly = createBashTool(input.cwd, { operations: createBashOperations(readOnlyEnvironment), exposeSessionEnvironment: false, tempDirectory: run.directory });
   const source = (command: string, output: unknown) => ({ sources: [{ kind: 'bash', commandHash: createHash('sha256').update(command).digest('hex'),
     hash: createHash('sha256').update(JSON.stringify(output)).digest('hex'), capturedAt: Date.now() }] });
   return { ...bash, label: 'Run Bash',
@@ -58,7 +77,8 @@ export function createAgentBash(input: { library: Library; runId: string; cwd: s
       const { reason, ...args } = raw as BashToolInput & { reason?: string };
       const combined = AbortSignal.any([run.shutdown, ...(signal ? [signal] : [])]);
       combined.throwIfAborted();
-      if (!isReadOnlyCommand(args.command) && !input.approval.autonomous()) {
+      const safe = isReadOnlyCommand(args.command);
+      if (!safe && !input.approval.autonomous()) {
         if (!input.approval.propose) return { ...text(unavailable), details: source(args.command, unavailable) };
         const proposal = await input.approval.propose(args.command, reason?.trim() || args.command.slice(0, 2000), combined);
         combined.throwIfAborted();
@@ -71,7 +91,8 @@ export function createAgentBash(input: { library: Library; runId: string; cwd: s
         const message = `${failed ? `Command ${outcome[result.status] ?? result.status}${result.exitCode === null ? '' : ` (exit code ${result.exitCode})`}.\n` : ''}${tail(result.output)}`.trim() || '(no output)';
         return { ...text(message), ...(failed ? { isError: true } : {}), details: source(args.command, message) };
       }
-      const work = bash.execute(id, args, combined, onUpdate).then((value) => {
+      // A read-only command is also constrained when the conversation is autonomous: it never needed the full environment.
+      const work = (safe ? readOnly : bash).execute(id, safe ? { ...args, command: readOnlyCommand(args.command), timeout: args.timeout ?? readOnlyTimeoutSeconds } : args, combined, onUpdate).then((value) => {
         combined.throwIfAborted();
         return { ...value, details: { ...value.details, ...source(args.command, value.content) } };
       });

@@ -5,6 +5,13 @@ import { BusinessError, type Learning } from './learning.js';
 import type { Projects } from './projects.js';
 import { runCommand } from '../runtime/commands.js';
 
+/**
+ * Agent file proposals may not touch Git's own directory: `.git/config` can name programs (core.fsmonitor, diff.external,
+ * aliases) that Git runs later. Case-insensitive because macOS and Windows file systems are, and checked on every segment,
+ * so `./a/../.git/hooks/x` is refused too.
+ */
+const touchesGitDirectory = (path: string) => path.split(/[\\/]/).some((part) => part.trim().replace(/[. ]+$/, '').toLowerCase() === '.git');
+
 export class Actions {
   private live = new Map<string, { controller: AbortController; done: Promise<void> }>();
   private waiters = new Map<string, Set<() => void>>();
@@ -15,6 +22,7 @@ export class Actions {
     let action: ActionProposal['action'];
     if (kind === 'file') {
       const value = fileProposalSchema.parse(raw);
+      if (touchesGitDirectory(value.path)) throw new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
       let before: ReturnType<Projects['read']> | null;
       try { before = this.projects.read(space, value.path); }
       catch (e) { if (!(e instanceof BusinessError) || e.status !== 404) throw e; before = null; }
@@ -89,6 +97,7 @@ export class Actions {
       if (p.action.cwd !== this.projects.root(space)) throw new BusinessError(409, { code: 'ACTION_DIRECTORY_CHANGED' });
       if (p.action.kind === 'file') {
         const path = p.action.path;
+        if (touchesGitDirectory(path)) throw new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
         const current = this.projects.tree(space).find((e) => e.path === path);
         if (p.action.version === null ? !!current : !current || this.projects.read(space, p.action.path).version !== p.action.version) throw new BusinessError(409, { code: 'ACTION_FILE_CHANGED' });
       }

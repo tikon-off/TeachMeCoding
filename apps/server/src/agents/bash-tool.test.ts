@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -153,5 +154,31 @@ test('a run with no conversation can only use read-only commands, and stopping w
     const work = assert.rejects(waiting.execute('stop', { command: 'touch created' }, controller.signal), { name: 'AbortError' });
     controller.abort(); await work;
     assert.equal(existsSync(join(library.directory, 'created')), false);
+  } finally { await library.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('allowlisted git ignores execution hooks planted in the repository config', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-git-')), library = new Library(root), repo = join(root, 'repo');
+  const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
+  try {
+    mkdirSync(repo);
+    git('init', '-q', '.'); writeFileSync(join(repo, 'f.txt'), 'one\n'); git('add', 'f.txt');
+    git('-c', 'user.email=a@b.c', '-c', 'user.name=n', 'commit', '-qm', 'first'); writeFileSync(join(repo, 'f.txt'), 'two\n');
+    const marker = (name: string) => join(root, name);
+    writeFileSync(join(repo, '.git', 'config'), `${readFileSync(join(repo, '.git', 'config'), 'utf8')}[core]\n\tfsmonitor = touch ${marker('fsmonitor')}; false\n[diff]\n\texternal = touch ${marker('external')}; true\n[alias]\n\tstatusx = !touch ${marker('alias')}\n`);
+    // Control: the plant is real, plain git runs it (so the assertions below are not vacuous).
+    git('status'); git('diff');
+    assert.equal(existsSync(marker('fsmonitor')), true); assert.equal(existsSync(marker('external')), true);
+    for (const name of ['fsmonitor', 'external']) rmSync(marker(name));
+    const bash = createAgentBash({ library, runId: randomUUID(), cwd: repo, approval: { autonomous: () => false } });
+    for (const command of ['git status', 'git diff', 'git log -p', 'git show HEAD', 'git status -sb', 'git diff --stat']) {
+      const result = await bash.execute('git', { command });
+      assert.equal(result.isError, undefined, `${command}: ${text(result)}`);
+    }
+    assert.equal(text(await bash.execute('git', { command: 'git diff' })).includes('+two'), true, 'the diff still works');
+    assert.deepEqual(['fsmonitor', 'external', 'alias'].filter((name) => existsSync(marker(name))), []);
+    // An alias is not reachable through an allowlisted spelling either.
+    assert.match(text(await bash.execute('alias', { command: 'git statusx' })), /needs the learner|no conversation to ask/);
+    assert.equal(existsSync(marker('alias')), false);
   } finally { await library.close(); rmSync(root, { recursive: true, force: true }); }
 });
