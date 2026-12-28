@@ -5,12 +5,13 @@ import type { Actions } from '../modules/actions.js';
 import type { FrozenContext } from './context.js';
 import type { ScenarioRun } from './runtime.js';
 import { readTools } from './read-tools.js';
+import type { ReadScope } from './read-scope.js';
 import { createRouteTools } from './route-tools.js';
 import { baseline } from './tasks.js';
 import { createIntakeTools } from './intake-tools.js';
 import { createLessonChangeTools } from './lesson-tools.js';
 
-export function createScenario(learning: Learning, input: FrozenContext, runId: string, cwd?: string, actions?: Actions): ScenarioRun {
+export function createScenario(learning: Learning, input: FrozenContext, runId: string, cwd?: string, actions?: Actions, scope?: ReadScope): ScenarioRun {
   if (input.scenario === 'intake') return createIntakeTools(learning, input, runId);
   if (input.scenario === 'roadmap') {
     const initial = input.route!.content === null;
@@ -38,7 +39,7 @@ export function createScenario(learning: Learning, input: FrozenContext, runId: 
         return { content: [{ type: 'text', text: 'The file change is staged and has not been applied. After a normal finish, the host handles it according to the current approval mode.' }], details: {} };
       } },
   ] : [];
-  return { tools: [...(cwd ? readTools(cwd) : []), ...proposalTools, ...(lesson?.tools ?? []), {
+  return { tools: [...(cwd ? readTools(cwd, scope) : []), ...proposalTools, ...(lesson?.tools ?? []), {
     name: 'submit_learning_conclusion', label: 'Draft learning conclusion', description: 'Stage a specific learning conclusion for user adoption; never infer mastery or assign a score.',
     parameters: Type.Unsafe<ReturnType<typeof conclusionSchema.parse>>(JSON.parse(JSON.stringify(conclusionSchema.toJSONSchema()))),
     async execute(_id, args) {

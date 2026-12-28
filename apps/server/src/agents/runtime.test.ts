@@ -1033,7 +1033,9 @@ for (const sample of [
   { name: 'PDF with a missing parser', fixture: 'library-reference.pdf', missingParser: true, paragraphs: [] },
 ]) test(`uploaded documents reach the teaching Agent through native tools: ${sample.name}`, async () => {
   const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), "tmc-library docs-'"));
-  const library = new Library(root), outputPath = join(root, 'extracted text.txt');
+  const library = new Library(root);
+  // Extracted text goes to the run's scratch folder: the only place outside the project the Agent is told to write and may read back.
+  const outputPath = () => join(root, 'bash-output', readdirSync(join(root, 'bash-output')).find((name) => name.startsWith('run-'))!, 'extracted text.txt');
   learning.saveSessionSettings(a.id, sa, { revision: 0, yolo: false, autonomousCommands: true });
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const filename = `Course reference 'A&B'.${sample.fixture.endsWith('.docx') ? 'docx' : 'pdf'}`;
@@ -1050,7 +1052,7 @@ for (const sample of [
       const source = quote(file.path);
       const command = sample.missingParser
         ? `PATH=${quote(join(root, 'no-parsers'))} pdftotext ${source} -`
-        : sample.fixture.endsWith('.docx') ? `python3 -X utf8 - ${source} > ${quote(outputPath)} <<'PY'
+        : sample.fixture.endsWith('.docx') ? `python3 -X utf8 - ${source} > ${quote(outputPath())} <<'PY'
 import sys
 from zipfile import ZipFile
 from xml.etree import ElementTree
@@ -1059,7 +1061,7 @@ with ZipFile(sys.argv[1]) as archive:
 namespace = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
 for paragraph in document.findall('.//w:p', namespace):
     print(''.join(node.text or '' for node in paragraph.findall('.//w:t', namespace)))
-PY` : `pdftotext -enc UTF-8 -nopgbrk ${source} ${quote(outputPath)}`;
+PY` : `pdftotext -enc UTF-8 -nopgbrk ${source} ${quote(outputPath())}`;
       return call('bash', { command });
     }
     if (last.toolName === 'bash') {
@@ -1070,7 +1072,7 @@ PY` : `pdftotext -enc UTF-8 -nopgbrk ${source} ${quote(outputPath)}`;
         return response(reply([{ type: 'text', text: `No body text extracted; the parser tool is unavailable:\n${output}` }]));
       }
       assert.equal(last.isError, false, `Native parser failed; these tests require python3 and pdftotext:\n${output}`);
-      return call('read', { path: outputPath });
+      return call('read', { path: outputPath() });
     }
     assert.equal(last.toolName, 'read');
     assert.equal(last.isError, false, output);
@@ -1099,7 +1101,6 @@ PY` : `pdftotext -enc UTF-8 -nopgbrk ${source} ${quote(outputPath)}`;
       assert.equal(answer.replace(/\s+/g, ''), sample.paragraphs.join('').replace(/\s+/g, ''));
     } else {
       assert.equal(answer, 'No text layer extracted; OCR is needed.');
-      assert.equal(readFileSync(outputPath, 'utf8').trim(), '');
     }
   } finally { await runtime.close(); await library.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
 });

@@ -9,7 +9,11 @@
  * executes anything.
  *
  * Allowlisted programs cannot write files or reach the network. They can still
- * read any file the account can read, exactly like the Agent's `read` tool.
+ * read what they are pointed at, so with a path check (`allowed`) every operand
+ * that names a path must lie inside the folders the Agent may read; a command
+ * that points anywhere else needs the learner's approval, like any other.
+ * Operands are checked as paths even when they might be a search pattern
+ * (`grep -r a/b src`): a false alarm costs one approval, a miss costs a secret.
  */
 
 const maxLength = 2000;
@@ -70,19 +74,26 @@ interface Rules {
   min?: number; max?: number;
   /** Operand check. Defaults to any word that does not look like an option. */
   operand?: (word: string) => boolean;
+  /** The first operand is a search pattern, not a path (unless `--files` lists files instead). */
+  pattern?: boolean;
 }
+
+/** Decides whether a word that names a path lies where the Agent may read. */
+type Allowed = (path: string) => boolean;
 
 const safeOperand = (word: string) => word.length > 0 && !specialPath.test(word);
 const anyText = /^.{1,200}$/;
 
 /** Parse the words after the program name against its rules. */
-function accepts(args: Word[], rules: Rules): boolean {
-  let operands = 0, options = true;
+function accepts(args: Word[], rules: Rules, allowed: Allowed): boolean {
+  const operands: string[] = [];
+  let options = true, listsFiles = false;
   for (let i = 0; i < args.length; i++) {
     const { value } = args[i]!;
     if (options && value.startsWith('-') && value !== '-') {
       if (value === '--') { if (!rules.long?.includes('--')) return false; options = false; continue; }
       if (value.startsWith('--')) {
+        if (value === '--files') listsFiles = true;
         if (rules.long?.includes(value)) continue;
         const name = value.split('=')[0]!, inline = value.includes('=') ? value.slice(value.indexOf('=') + 1) : undefined;
         const pattern = rules.valued?.[name];
@@ -112,9 +123,10 @@ function accepts(args: Word[], rules: Rules): boolean {
     // An operand that starts with `-` here came from `--` or is a lone `-`: refuse.
     if (value.startsWith('-')) return false;
     if (!(rules.operand ?? safeOperand)(value)) return false;
-    operands++;
+    operands.push(value);
   }
-  return operands >= (rules.min ?? 0) && operands <= (rules.max ?? 50);
+  if (operands.length < (rules.min ?? 0) || operands.length > (rules.max ?? 50)) return false;
+  return operands.slice(rules.pattern && !listsFiles ? 1 : 0).every(allowed);
 }
 
 const color = ['--color', '--colour'];
@@ -126,20 +138,20 @@ const programs: Record<string, Rules> = {
   // `tail -f` follows a file forever, so it is not offered.
   tail: { flags: 'qv', numeric: true, valued: { '-n': number, '-c': number, '--lines': number, '--bytes': number } },
   wc: { flags: 'lwcmL' },
-  grep: { flags: 'inrRlLcvwxsoqFEHhI', long: ['--ignore-case', '--line-number', '--recursive', '--files-with-matches', '--files-without-match', '--count', '--invert-match', '--word-regexp', '--line-regexp', '--fixed-strings', '--extended-regexp', '--no-filename', '--with-filename', '--only-matching', '--quiet', '--no-messages'],
+  grep: { flags: 'inrlLcvwxsoqFEHhI', long: ['--ignore-case', '--line-number', '--recursive', '--files-with-matches', '--files-without-match', '--count', '--invert-match', '--word-regexp', '--line-regexp', '--fixed-strings', '--extended-regexp', '--no-filename', '--with-filename', '--only-matching', '--quiet', '--no-messages'],
     valued: { '-A': number, '-B': number, '-C': number, '--include': anyText, '--exclude': anyText, '--exclude-dir': anyText, '--color': /^(never|auto)$/ },
-    min: 1, operand: (word) => word.length > 0 && !specialPath.test(word) },
-  rg: { flags: 'inFlLcvwxsSHhu', long: ['--ignore-case', '--smart-case', '--line-number', '--files', '--files-with-matches', '--files-without-match', '--count', '--invert-match', '--word-regexp', '--fixed-strings', '--hidden', '--no-heading', '--no-ignore', '--no-messages', '--no-config', ...color],
+    min: 1, pattern: true, operand: (word) => word.length > 0 && !specialPath.test(word) },
+  rg: { flags: 'inFlcvwxsSHhu', long: ['--ignore-case', '--smart-case', '--line-number', '--files', '--files-with-matches', '--files-without-match', '--count', '--invert-match', '--word-regexp', '--fixed-strings', '--hidden', '--no-heading', '--no-ignore', '--no-messages', '--no-config', ...color],
     valued: { '-A': number, '-B': number, '-C': number, '-g': anyText, '--glob': anyText, '-t': /^[a-z0-9]{1,20}$/, '--type': /^[a-z0-9]{1,20}$/, '-m': number, '--max-count': number, '--max-depth': number },
-    operand: (word) => word.length > 0 && !specialPath.test(word) },
+    pattern: true, operand: (word) => word.length > 0 && !specialPath.test(word) },
 };
 
 /** `find` is read-only only with a fixed set of tests and no actions (-exec, -delete, -fprint ...). */
-function readOnlyFind(args: Word[]): boolean {
+function readOnlyFind(args: Word[], allowed: Allowed): boolean {
   const tests = new Set(['-name', '-iname', '-path', '-ipath', '-type', '-size', '-mtime', '-maxdepth', '-mindepth', '-user', '-perm']);
   const flags = new Set(['-print', '-empty', '-not', '-readable', '-writable', '-executable']);
   let i = 0;
-  for (; i < args.length && !args[i]!.value.startsWith('-'); i++) if (!safeOperand(args[i]!.value)) return false;
+  for (; i < args.length && !args[i]!.value.startsWith('-'); i++) if (!safeOperand(args[i]!.value) || !allowed(args[i]!.value)) return false;
   for (; i < args.length; i++) {
     const word = args[i]!.value;
     if (flags.has(word)) continue;
@@ -169,9 +181,11 @@ const versionOnly = new Set(['node', 'npm', 'python', 'python3', 'pip', 'pip3', 
 /**
  * True only for a single simple command from the read-only allowlist. Anything
  * with operators, expansions, redirections, unknown programs or options, or
- * characters outside printable ASCII returns false.
+ * characters outside printable ASCII returns false. `allowed` is asked about
+ * each operand that names a path; the default allows every path, so callers
+ * that run the command must pass the Agent's read scope.
  */
-export function isReadOnlyCommand(command: string): boolean {
+export function isReadOnlyCommand(command: string, allowed: Allowed = () => true): boolean {
   const parts = words(command);
   if (!parts?.length) return false;
   const [program, ...args] = parts;
@@ -179,13 +193,13 @@ export function isReadOnlyCommand(command: string): boolean {
   if (program!.quoted || !/^[a-z0-9]+$/.test(program!.value)) return false;
   const name = program!.value;
   if (versionOnly.has(name) && args.length === 1 && !args[0]!.quoted && args[0]!.value === '--version') return true;
-  if (name === 'find') return readOnlyFind(args);
+  if (name === 'find') return readOnlyFind(args, allowed);
   if (name === 'git') {
     const sub = args[0];
     // Own keys only: `constructor` or `valueOf` must not match Object.prototype, and git resolves aliases case-insensitively.
     if (!sub || sub.quoted || !/^[a-z][a-z-]*$/.test(sub.value) || !Object.hasOwn(gitRules, sub.value)) return false;
-    return accepts(args.slice(1), gitRules[sub.value]!);
+    return accepts(args.slice(1), gitRules[sub.value]!, allowed);
   }
   if (!Object.hasOwn(programs, name)) return false;
-  return accepts(args, programs[name]!);
+  return accepts(args, programs[name]!, allowed);
 }

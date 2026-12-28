@@ -5,6 +5,7 @@ import type { SearchService } from '../extensions/search.js';
 import { createWebFetchTool, type WebFetchOptions } from '../extensions/web-fetch.js';
 import { BusinessError } from '../modules/learning.js';
 import { readTools } from './read-tools.js';
+import type { ReadScope } from './read-scope.js';
 import type { Library } from '../modules/library.js';
 
 export interface PreparedTools {
@@ -17,6 +18,8 @@ export interface PreparedTools {
 export async function prepareTools(input: {
   scenarioTools: AgentTool[];
   cwd: () => string;
+  /** What the read tools may open; without it only `cwd`. */
+  scope?: ReadScope;
   hasSkills: boolean;
   mcp?: Pick<McpService, 'tools'>;
   search?: Pick<SearchService, 'tools'>;
@@ -29,7 +32,7 @@ export async function prepareTools(input: {
   input.signal.throwIfAborted();
   const external = await input.mcp?.tools(input.signal) ?? [];
   input.signal.throwIfAborted();
-  const reads = input.hasSkills || input.library ? readTools(input.cwd())
+  const reads = input.hasSkills || input.library ? readTools(input.cwd(), input.scope)
     .filter((tool) => !input.scenarioTools.some((existing) => existing.name === tool.name)) : [];
   const search = await input.search?.tools(input.signal) ?? [];
   input.signal.throwIfAborted();
