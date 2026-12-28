@@ -264,7 +264,7 @@ function Composer() {
             placeholder={quote ? t('agent.quotePlaceholder') : t('agent.placeholder')}
             className="min-h-16 leading-relaxed"
           />
-          <PromptInputFooter>
+          <PromptInputFooter className="flex-wrap">
             <YoloSwitch />
             <AutonomousSwitch />
             {sessionScope(space) === 'route' && persistence.routeAdjustmentRun && <span className="text-xs text-muted-foreground">{t('agent.adjusting')}</span>}
