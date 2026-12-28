@@ -10,7 +10,7 @@ index 5bf6433f7061292741966e0b424574730510c765..1a3e349d24273d1322e790569a74db4d
  export interface CreateModelRuntimeOptions {
      /** Credential storage. Defaults to the file at authPath. */
      credentials?: CredentialStore;
-+    /** Host-owned auth context and provider definitions. TeachMeCoding patch. */
++    /** Host-owned auth context and provider definitions. Remind Me How To Code patch. */
 +    authContext?: AuthContext;
 +    providers?: readonly Provider[];
      authPath?: string;
@@ -61,7 +61,7 @@ index 64be599a321c7486ebe8c9a21608ad8ce61f7778..d6426ae7e1616062bfdfcaf01db836ff
      exposeSessionEnvironment?: boolean;
      /** Hook to adjust command, cwd, or env before execution */
      spawnHook?: BashSpawnHook;
-+    /** Host-owned directory for private output files. TeachMeCoding patch. */
++    /** Host-owned directory for private output files. Remind Me How To Code patch. */
 +    tempDirectory?: string;
  }
  export type BashRenderState = {
