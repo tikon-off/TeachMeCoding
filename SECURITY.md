@@ -18,7 +18,7 @@ TeachMeCoding is a local, single-user application. The AI Agent reads files, exe
 - **Agent Bash runs autonomously by default**, without confirming each command. Stopping the Agent cancels commands but cannot undo side effects that have already occurred.
 - **YOLO mode**, once enabled, automatically accepts roadmap adjustments, lesson changes, file modifications, and learning conclusions in that conversation.
 - **Enabled MCP tools can be called directly by the Agent**, without per-call confirmation. Add only servers you trust.
-- **Network mode (`HOST=0.0.0.0`) has no login authentication or user isolation.** Anyone who can connect to the ports can read and write learning data, call models, and use the Agent and local terminal. Use it only on trusted networks; do not expose it to the public internet.
+- **The app has no login authentication or user isolation; it is reachable only from this machine.** The server listens only on `127.0.0.1`. Anyone who can reach that port, including through an SSH tunnel or any other forwarding you set up, can read and write learning data, call models, and use the Agent and local terminal. Do not forward it to untrusted users or the public internet.
 
 Protections provided by the application:
 

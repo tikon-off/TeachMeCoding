@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { startupEnvironment } from '@teach-me-coding/contracts/startup';
-import { serverConfig } from './config/server.js';
+import { listenHost, serverConfig } from './config/server.js';
 import { createApp } from './http/app.js';
 import { createLocalAccess, terminalUpgradeGate } from './http/local-access.js';
 import { dataDirectory, openDataDirectory } from './storage/data-directory.js';
@@ -24,7 +24,7 @@ try {
   const environment = startupEnvironment();
   configureLogger(parseLogLevel(environment.TMC_LOG_LEVEL));
   const config = serverConfig(environment);
-  const { port, hostname } = config;
+  const { port } = config;
   const data = openDataDirectory(dataDirectory(environment));
   const access = createLocalAccess(config);
   const credentials = new FileCredentialStore(join(data.root, 'credentials.json'));
@@ -55,9 +55,8 @@ try {
     projectDirectory: (space) => projects.root(space),
     debugDirectory: environment.TMC_AGENT_DEBUG_SNAPSHOTS === '1' ? join(data.root, 'agent-debug') : undefined,
   });
-  const server = serve({ fetch: createApp(access, learning, projects, agents, models ?? undefined, mcp, skills, search, library).fetch, hostname, port }, () => {
-    console.log(`TeachMeCoding listening on http://${hostname}:${port}`);
-    if (hostname === '0.0.0.0') console.warn('Network access enabled without login. Use only on a trusted network.');
+  const server = serve({ fetch: createApp(access, learning, projects, agents, models ?? undefined, mcp, skills, search, library).fetch, hostname: listenHost, port }, () => {
+    console.log(`TeachMeCoding listening on http://${listenHost}:${port}`);
   });
   server.on('upgrade', terminalUpgradeGate(access, terminals, (space) => learning.space(space)));
   const close = () => Promise.all([agents.close(), terminals.close(), actions.close(), executions.close(), mcp?.close(), skills?.close(), search?.close(), library?.close()]).then(() => models?.close());
