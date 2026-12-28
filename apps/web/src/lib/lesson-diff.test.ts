@@ -9,16 +9,16 @@ import { diffLesson, lessonDiffAllowedTags, lessonDiffRemark, lessonDiffTree, le
 import { lessonAllowedTags, lessonHeadings, lessonMath, lessonRemarkPlugins } from './lesson-markdown'
 import i18n from '../i18n'
 
-await i18n.changeLanguage('zh-CN')
+await i18n.changeLanguage('en')
 
 const teachingSource = [
-  '## 重复标题', '重复正文', '重复正文', '[跨段链接][ref] 和脚注[^ref]',
+  '## Repeated heading', 'repeated body', 'repeated body', '[cross-block link][ref] and footnote[^ref]',
   '```rust file="demo.rs"\nlet a = "```";\n  keep_spaces();\n```',
-  '> [!TIP]\n> 提示里的 [引用][ref]', '> [!WARNING]\n> 不要遗漏警告',
-  '::::practice\n练习题 [引用][ref]\n\n:::hint\n提示内容\n:::\n\n:::solution\n参考讲解\n:::\n::::',
-  '| 列一 | 列二 |\n| --- | --- |\n| 值 | [引用][ref] |',
-  '行内公式 $a_1+b_2$ 与正文一起保留。', '$$\nx^2 + y^2\n$$', '```mermaid\ngraph LR\nA-->B\n```',
-  '[ref]: https://example.com/old "旧定义"', '[^ref]: 旧脚注 [引用][ref]',
+  '> [!TIP]\n> A [reference][ref] inside the tip', '> [!WARNING]\n> Do not miss the warning',
+  '::::practice\nExercise [reference][ref]\n\n:::hint\nhint content\n:::\n\n:::solution\nreference explanation\n:::\n::::',
+  '| Column one | Column two |\n| --- | --- |\n| Value | [reference][ref] |',
+  'The inline formula $a_1+b_2$ is kept with the body.', '$$\nx^2 + y^2\n$$', '```mermaid\ngraph LR\nA-->B\n```',
+  '[ref]: https://example.com/old "old definition"', '[^ref]: old footnote [reference][ref]',
 ].join('\n\n') + '\n'
 
 function allNodes(node: Nodes): Nodes[] {
@@ -27,8 +27,8 @@ function allNodes(node: Nodes): Nodes[] {
 
 test('lesson block diff is lossless with asymmetric repeated blocks, definitions, code and teaching grammar', () => {
   const before = '\n' + teachingSource
-  const after = ('新增开头\n\n' + teachingSource).replace('重复正文\n\n重复正文', '重复正文')
-    .replace('keep_spaces();', 'new_code();').replace('example.com/old', 'example.com/new').replace('旧脚注', '新脚注')
+  const after = ('New opening\n\n' + teachingSource).replace('repeated body\n\nrepeated body', 'repeated body')
+    .replace('keep_spaces();', 'new_code();').replace('example.com/old', 'example.com/new').replace('old footnote', 'new footnote')
   const diff = diffLesson(before, after), snapshot = structuredClone(diff)
   assert.equal(diff.fallback, false)
   assert.equal(diff.rows.filter((row) => row.before).map((row) => row.before!.source).join(''), before)
@@ -36,7 +36,7 @@ test('lesson block diff is lossless with asymmetric repeated blocks, definitions
   assert.equal(lessonTokens(before).map((token) => token.source).join(''), before)
   assert.equal(diff.rows.some((row) => row.change === 'removed' && row.before?.node?.type === 'code' && row.before.node.value.includes('keep_spaces();')), true)
   assert.equal(diff.rows.some((row) => row.change === 'added' && row.after?.node?.type === 'code' && row.after.node.value.includes('new_code();')), true)
-  assert.equal(diff.rows.some((row) => row.change === 'unchanged' && row.after?.source.includes('跨段链接')), false, 'Definition-only changes affect the rendered reference block too')
+  assert.equal(diff.rows.some((row) => row.change === 'unchanged' && row.after?.source.includes('cross-block link')), false, 'Definition-only changes affect the rendered reference block too')
   const tree = lessonDiffTree(diff, 'proposal', false), nodes = allNodes(tree)
   assert.equal(nodes.some((node) => node.data?.hName === 'lesson-practice'), true)
   assert.equal(nodes.some((node) => node.data?.hName === 'lesson-hint'), true)
@@ -54,7 +54,7 @@ test('lesson block diff is lossless with asymmetric repeated blocks, definitions
 })
 
 test('lesson review renders changed inline formulas without interpreting escaped dollars or code as math', () => {
-  const before = '## 计算 $x^2$\n\n结果是 $x^2$。金额 \\$5，代码 `$not_math$`。\n'
+  const before = '## Compute $x^2$\n\nThe result is $x^2$. The amount \\$5, the code `$not_math$`.\n'
   const after = before.replaceAll('x^2', 'x^3')
   const html = renderToStaticMarkup(createElement(Streamdown, { mode: 'static', parseIncompleteMarkdown: false, controls: false,
     plugins: { cjk, math: lessonMath }, children: after,
@@ -64,14 +64,14 @@ test('lesson review renders changed inline formulas without interpreting escaped
   assert.equal((html.match(/class="katex"/g) ?? []).length, 4)
   assert.equal((html.match(/<annotation encoding="application\/x-tex">x\^2<\/annotation>/g) ?? []).length, 2)
   assert.equal((html.match(/<annotation encoding="application\/x-tex">x\^3<\/annotation>/g) ?? []).length, 2)
-  assert.match(html, /金额 \$5/)
+  assert.match(html, /The amount \$5/)
   assert.match(html, />\$not_math\$<\/code>/)
-  assert.deepEqual(lessonHeadings(after).map((heading) => heading.text), ['计算 x^3'])
+  assert.deepEqual(lessonHeadings(after).map((heading) => heading.text), ['Compute x^3'])
 })
 
 test('combined lesson AST renders old/new cross-block reference scopes and matching TOC anchors', () => {
-  const before = '## 相同标题\n\n[引用][ref]\n\n## 相同标题\n\n[ref]: https://example.com/old\n'
-  const after = '插入开头\n\n' + before.replace('example.com/old', 'example.com/new')
+  const before = '## Same heading\n\n[reference][ref]\n\n## Same heading\n\n[ref]: https://example.com/old\n'
+  const after = 'Inserted opening\n\n' + before.replace('example.com/old', 'example.com/new')
   const diff = diffLesson(before, after)
   const html = renderToStaticMarkup(createElement(Streamdown, { mode: 'static', parseIncompleteMarkdown: false, controls: false,
     normalizeHtmlIndentation: false, plugins: { cjk, math: lessonMath }, children: after, linkSafety: { enabled: false },
@@ -88,23 +88,23 @@ test('combined lesson AST renders old/new cross-block reference scopes and match
 })
 
 test('single-panel lesson review exposes link targets, separator whitespace and equivalent Markdown inline', () => {
-  const before = '\n## 保留上下文\n\n[参数资料](https://docs.example.org/old "旧说明")\n\n**保留正文**\r\n\r\n末段'
-  const after = '\n\n## 保留上下文\n\n\n[参数资料](https://docs.example.org/new "新说明")\n\n__保留正文__\n\n末段\n'
+  const before = '\n## Keep context\n\n[argument notes](https://docs.example.org/old "old note")\n\n**Preserved**\r\n\r\nLast paragraph'
+  const after = '\n\n## Keep context\n\n\n[argument notes](https://docs.example.org/new "new note")\n\n__Preserved__\n\nLast paragraph\n'
   const html = renderToStaticMarkup(createElement(Streamdown, { mode: 'static', parseIncompleteMarkdown: false, controls: false,
     normalizeHtmlIndentation: false, plugins: { cjk, math: lessonMath }, children: after, linkSafety: { enabled: false },
     allowedTags: { ...lessonAllowedTags, ...lessonDiffAllowedTags },
     remarkPlugins: [...lessonRemarkPlugins, [lessonDiffRemark, { diff: diffLesson(before, after), proposalId: 'inline', inDrawer: false }]],
   }))
-  assert.equal((html.match(/>保留上下文<\/h2>/g) ?? []).length, 1, 'Unchanged context stays rendered once')
+  assert.equal((html.match(/>Keep context<\/h2>/g) ?? []).length, 1, 'Unchanged context stays rendered once')
   assert.match(html, /lesson-change-note/)
   assert.match(html, />https:\/\/docs.example.org\/old</, 'The old target is visible text, not only a hidden href')
   assert.match(html, />https:\/\/docs.example.org\/new</, 'The new target is visible without opening a link')
-  assert.match(html, /段前空白/)
-  assert.match(html, /段后空白/)
+  assert.match(html, /Leading whitespace changed/)
+  assert.match(html, /Trailing whitespace changed/)
   assert.match(html, /␍↵/)
-  assert.match(html, /\*\*保留正文\*\*/)
-  assert.match(html, /__保留正文__/)
-  assert.match(html, />保留正文<\//, 'Formatting notes supplement the rendered lesson')
+  assert.match(html, /\*\*Preserved\*\*/)
+  assert.match(html, /__Preserved__/)
+  assert.match(html, />Preserved<\//, 'Formatting notes supplement the rendered lesson')
 })
 
 test('lesson diff preserves whitespace, CRLF, empty documents and final newline', () => {

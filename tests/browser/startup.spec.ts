@@ -13,11 +13,11 @@ for (const theme of ['light', 'dark'] as const) {
       await gate;
       await route.continue();
     });
-    const loading = page.getByRole('main', { name: '应用加载', exact: true });
+    const loading = page.getByRole('main', { name: 'Loading application', exact: true });
     try {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       await expect(loading).toBeVisible();
-      await expect(loading.getByRole('status')).toHaveText('正在加载…');
+      await expect(loading.getByRole('status')).toHaveText('Loading…');
       await expect(loading.getByText('TeachMeCoding', { exact: true })).toBeVisible();
       await expect(loading).toHaveCSS('background-color', theme === 'light' ? 'rgb(251, 251, 251)' : 'rgb(16, 16, 16)');
       await page.evaluate(() => document.fonts.ready);
@@ -45,10 +45,10 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await expect.poll(() => loading.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-      await expect(loading.getByRole('status')).toHaveText('正在加载…');
+      await expect(loading.getByRole('status')).toHaveText('Loading…');
     } finally { release(); }
     await expect(loading).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: '你想学什么', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'What would you like to learn?', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }
@@ -56,14 +56,14 @@ for (const theme of ['light', 'dark'] as const) {
 test('renders connected startup page', async ({ page }, testInfo) => {
   await page.goto('/diagnostics');
   await expect(page.getByRole('heading', { name: 'TeachMeCoding' })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('本地服务已连接');
+  await expect(page.getByRole('status')).toHaveText('Local service connected');
   await page.screenshot({ path: `artifacts/startup-${testInfo.project.name}.png` });
 });
 
 test('renders API failure without claiming a connection', async ({ page }, testInfo) => {
   await page.route('**/api/health', (route) => route.fulfill({ status: 503, body: '{}' }));
   await page.goto('/diagnostics');
-  await expect(page.getByRole('status')).toContainText('本地服务不可用');
+  await expect(page.getByRole('status')).toContainText('Local service unavailable');
   await page.screenshot({ path: `artifacts/startup-error-${testInfo.project.name}.png` });
 });
 
@@ -78,12 +78,12 @@ test('ships fonts, icons and theme styles without online resources', async ({ pa
     return Promise.all([
       document.fonts.load('400 16px "Geist Variable"', 'TeachMeCoding'),
       document.fonts.load('400 16px "Geist Mono Variable"', 'fn main()'),
-      document.fonts.load('400 16px "Noto Sans SC Variable"', '学习路线'),
+      document.fonts.load('400 16px "Noto Sans SC Variable"', 'Learning path'),
     ]).then((families) => families.map((family) => family.length));
   });
   expect(fonts.every((count) => count > 0)).toBe(true);
-  await expect(page.getByText('本地运行环境', { exact: true }).locator('svg.lucide')).toBeVisible();
-  await expect(page.getByRole('button', { name: '切换到暗色主题', exact: true }).locator('svg.lucide')).toBeVisible();
+  await expect(page.getByText('Local runtime', { exact: true }).locator('svg.lucide')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Switch to dark theme', exact: true }).locator('svg.lucide')).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('background-color', 'oklch(1 0 0)');
   for (const icon of ['/icon.svg', '/icon-light-32x32.png', '/icon-dark-32x32.png', '/apple-icon.png']) {
     expect((await page.request.get(icon)).ok()).toBe(true);

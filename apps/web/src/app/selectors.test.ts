@@ -57,7 +57,7 @@ test('an inserted supplement is recommended independently of the viewed unit and
   const current = activeSession(space)
   assert.equal(recommendedUnit(space)?.id, 'ownership', 'Future courseware must not displace unfinished learning')
   assert.equal(recommendedUnit({ ...space, currentUnitId: 'basics' })?.id, 'ownership', 'Viewing a past unit does not change the recommendation')
-  const supplement = { ...space.stages[1]!.units[0]!, id: 'supplement', title: '补充基础', contentState: 'none' as const }
+  const supplement = { ...space.stages[1]!.units[0]!, id: 'supplement', title: 'Supplementary basics', contentState: 'none' as const }
   space.stages[0]!.units.unshift(supplement)
   assert.equal(recommendedUnit(space), supplement)
   assert.equal(space.currentUnitId, originalId)
@@ -69,8 +69,8 @@ test('successful retries hide repeated alerts only in their user turn and retain
   const message = (id: string, role: Message['role'], status?: Message['status']): Message => ({ id, role, status, text: '', createdAt: 0 })
   const unrelated = message('unrelated-failure', 'agent', 'error')
   const failures = Array.from({ length: 6 }, (_, index) => message(`failure-${index}`, 'agent', 'error'))
-  const partial: Message = { ...message('partial', 'agent', 'error'), text: '保留部分回复', parts: [
-    { id: 'reasoning', type: 'reasoning', text: '保留推理', status: 'interrupted' },
+  const partial: Message = { ...message('partial', 'agent', 'error'), text: 'Keep the partial reply', parts: [
+    { id: 'reasoning', type: 'reasoning', text: 'Keep the reasoning', status: 'interrupted' },
     { id: 'tool', type: 'tool', name: 'read', status: 'error' },
   ] }
   const history = [message('older-question', 'user'), message('older-reply', 'agent', 'done'), unrelated,
@@ -117,7 +117,7 @@ test('assessment and historical results use their owning unit, not the current l
   const result: Space = {
     ...assessment, view: 'result', draft: null, viewingRecordId: 'record-structs',
     records: [{
-      id: 'record-structs', unitId: 'structs', unitTitle: '结构体与枚举', attempt: 1,
+      id: 'record-structs', unitId: 'structs', unitTitle: 'Structs and enums', attempt: 1,
       result: 'pass', createdAt: 1, answers: { q1: '', q2: '' }, summary: '',
       mastered: [], concerns: [], evidence: [], toVerify: [],
     }],

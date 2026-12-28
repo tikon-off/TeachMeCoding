@@ -87,7 +87,7 @@ test('switching translates a current error without remounting editor, drafts or 
   page.on('websocket', (socket) => sockets.push(socket.url()));
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`/?space=${data.spaceId}&tab=unit&unit=${data.unitIds[0]}`);
-  await expect(page.getByRole('heading', { name: '所有权与借用', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ownership and borrowing', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'IDE and terminal', exact: true }).click();
   await page.getByRole('treeitem', { name: 'src', exact: true }).press('ArrowRight');
   await page.getByRole('treeitem', { name: 'main.rs', exact: true }).click();
@@ -129,10 +129,10 @@ test('switching translates a current error without remounting editor, drafts or 
   await shot(page, info, 'workbench-en');
   await page.getByRole('button', { name: 'Stop terminal', exact: true }).click();
   await page.goto(`/?space=${data.spaceId}&tab=result&unit=${data.unitIds[0]}&record=${data.recordId}`);
-  await expect(page.getByText('验收记录：需要更多证据', { exact: true })).toBeVisible();
-  await expect(page.getByText('历史解释', { exact: true })).toBeHidden();
+  await expect(page.getByText('Acceptance record: more evidence needed', { exact: true })).toBeVisible();
+  await expect(page.getByText('Historical explanation', { exact: true })).toBeHidden();
   await page.getByText('View my answers', { exact: true }).click();
-  await expect(page.getByText('历史解释', { exact: true })).toBeVisible();
+  await expect(page.getByText('Historical explanation', { exact: true })).toBeVisible();
   await shot(page, info, 'result-en');
   expect(errors).toEqual([]);
 });
@@ -284,7 +284,7 @@ test('assessment history localizes host summaries while preserving authored feed
     }
     await expect(page.getByTestId('code-execution').getByText('Actual output: 中文运行输出', { exact: true })).toBeVisible();
     await page.goto(`/?space=${data.spaceId}&tab=result&unit=${codeUnit}&record=${data.recordId}`);
-    await expect(page.getByText('验收记录：需要更多证据', { exact: true })).toBeVisible();
+    await expect(page.getByText('Acceptance record: more evidence needed', { exact: true })).toBeVisible();
   } finally { await executions.close(); db.close(); }
 });
 

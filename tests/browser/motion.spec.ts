@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto(`/?space=${seed(info).spaceId}&tab=route`);
     const panel = page.locator('aside[aria-label="Agent"]');
     const dock = panel.locator('..');
-    await page.getByRole('textbox', { name: '向 Agent 提问', exact: true }).fill('不要丢掉这条未发送的问题');
+    await page.getByRole('textbox', { name: 'Ask Agent', exact: true }).fill('Do not lose this unsent question');
     await expect(dock).toHaveCSS('width', '384px');
     const frames = await dock.evaluate(async (el) => {
       document.querySelector<HTMLButtonElement>('button[aria-label="Agent"]')!.click();
@@ -66,31 +66,31 @@ for (const theme of ['light', 'dark'] as const) {
     expect(reversal.after).toBeLessThan(384);
     expect(reversal.sameInput).toBe(true);
     await expect(stableDock).toHaveCSS('width', '384px');
-    await expect(page.getByRole('textbox', { name: '向 Agent 提问', exact: true })).toHaveValue('不要丢掉这条未发送的问题');
-    await page.getByRole('separator', { name: '调整聊天面板宽度', exact: true }).press('ArrowLeft');
+    await expect(page.getByRole('textbox', { name: 'Ask Agent', exact: true })).toHaveValue('Do not lose this unsent question');
+    await page.getByRole('separator', { name: 'Resize conversation panel', exact: true }).press('ArrowLeft');
     await expect.poll(async () => (await stableDock.boundingBox())!.width).toBeGreaterThan(389);
     const resizedWidth = (await stableDock.boundingBox())!.width;
-    await page.getByRole('button', { name: '收起 Agent', exact: true }).click();
+    await page.getByRole('button', { name: 'Collapse Agent', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Agent', exact: true })).toBeFocused();
     await expect(stableDock).toHaveCSS('width', '0px');
     await page.getByRole('button', { name: 'Agent', exact: true }).click();
     await expect.poll(async () => (await stableDock.boundingBox())!.width).toBeCloseTo(resizedWidth, 0);
-    await expect(page.getByRole('textbox', { name: '向 Agent 提问', exact: true })).toHaveValue('不要丢掉这条未发送的问题');
+    await expect(page.getByRole('textbox', { name: 'Ask Agent', exact: true })).toHaveValue('Do not lose this unsent question');
   });
 
   test(`motion: settings keeps the learning surface during entry and preserves drafts on return (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/');
-    const home = page.getByRole('textbox', { name: '你想学什么', exact: true });
-    await home.fill('保留学习目标草稿');
+    const home = page.getByRole('textbox', { name: 'What would you like to learn?', exact: true });
+    await home.fill('Keep the learning goal draft');
     await home.evaluate((el) => el.setAttribute('data-motion-probe', 'retained'));
     const frames = await page.locator('.app-layout').evaluate(async (el) => {
-      document.querySelector<HTMLButtonElement>('button[aria-label="应用设置"]')!.click();
+      document.querySelector<HTMLButtonElement>('button[aria-label="Application settings"]')!.click();
       const frames = [];
       const start = performance.now();
       while (performance.now() - start < 350) {
         await new Promise(requestAnimationFrame);
-        const settings = document.querySelector<HTMLElement>('section[aria-label="应用设置"]');
+        const settings = document.querySelector<HTMLElement>('section[aria-label="Application settings"]');
         frames.push({ opacity: settings ? Number(getComputedStyle(settings).opacity) : 0,
           learningVisible: getComputedStyle(el).display !== 'none' });
       }
@@ -98,42 +98,42 @@ for (const theme of ['light', 'dark'] as const) {
     });
     expect(frames.some((f) => f.opacity > 0 && f.opacity < 1 && f.learningVisible)).toBe(true);
     expect(frames.at(-1)).toEqual({ opacity: 1, learningVisible: false });
-    const settings = page.getByRole('region', { name: '应用设置', exact: true });
-    await expect(settings.getByRole('heading', { name: '设置', exact: true })).toBeFocused();
+    const settings = page.getByRole('region', { name: 'Application settings', exact: true });
+    await expect(settings.getByRole('heading', { name: 'Settings', exact: true })).toBeFocused();
     await expect(home).toBeHidden();
     await settings.getByRole('tab', { name: 'Skills', exact: true }).click();
-    await settings.getByRole('textbox', { name: '筛选已安装技能', exact: true }).fill('未提交的筛选');
+    await settings.getByRole('textbox', { name: 'Filter installed skills', exact: true }).fill('Uncommitted filter');
     const reversal = await settings.evaluate(async (el) => {
       el.querySelector<HTMLButtonElement>('button')!.click();
       await new Promise((resolve) => setTimeout(resolve, 55));
       const opacity = Number(getComputedStyle(el).opacity);
       const exitingInert = el instanceof HTMLElement && el.inert;
-      const trigger = document.querySelector<HTMLButtonElement>('.app-layout button[aria-label="应用设置"]')!;
+      const trigger = document.querySelector<HTMLButtonElement>('.app-layout button[aria-label="Application settings"]')!;
       trigger.focus();
       trigger.click();
       await new Promise((resolve) => setTimeout(resolve, 350));
-      return { opacity, exitingInert, samePage: document.querySelector('section[aria-label="应用设置"]') === el };
+      return { opacity, exitingInert, samePage: document.querySelector('section[aria-label="Application settings"]') === el };
     });
     expect(reversal.opacity).toBeGreaterThan(0);
     expect(reversal.opacity).toBeLessThan(1);
     expect(reversal.exitingInert).toBe(true);
     expect(reversal.samePage).toBe(true);
     await expect(settings.getByRole('tab', { name: 'Skills', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(settings.getByRole('textbox', { name: '筛选已安装技能', exact: true })).toHaveValue('未提交的筛选');
+    await expect(settings.getByRole('textbox', { name: 'Filter installed skills', exact: true })).toHaveValue('Uncommitted filter');
     await expect(home).toBeHidden();
-    await settings.getByRole('button', { name: '返回', exact: true }).click();
+    await settings.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(settings).toHaveCount(0);
-    await expect(home).toHaveValue('保留学习目标草稿');
+    await expect(home).toHaveValue('Keep the learning goal draft');
     await expect(home).toHaveAttribute('data-motion-probe', 'retained');
-    await expect(page.getByRole('button', { name: '应用设置', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Application settings', exact: true })).toBeFocused();
   });
 
   test(`motion: result disclosures animate both directions and return to natural height (${theme})`, async ({ page }, info) => {
     const data = seed(info);
     await page.emulateMedia({ colorScheme: theme });
     await page.goto(`/?space=${data.spaceId}&tab=result&unit=${data.unitIds[0]}&record=${data.recordId}`);
-    await expect(page.getByText('验收记录：需要更多证据', { exact: true })).toBeVisible();
-    for (const name of ['补充反馈', '查看我的回答']) {
+    await expect(page.getByText('Acceptance record: more evidence needed', { exact: true })).toBeVisible();
+    for (const name of ['Additional feedback', 'View my answers']) {
       const root = page.locator('.result-disclosure').filter({ has: page.getByRole('button', { name, exact: true }) });
       const frames = await disclosureFrames(root);
       expect(frames.some((f) => f.height > 0 && f.height < f.natural - 1 && f.opacity > 0 && f.opacity < 1)).toBe(true);
@@ -170,16 +170,16 @@ test('motion: settings restores route reading position without replacing its scr
   await page.setViewportSize({ width: 1440, height: 640 });
   await page.goto(`/?space=${data.spaceId}&tab=route`);
   const reader = page.getByRole('main').locator(':scope > div');
-  await expect(page.getByRole('heading', { name: '存储验收 Rust', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Storage check Rust', exact: true })).toBeVisible();
   await reader.evaluate((el) => { el.setAttribute('data-motion-probe', 'reader'); el.scrollTop = 137; });
   expect(await reader.evaluate((el) => el.scrollTop)).toBe(137);
-  await page.getByRole('button', { name: '应用设置', exact: true }).click();
+  await page.getByRole('button', { name: 'Application settings', exact: true }).click();
   await expect(reader).toBeHidden();
-  await page.getByRole('button', { name: '返回', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(reader).toBeVisible();
   await expect(reader).toHaveAttribute('data-motion-probe', 'reader');
   expect(await reader.evaluate((el) => el.scrollTop)).toBe(137);
-  await expect(page.getByRole('button', { name: '应用设置', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Application settings', exact: true })).toBeFocused();
 });
 
 test('motion: reduced-motion switches all three samples without an animated interval', async ({ page }, info) => {
@@ -200,26 +200,26 @@ test('motion: reduced-motion switches all three samples without an animated inte
   await page.getByRole('button', { name: 'Agent', exact: true }).click();
   await expect(page.locator('aside[aria-label="Agent"]').locator('..')).toHaveCSS('width', '384px');
   await page.goto('/');
-  const opacities = await page.getByRole('button', { name: '应用设置', exact: true }).evaluate(async (el) => {
+  const opacities = await page.getByRole('button', { name: 'Application settings', exact: true }).evaluate(async (el) => {
     (el as HTMLButtonElement).click();
     const opacities = [];
     for (let i = 0; i < 6; i++) {
       await new Promise(requestAnimationFrame);
-      const settings = document.querySelector('section[aria-label="应用设置"]');
+      const settings = document.querySelector('section[aria-label="Application settings"]');
       opacities.push(settings ? Number(getComputedStyle(settings).opacity) : 0);
     }
     return opacities;
   });
   expect(opacities.every((opacity) => opacity === 0 || opacity === 1)).toBe(true);
   expect(opacities.at(-1)).toBe(1);
-  const settings = page.getByRole('region', { name: '应用设置', exact: true });
+  const settings = page.getByRole('region', { name: 'Application settings', exact: true });
   await expect(settings).toHaveCSS('opacity', '1');
   await expect(settings).toHaveCSS('transform', 'none');
-  await settings.getByRole('button', { name: '返回', exact: true }).click();
-  await expect(page.locator('section[aria-label="应用设置"]')).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.locator('section[aria-label="Application settings"]')).toHaveCount(0);
   const data = seed(info);
   await page.goto(`/?space=${data.spaceId}&tab=result&unit=${data.unitIds[0]}&record=${data.recordId}`);
-  for (const name of ['补充反馈', '查看我的回答']) {
+  for (const name of ['Additional feedback', 'View my answers']) {
     const trigger = page.getByRole('button', { name, exact: true });
     await trigger.click();
     const panel = trigger.locator('..').locator('[data-slot="collapsible-content"]');
