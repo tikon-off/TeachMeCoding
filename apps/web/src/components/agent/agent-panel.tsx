@@ -117,12 +117,13 @@ export function AgentMessage({ msg }: { msg: Message }) {
         <Alert variant="destructive">
           <AlertCircle />
           <AlertTitle>{msg.error ? formatNotice(msg.error) : t('agent.replyFailed')}</AlertTitle>
-          <div className="col-start-2 mt-2">
+          {/* Running the Agent again would replace the table the learner edited, which is why this run was dropped. */}
+          {msg.error?.code !== 'INTAKE_DRAFT_DISCARDED' && <div className="col-start-2 mt-2">
             <Button size="xs" variant="outline" disabled={!capabilities.agent || awaitingDecision} onClick={() => retryReply(msg.runId ?? msg.id)}>
               <RotateCcw data-icon="inline-start" />
               {msg.runId ? t('queue.retryFirst') : t('controls.retry')}
             </Button>
-          </div>
+          </div>}
         </Alert>
       )}
       {persistence.conclusions.filter((c) => c.runId === msg.id).map((c) => (

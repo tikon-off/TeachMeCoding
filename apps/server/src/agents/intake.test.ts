@@ -294,7 +294,7 @@ test('cancel, length, changed requirement and publication failure never leak sta
       await runtime.idle(run.id);
       assert.equal(runtime.get(spaceId, run.id).state, mode === 'cancel' ? 'interrupted' : 'failed');
       if (mode === 'length') assert.deepEqual(runtime.get(spaceId, run.id).error, { code: 'MODEL_OUTPUT_TRUNCATED' });
-      if (mode === 'late-edit') assert.deepEqual(runtime.get(spaceId, run.id).error, { code: 'CONTENT_CHANGED' });
+      if (mode === 'late-edit') assert.deepEqual(runtime.get(spaceId, run.id).error, { code: 'INTAKE_DRAFT_DISCARDED' });
       if (mode === 'question-storage-fault') assert.deepEqual(publication, { revision: 2, dossiers: 1 }, 'the fault must occur after both earlier writes, not fail incidentally before publication');
       assert.deepEqual(learning.space(spaceId).requirement, expected);
       assert.deepEqual(learning.session(spaceId, sessionId).questions, []);

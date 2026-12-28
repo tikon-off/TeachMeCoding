@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { notice, NoticeError, type NoticeValue, type UiNotice } from '@/i18n/notice'
+import { isStaleWrite, notice, NoticeError, type NoticeValue, type UiNotice } from '@/i18n/notice'
 import { applyAgentEvent, applyPromptQueue, type AgentDisplayPart } from '@teach-me-coding/contracts'
 import type { ActionProposal, AgentRun, AssessmentDraft as SavedAssessmentDraft, CodeExecution, LearningConclusion, LessonProposalApplication, ProjectEntry, ProjectFile, ProposalRejection, QuestionAnswer, QuestionRound, RequirementState, ResearchDossier, ResearchRef, ResearchSaveResult, RunEvent, RunEvents, RunSubmission, SessionDetail, SpaceSummary, UnitDetail, WorkStatus, Workspace } from '@teach-me-coding/contracts'
 import { access, api, streamRun, ApiError } from '@/lib/api'
@@ -210,8 +210,11 @@ export function usePersistentModel(): AppModel {
     const existing = inFlight.current.get(key)
     if (existing) return existing as Promise<T | undefined>
     retry.current = () => { void run(key, action) }
+    const space = currentId
     setBusy(true); setError(null); errorRef.current = null
-    const promise = Promise.resolve().then(action).catch((cause: unknown) => {
+    const promise = Promise.resolve().then(action).catch(async (cause: unknown) => {
+      // The write was built on an out-of-date revision: bring the page up to date, so that the next click writes against the current one.
+      if (isStaleWrite(cause) && space) await refreshBusiness(space).catch(() => {})
       errorRef.current = cause instanceof Error ? cause : notice('common', 'errors.requestFailed')
       setError(errorRef.current)
       retry.current = () => { void run(key, action) }
