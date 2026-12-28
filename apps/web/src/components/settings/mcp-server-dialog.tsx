@@ -17,21 +17,21 @@ import { Textarea } from '@/components/ui/textarea'
 
 type Values = [string, string][]
 
-function ConnectionValues({ label, rows, onChange }: { label: string; rows: Values; onChange: (rows: Values) => void }) {
+function ConnectionValues({ label, item, rows, onChange }: { label: string; item: string; rows: Values; onChange: (rows: Values) => void }) {
   const { t } = useTranslation('settings')
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
       {rows.map(([key, value], index) => <div key={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] gap-2">
-        <Input aria-label={t('mcpEditor.rowName', { label, index: formatNumber(index + 1) })} placeholder={t('mcpEditor.name')} value={key}
+        <Input aria-label={t('mcpEditor.rowName', { item, index: formatNumber(index + 1) })} placeholder={t('mcpEditor.name')} value={key}
           onChange={(e) => onChange(rows.map((row, at) => at === index ? [e.target.value, row[1]] : row))} />
-        <Input aria-label={t('mcpEditor.rowValue', { label, index: formatNumber(index + 1) })} placeholder={t('mcpEditor.value')} type="password" autoComplete="off" value={value}
+        <Input aria-label={t('mcpEditor.rowValue', { item, index: formatNumber(index + 1) })} placeholder={t('mcpEditor.value')} type="password" autoComplete="off" value={value}
           onChange={(e) => onChange(rows.map((row, at) => at === index ? [row[0], e.target.value] : row))} />
-        <Button type="button" variant="ghost" size="icon" aria-label={t('mcpEditor.removeRow', { label, index: formatNumber(index + 1) })}
+        <Button type="button" variant="ghost" size="icon" aria-label={t('mcpEditor.removeRow', { item, index: formatNumber(index + 1) })}
           onClick={() => onChange(rows.filter((_, at) => at !== index))}><X /></Button>
       </div>)}
       <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => onChange([...rows, ['', '']])}>
-        <Plus />{t('mcpEditor.addRow', { label })}
+        <Plus />{t('mcpEditor.addRow', { item })}
       </Button>
       <FieldDescription className="text-xs">{t('mcpEditor.valuesDescription')}</FieldDescription>
     </Field>
@@ -158,7 +158,7 @@ export function McpServerDialog({ entry, onClose, onSave, finalFocus }: {
                     <TabsContent value="http" className="flex flex-col gap-5">
                       <Field><FieldLabel htmlFor="mcp-url">{t('mcpEditor.url')}</FieldLabel>
                         <Input id="mcp-url" placeholder="https://example.com/mcp" value={url} aria-required onChange={(e) => setUrl(e.target.value)} /></Field>
-                      <ConnectionValues label={t('mcpEditor.headers')} rows={headers} onChange={setHeaders} />
+                      <ConnectionValues label={t('mcpEditor.headers')} item={t('mcpEditor.headerItem')} rows={headers} onChange={setHeaders} />
                     </TabsContent>
                   </Tabs>
                   <Collapsible open={advanced} onOpenChange={setAdvanced} className="rounded-lg border">
@@ -170,7 +170,7 @@ export function McpServerDialog({ entry, onClose, onSave, finalFocus }: {
                       <FieldGroup>
                         {transport === 'stdio' && <>
                           <Field><FieldLabel htmlFor="mcp-cwd">{t('mcpEditor.directory')}</FieldLabel><Input id="mcp-cwd" value={cwd} placeholder={t('mcpEditor.defaultDirectory')} onChange={(e) => setCwd(e.target.value)} /></Field>
-                          <ConnectionValues label={t('mcpEditor.environment')} rows={env} onChange={setEnv} />
+                          <ConnectionValues label={t('mcpEditor.environment')} item={t('mcpEditor.environmentItem')} rows={env} onChange={setEnv} />
                         </>}
                         <Field><FieldLabel htmlFor="mcp-timeout">{t('mcpEditor.timeout')}</FieldLabel>
                           <Input id="mcp-timeout" type="number" min="0" step="any" placeholder="60" value={timeout} onChange={(e) => setTimeout(e.target.value)} /></Field>

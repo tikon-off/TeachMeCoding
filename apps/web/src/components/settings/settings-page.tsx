@@ -88,7 +88,7 @@ export function SettingsPage({ onBack, onEntered }: { onBack: () => void; onEnte
         <div className="shrink-0 border-b bg-sidebar p-3 md:w-56 md:border-r md:border-b-0 md:p-4">
           <TabsList aria-label={t('navigationLabel')} className="h-auto! w-full gap-1 bg-transparent p-0">
             {categories.map(({ id, icon: Icon }) => (
-              <TabsTrigger key={id} value={id} className="h-10 flex-none px-3 max-md:flex-1 max-sm:px-1.5 max-sm:[&_svg]:hidden data-active:bg-background">
+              <TabsTrigger key={id} value={id} className="h-10 flex-none px-3 max-md:h-auto max-md:min-h-10 max-md:min-w-0 max-md:flex-1 max-md:py-1 max-md:whitespace-normal max-sm:px-1.5 max-sm:[&_svg]:hidden data-active:bg-background">
                 <Icon />{t(`categories.${id}`)}
               </TabsTrigger>
             ))}

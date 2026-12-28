@@ -61,7 +61,7 @@ export function QuestionRoundCard({ round, disabled, onAnswer }: {
       </Button>
       <span role="status" className="text-xs tabular-nums text-muted-foreground">
         {t('questions.position', { current: questionIndex + 1, total: round.questions.length })}
-        <span className="sr-only">：{question.prompt}</span>
+        <span className="sr-only">: {question.prompt}</span>
       </span>
       <Button type="button" variant="outline" size="sm" className="h-11 px-3 sm:h-8"
         disabled={browsingDisabled || questionIndex === round.questions.length - 1} onClick={() => setQuestionIndex(questionIndex + 1)}>

@@ -156,14 +156,14 @@ export function SpaceList() {
             <LibraryButton />
             <SettingsButton />
             {onHome ? (
-              <Button variant="ghost" onClick={goSpaces}>
+              <Button variant="ghost" aria-label={t('spaces')} title={t('spaces')} onClick={goSpaces}>
                 <LayoutGrid data-icon="inline-start" />
-                {t('spaces')}
+                <span className="max-sm:hidden">{t('spaces')}</span>
               </Button>
             ) : (
-              <Button onClick={goHome}>
+              <Button aria-label={t('create')} title={t('create')} onClick={goHome}>
                 <Plus data-icon="inline-start" />
-                {t('create')}
+                <span className="max-sm:hidden">{t('create')}</span>
               </Button>
             )}
             <ThemeToggle />
