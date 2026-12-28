@@ -1,11 +1,11 @@
 import { isUtf8 } from 'node:buffer';
 import { constants } from 'node:fs';
 import { open, opendir, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { hash } from './context.js';
+import { createReadScope, type ReadScope } from './read-scope.js';
 
 const utf8Size = (byte: number) => byte < 0x80 ? 1 : byte >= 0xc2 && byte <= 0xdf ? 2 : byte >= 0xe0 && byte <= 0xef ? 3 : byte >= 0xf0 && byte <= 0xf4 ? 4 : 0;
 const utf8Start = (data: Buffer, index: number) => {
@@ -16,14 +16,16 @@ const utf8Start = (data: Buffer, index: number) => {
   return index;
 };
 
-// First-party bounded OS reads. No project fence, credential-name filter or shell process.
+// First-party bounded reads, limited to what `scope` allows (the project folder and the folders the Agent legitimately
+// needs; by default only `cwd`). There is no credential-name filter and no shell process.
 // Avoid importing the coding-agent session/extension host just to expose these four tools.
-export function readTools(cwd: string): AgentTool[] {
-  const path = (input: string) => resolve(cwd, input === '~' ? homedir() : input.startsWith('~/') ? `${homedir()}/${input.slice(2)}` : input);
+export function readTools(cwd: string, scope: ReadScope = createReadScope(() => cwd)): AgentTool[] {
+  // The path every tool actually reads: links are already followed and the scope has already been applied.
+  const path = (input: string) => scope.resolve(input);
   const result = (value: unknown, sources: unknown[]) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }], details: { sources } });
   const read = async (input: string, offset: number, limit: number, signal?: AbortSignal) => {
     signal?.throwIfAborted();
-    const full = path(input), handle = await open(full, constants.O_RDONLY | constants.O_NONBLOCK);
+    const full = path(input), handle = await open(full, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
     try {
       const before = await handle.stat({ bigint: true });
       if (!before.isFile()) throw new Error('Read requires a regular file; use ls for directories.');
@@ -47,7 +49,7 @@ export function readTools(cwd: string): AgentTool[] {
         source: { kind: 'disk', id: hash(full), version, hash: hash(data.toString('base64')), range: { offset: servedOffset, bytes: data.length }, capturedAt: Date.now() } };
     } finally { await handle.close(); }
   };
-  const pathSchema = Type.String({ description: 'Path relative to cwd, absolute, ../ or ~/; cwd is not a sandbox.' });
+  const pathSchema = Type.String({ description: 'Path relative to cwd, or absolute. Only the project folder, uploaded Library documents and enabled Skills can be read; other paths are refused.' });
   const offsetSchema = Type.Optional(Type.Integer({ minimum: 0, default: 0 }));
   const readSchema = Type.Object({ path: pathSchema, offset: offsetSchema, limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 8192, default: 4096 })) });
   const lsSchema = Type.Object({ path: pathSchema, offset: offsetSchema });
@@ -62,7 +64,7 @@ export function readTools(cwd: string): AgentTool[] {
     },
   }];
   for (const name of ['ls', 'find', 'grep'] as const) tools.push({ name, label: name, description:
-    (name === 'ls' ? 'List a directory, including dotfiles; no path fence.' : name === 'find' ? 'Find names containing optional literal pattern, recursively.' : 'Search required nonempty literal text (spaces preserved) in a regular file or directory, in the first 8192 bytes of each file. Results explicitly report this partial byte range; use read to continue.') + ' Match-count pagination: follow nextOffset. At most 30 items, 2000 scanned entries and depth 20; truncated searches are partial and require a narrower path, not another offset.',
+    (name === 'ls' ? 'List a directory, including dotfiles.' : name === 'find' ? 'Find names containing optional literal pattern, recursively.' : 'Search required nonempty literal text (spaces preserved) in a regular file or directory, in the first 8192 bytes of each file. Results explicitly report this partial byte range; use read to continue.') + ' Match-count pagination: follow nextOffset. At most 30 items, 2000 scanned entries and depth 20; truncated searches are partial and require a narrower path, not another offset.',
     parameters: name === 'ls' ? lsSchema : name === 'find' ? findSchema : grepSchema,
     async execute(_id, raw, signal) {
       const args = raw as { path: string; offset?: number; pattern?: string }; // Validated by Pi against parameters.

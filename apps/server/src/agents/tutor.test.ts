@@ -451,15 +451,19 @@ async function executeDiskTool(cwd: string, name: string, args: JsonObject, sign
   return JSON.parse((value.content[0] as { text: string }).text);
 }
 
-test('OS reads permit parent, absolute, home and symlink credential-named fixtures with bounded pages and version changes', async () => {
+test('OS reads inside the project use bounded pages and versions; parent, absolute, home and symlink escapes are refused', async () => {
   const root = mkdtempSync(join(tmpdir(), 'tmc-read-')), cwd = join(root, 'project'); mkdirSync(cwd);
-  const file = join(root, '.env'); writeFileSync(file, 'SYNTHETIC-SOURCE-BODY\nsecond line'); symlinkSync(file, join(cwd, 'link'));
+  const outside = join(root, '.env'), file = join(cwd, '.env'); writeFileSync(outside, 'SYNTHETIC-OUTSIDE'); writeFileSync(file, 'SYNTHETIC-SOURCE-BODY\nsecond line');
+  symlinkSync(file, join(cwd, 'link')); symlinkSync(outside, join(cwd, 'escape'));
   const get = (path: string, offset = 0, limit = 4096) => executeDiskTool(cwd, 'read', { path, offset, limit });
   try {
-    const first = await get('../.env');
-    for (const path of [file, 'link', `~/${relative(homedir(), file)}`]) assert.equal((await get(path)).text, first.text);
+    // Credential-looking names inside the project are still readable: the fence is the folder, not the file name.
+    const first = await get('.env');
+    for (const path of [file, 'link', './link', 'sub/../.env']) assert.equal((await get(path)).text, first.text);
     const page = await get(file, 4, 7); assert.equal(page.text, 'HETIC-S'); assert.equal(page.nextOffset, 11);
     writeFileSync(file, 'changed-version'); assert.notEqual((await get(file)).source.version, first.source.version);
+    for (const path of ['../.env', outside, 'escape', `~/${relative(homedir(), outside)}`, '~/.ssh/id_rsa'])
+      await assert.rejects(get(path), /outside the learner's project folder[\s\S]*copy the file into the project folder/, path);
     assert.deepEqual(readTools(cwd).map((t) => t.name), ['read', 'ls', 'find', 'grep']);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -24,6 +24,7 @@ import type { SkillService } from '../extensions/skills.js';
 import type { SearchService } from '../extensions/search.js';
 import type { WebFetchOptions } from '../extensions/web-fetch.js';
 import { createAgentBash } from './bash-tool.js';
+import { createReadScope, skillRoot } from './read-scope.js';
 import { prepareTools } from './tools.js';
 import type { Library } from '../modules/library.js';
 
@@ -524,15 +525,17 @@ export class TeachingRuntime {
         this.learning.db.prepare('UPDATE task_runs SET input=? WHERE space_id=? AND id=?').run(JSON.stringify(frozen), space, id);
         if (!active(this.get(space, id))) return;
       }
-      const scenario = this.options.scenario?.(frozen) ?? (frozen.sessionId ? createScenario(this.learning, frozen, id, this.options.projectDirectory?.(space), this.actions) : createTask(this.learning, frozen, id));
-      const skills = this.options.skills?.snapshot(text);
       // Resolved at most once and only when something needs it: assembly must not touch the project folder otherwise.
       let resolved: string | undefined;
       const projectCwd = () => resolved ??= this.options.projectDirectory?.(space) ?? process.cwd();
+      // What the Agent may read on its own: the project plus uploaded Library documents, enabled Skills and this run's saved command output.
+      const readScope = createReadScope(projectCwd, () => [this.options.library?.directory, this.options.library?.runDirectory(id), ...(skills?.skills ?? []).map(skillRoot)]);
+      const scenario = this.options.scenario?.(frozen) ?? (frozen.sessionId ? createScenario(this.learning, frozen, id, this.options.projectDirectory?.(space), this.actions, readScope) : createTask(this.learning, frozen, id));
+      const skills = this.options.skills?.snapshot(text);
       const conversation = frozen.sessionId;
       // Host-owned: the switch is read from the conversation's saved settings for every command, never from tool arguments.
       // Background tasks have no conversation to ask or to switch, so only read-only commands run there.
-      const bash = this.options.library ? createAgentBash({ library: this.options.library, runId: id, cwd: projectCwd(), approval: {
+      const bash = this.options.library ? createAgentBash({ library: this.options.library, runId: id, cwd: projectCwd(), scope: readScope, approval: {
         autonomous: () => !this.closing && !!conversation && this.learning.sessionSettings(space, conversation).autonomousCommands,
         ...(conversation && this.actions ? { propose: (command: string, reason: string, signal: AbortSignal) => {
           const proposal = this.actions!.prepare(space, conversation, id, 'command', { command, reason });
@@ -541,7 +544,7 @@ export class TeachingRuntime {
         } } : {}),
       } }) : undefined;
       const prepared = await prepareTools({ scenarioTools: scenario.tools,
-        cwd: projectCwd, hasSkills: !!skills?.skills.length,
+        cwd: projectCwd, scope: readScope, hasSkills: !!skills?.skills.length,
         mcp: this.options.mcp, search: this.options.search, webFetch: this.options.webFetch, library: this.options.library, bash, signal: entry.controller.signal });
       const modelRuntime = await this.models!.sessionRuntime(choice.model);
       if (!active(this.get(space, id))) return;

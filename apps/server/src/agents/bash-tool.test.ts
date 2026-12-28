@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +9,7 @@ import type { AgentToolResult } from '@earendil-works/pi-agent-core';
 import type { ActionProposal } from '@teach-me-coding/contracts';
 import { Library } from '../modules/library.js';
 import { createAgentBash, type CommandApproval } from './bash-tool.js';
+import { createReadScope } from './read-scope.js';
 import { readTools } from './read-tools.js';
 
 const text = (result: AgentToolResult) => result.content.map((part) => part.type === 'text' ? part.text : '').join('');
@@ -41,7 +42,9 @@ test('autonomous Bash preserves errors and cumulative snapshots; truncated outpu
     assert.equal(resolve(path).startsWith(join(root, 'bash-output', `run-${run}`)), true);
     assert.equal(statSync(path).mode & 0o777, 0o600);
     assert.equal(statSync(join(root, 'bash-output', `run-${run}`)).mode & 0o777, 0o700);
-    const page = await readTools(library.directory)[0]!.execute('read', { path, offset: 0, limit: 100 });
+    const scope = createReadScope(() => library.directory, () => [library.runDirectory(run)]);
+    const page = await readTools(library.directory, scope)[0]!.execute('read', { path, offset: 0, limit: 100 });
+    await assert.rejects(readTools(library.directory)[0]!.execute('read', { path, offset: 0, limit: 100 }), /outside the learner's project folder/, 'only this run\'s output folder is opened up');
     assert.match(text(page), /0001: abcdefghijklmnopqrstuvwxyz/);
     assert.equal(readFileSync(path, 'utf8').split('\n').length, 3001);
     // A missing output directory must fail this tool call, not crash the server.
@@ -197,5 +200,32 @@ test('allowlisted git ignores execution hooks planted in the repository config',
     // An alias is not reachable through an allowlisted spelling either.
     assert.match(text(await bash.execute('alias', { command: 'git statusx' })), /needs the learner|no conversation to ask/);
     assert.equal(existsSync(marker('alias')), false);
+  } finally { await library.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('read-only commands that point outside the project wait for the learner, and git stays inside the project folder', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-scope-')), library = new Library(root), project = join(root, 'project');
+  const asked: string[] = [];
+  const approval: CommandApproval = { autonomous: () => false, propose: async (command) => { asked.push(command); return settled('rejected'); } };
+  try {
+    mkdirSync(project); writeFileSync(join(project, 'a.txt'), 'inside'); writeFileSync(join(root, 'secret.txt'), 'SYNTHETIC-SECRET');
+    symlinkSync(join(root, 'secret.txt'), join(project, 'link'));
+    const bash = createAgentBash({ library, runId: randomUUID(), cwd: project, approval });
+    assert.equal(text(await bash.execute('inside', { command: 'cat a.txt' })), 'inside');
+    assert.equal(asked.length, 0);
+    for (const command of ['cat ../secret.txt', `cat ${join(root, 'secret.txt')}`, 'cat link', 'cat /etc/hosts', 'ls ..', 'grep -r SYNTHETIC-SECRET /private']) {
+      const result = await bash.execute('outside', { command });
+      assert.doesNotMatch(text(result), /SYNTHETIC-SECRET/, command);
+      assert.equal(asked.at(-1), command, `${command} was put in front of the learner`);
+    }
+    assert.equal(asked.length, 6);
+    // A repository that belongs to the learner (the project folder sits inside it) is not reachable through `git` run from the project.
+    const git = (cwd: string, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
+    git(root, 'init', '-q', '.'); writeFileSync(join(root, 'tracked.txt'), 'SYNTHETIC-TRACKED'); git(root, 'add', 'tracked.txt');
+    assert.match(git(project, 'status', '--short').stdout, /tracked\.txt/, 'control: plain git in the project sees the surrounding repository');
+    asked.length = 0;
+    const status = await bash.execute('status', { command: 'git status --short' });
+    assert.doesNotMatch(text(status), /tracked\.txt/); assert.match(text(status), /not a git repository/);
+    assert.equal(asked.length, 0);
   } finally { await library.close(); rmSync(root, { recursive: true, force: true }); }
 });

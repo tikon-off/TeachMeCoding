@@ -120,6 +120,8 @@ export class Library {
       void work.finally(() => this.active.delete(work)).catch(() => {});
     } };
   }
+  /** The run's output folder while the run is alive, so the Agent's read tools may open saved command output. */
+  runDirectory(runId: string) { return this.runDirectories.get(runId); }
   release(runId: string) {
     const directory = this.runDirectories.get(runId);
     if (directory) { rmSync(directory, { recursive: true, force: true }); this.runDirectories.delete(runId); }
