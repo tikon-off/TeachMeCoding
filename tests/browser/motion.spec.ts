@@ -46,17 +46,28 @@ for (const theme of ['light', 'dark'] as const) {
     expect(frames.at(-1)).toMatchObject({ width: 0, retained: false });
     // The aside is gone now; the resizable panel remains mounted.
     const stableDock = page.locator('#agent');
+    // Follow the animation by its rendered width instead of fixed delays: reverse once the panel is
+    // visibly opening, then again once it is visibly closing, so each reversal starts mid-transition.
     const reversal = await stableDock.evaluate(async (el) => {
       const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Agent"]')!;
+      const width = () => el.getBoundingClientRect().width;
+      const until = async (done: () => boolean, what: string) => {
+        const start = performance.now();
+        while (!done()) {
+          if (performance.now() - start > 3000) throw new Error(`Timed out waiting for ${what}; width ${width()}`);
+          await new Promise(requestAnimationFrame);
+        }
+      };
       toggle.click();
-      await new Promise((resolve) => setTimeout(resolve, 55));
+      await until(() => width() > 1, 'the panel to start opening');
       const input = el.querySelector('textarea');
+      const peak = width();
       toggle.click();
-      await new Promise((resolve) => setTimeout(resolve, 45));
-      const before = el.getBoundingClientRect().width;
+      await until(() => width() < peak - 1, 'the panel to start closing again');
+      const before = width();
       toggle.click();
       await new Promise(requestAnimationFrame);
-      const after = el.getBoundingClientRect().width;
+      const after = width();
       await new Promise((resolve) => setTimeout(resolve, 350));
       return { before, after, sameInput: !!input && el.querySelector('textarea') === input };
     });
