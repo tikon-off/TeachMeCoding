@@ -10,7 +10,7 @@ import type { Library } from '../modules/library.js';
 export interface PreparedTools {
   tools: AgentTool[];
   declarations: Tool[];
-  inventory: { name: string; source: 'scenario' | 'skills-read' | 'mcp' | 'search' | 'web-fetch' | 'library' }[];
+  inventory: { name: string; source: 'scenario' | 'skills-read' | 'mcp' | 'search' | 'web-fetch' | 'library' | 'bash' }[];
 }
 
 /** Assemble once per run; providers retain their own configuration and execution lifecycle. */
@@ -22,7 +22,8 @@ export async function prepareTools(input: {
   search?: Pick<SearchService, 'tools'>;
   webFetch?: WebFetchOptions;
   library?: Pick<Library, 'tools'>;
-  runId?: string;
+  /** The Agent's Bash tool, built by the runtime because it needs the run's approval context. */
+  bash?: AgentTool;
   signal: AbortSignal;
 }): Promise<PreparedTools> {
   input.signal.throwIfAborted();
@@ -35,7 +36,8 @@ export async function prepareTools(input: {
   const groups = [
     { source: 'scenario', tools: input.scenarioTools },
     { source: input.library ? 'library' : 'skills-read', tools: reads },
-    { source: 'library', tools: input.library?.tools(input.runId) ?? [] },
+    { source: 'library', tools: input.library?.tools() ?? [] },
+    { source: 'bash', tools: input.bash ? [input.bash] : [] },
     { source: 'mcp', tools: external },
     { source: 'search', tools: search },
     { source: 'web-fetch', tools: [createWebFetchTool(input.webFetch)] },

@@ -45,7 +45,7 @@ Units unlock in roadmap order: the first unit is always accessible, and later un
 All scenarios also receive these shared tools:
 
 - `read`, `ls`, `find`, `grep`: Read files with the current space's project directory as the working directory.
-- `bash`: Pi's Bash tool, with the library directory as its working directory. Commands run autonomously, without per-command confirmation.
+- `bash`: Pi's Bash tool with the current space's project directory as its working directory, wrapped by the host (`agents/bash-tool.ts`). A single read-only command from an allowlist runs at once; every other command becomes a command proposal that waits for the user's confirmation (see [Agent Bash](#agent-bash)).
 - `list_library_files`: List library files for on-demand consultation with the read tools.
 - `web_fetch`: Read public web pages; `web_search` is also available when a search service is enabled.
 - Enabled MCP tools, named in the form `mcp__<server>__<tool>`.
@@ -61,7 +61,9 @@ Roadmap adjustments, lesson rewrites, file changes, and learning conclusions are
 - A roadmap adjustment cannot remove a unit where learning has already started or change that unit's learning goals.
 - File change proposals expire after 30 minutes. Confirmation requires the editor's autosave to finish and the file version to be validated.
 
-**YOLO mode** is enabled per conversation. When enabled, proposals produced by normally completed runs in that conversation are accepted automatically; any proposals already pending when it is enabled are also accepted immediately. In a requirements clarification conversation, requirements are automatically confirmed when ready, and roadmap planning begins. YOLO does not answer clarifying questions on the user's behalf or bypass version, ownership, or write validation.
+Shell commands requested by the Agent are command proposals too, but they are confirmed while the run is still going (see [Agent Bash](#agent-bash)).
+
+**YOLO mode** is enabled per conversation. When enabled, proposals produced by normally completed runs in that conversation are accepted automatically; any proposals already pending when it is enabled are also accepted immediately. In a requirements clarification conversation, requirements are automatically confirmed when ready, and roadmap planning begins. YOLO does not answer clarifying questions on the user's behalf, bypass version, ownership, or write validation, or approve shell commands.
 
 ## Run lifecycle
 
@@ -89,10 +91,12 @@ The PTY uses Pi's Bash resolver: `/bin/bash` first, then `bash` on `PATH`. Shell
 
 ### Agent Bash
 
-- Commands use the same resolved Bash as the IDE terminal, without loading shell startup profiles.
-- There is no default per-command timeout. The model can supply an optional `timeout`; stopping the Agent cancels the command.
-- The model sees the last 2,000 lines or 50 KiB of output. Full output is written to `bash-output/` in the data directory for further reading during the current run, then cleaned up when the run ends.
-- Raw output is capped at 32 MiB per command. Commands exceeding that limit are terminated to protect disk space.
+- Commands use the same resolved Bash as the IDE terminal, without loading shell startup profiles. The working directory is the current space's project directory.
+- **Approval.** `isReadOnlyCommand` (`agents/command-policy.ts`) accepts a command only when it is one simple command from a fixed read-only list (`ls`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `find` with a fixed set of tests and no actions, `git status`/`log`/`diff`/`show`, and `<tool> --version`) whose every word and option is recognised. Shell operators, expansions, redirections, quoting tricks, environment-variable prefixes, path-qualified programs, unknown options and any non-ASCII character make a command not read-only. The check is an allowlist, so whatever it does not understand needs approval.
+- **Asking.** Any other command is saved as an `Actions` command proposal (the same table, digest, 30-minute expiry and receipt message as file changes) and the tool call waits inside the run. The user sees the command and the model's one-line reason in the conversation and chooses **Confirm execution** or **Reject**. The tool then returns the host-recorded result to the model: the output on approval, or a note that the command did not run and that a rejection is a normal outcome not to be retried in another form. Stopping the run, a restart or the expiry cancels or expires the proposal without running it. Decisions arrive only through the HTTP decision endpoint; the tool's arguments (`command`, `timeout`, `reason`; unknown fields are rejected) cannot carry one.
+- **Autonomous commands.** The conversation setting `autonomousCommands` (default off, saved with the conversation's other settings, shown as the **Auto-run commands** switch in the Agent panel) makes the host skip the question for that conversation. The host reads it from the database for every command, so turning it off takes effect for the next command of a running run. Background tasks (lesson, assessment, evaluation) have no conversation to ask or to switch, so they can only run read-only commands.
+- **Read-only hardening.** Allowlisted commands run in their own environment: `GIT_CONFIG_COUNT/KEY/VALUE` (the highest-priority config) set `core.fsmonitor=false`, `diff.external=` (empty), `core.hooksPath=/dev/null` and `core.pager=cat` and `safe.bareRepository=explicit` (a folder with `objects/` and `refs/` is not read as a bare repository), and `GIT_ATTR_SOURCE` is the empty tree (so `.gitattributes` in the working folder cannot select a `filter.<name>.clean` program; Git 2.42+, older Git ignores it), and `git log|diff|show` get `--no-ext-diff --no-textconv` inserted. Only own keys of the command tables match, so `constructor` or `git valueOf` are not commands, and `/dev`, `/proc` and `/sys` are refused in any letter case. Agent file proposals (`Actions.prepare`, re-checked at confirmation) may not touch any `.git` path segment, case-insensitively, nor contain default-ignorable, format or control characters (HFS+ ignores them when comparing names, so `.g\u200cit` is `.git` there), because `.git/config` can name programs Git runs later. `commandProposalSchema` refuses control, invisible and bidirectional-override characters; the approval card shows every line of the command with no height cap.
+- **Limits.** Read-only commands stop after 60 seconds unless the model passes a `timeout`. Autonomous commands have no default timeout (the model can supply an optional `timeout`; stopping the Agent cancels the command). The model sees the last 2,000 lines or 50 KiB of output. Full output is written to `bash-output/` in the data directory for further reading during the current run, then cleaned up when the run ends. Raw output is capped at 32 MiB per command, and commands exceeding that limit are terminated to protect disk space. A command that the user approved runs through the same process runner as code assessments but with its own limits: at most 10 minutes (cancelled by Stop or Cancel execution) and the last 256 KiB of output kept in a ring buffer instead of killing the process. Assessment runs keep 30 seconds and 256 KiB.
 - Child processes inherit only allowlisted environment variables.
 
 ### Project files

@@ -7,14 +7,21 @@ export interface CommandResult {
   /** Only host failures have metadata. stdout/stderr and program output stay verbatim. */
   error?: BusinessErrorDetail;
   stdout?: string; stderr?: string;
+  /** Set when only the last part of a very long output was kept (agent commands keep the last 256 KiB instead of being killed). */
+  truncated?: boolean;
 }
 export const fileProposalSchema = z.object({ path: z.string().min(1).max(1000), content: z.string().max(1_000_000), reason: z.string().min(1).max(2000) }).strict();
-export const commandProposalSchema = z.object({ command: z.string().min(1).max(20_000), reason: z.string().min(1).max(2000) }).strict();
+// What the learner approves must be what runs: no control characters, invisible fillers or bidirectional overrides that
+// could reorder or hide text. Tab and newline stay (multi-line commands are legitimate; the UI shows every line).
+const hiddenText = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufeff\uffa0\u{e0000}-\u{e007f}]/u;
+const shown = (max: number) => z.string().max(max).refine((value) => !hiddenText.test(value), 'Control and bidirectional characters are not allowed');
+// The reason is optional context for the learner and may be empty.
+export const commandProposalSchema = z.object({ command: shown(20_000).min(1), reason: shown(2000) }).strict();
 export interface ActionProposal {
   id: string; sessionId: string; runId: string; digest: string; createdAt: number; expiresAt: number;
   state: 'pending' | 'running' | 'succeeded' | 'failed' | 'rejected' | 'expired' | 'cancelled' | 'interrupted';
   action: ({ kind: 'file'; path: string; before: string | null; version: string | null; content: string }
-    | { kind: 'command'; command: string; projectVersion: string }) & { reason: string; cwd: string };
+    | { kind: 'command'; command: string }) & { reason: string; cwd: string };
   result: CommandResult | null;
   receiptId?: string;
 }

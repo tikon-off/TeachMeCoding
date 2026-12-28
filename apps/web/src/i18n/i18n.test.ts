@@ -77,7 +77,7 @@ test('plural execution feedback and locale formats change only the presentation,
 test('host receipt and caption presentation preserves captured text, authored names and program output', async () => {
   const quote = { source: 'lesson' as const, label: '所有权 · 课件', caption: { kind: 'lesson' as const, name: '所有权' }, text: '引用原文' }
   const proposal: ActionProposal = { id: 'action', sessionId: 'session', runId: 'run', digest: 'digest', createdAt: 1, expiresAt: 2,
-    receiptId: 'receipt', state: 'failed', action: { kind: 'command', command: 'printf output', projectVersion: 'version', reason: '原因原文', cwd: '/project' },
+    receiptId: 'receipt', state: 'failed', action: { kind: 'command', command: 'printf output', reason: '原因原文', cwd: '/project' },
     result: { status: 'failed', output: '中文程序输出\n', stdout: '中文程序输出\n', exitCode: 7, signal: null } }
   const original = structuredClone({ quote, proposal })
   await i18n.changeLanguage('en')

@@ -48,7 +48,7 @@ function mergeQuestions(known: QuestionRound[] = [], fresh: QuestionRound[] = []
   return [...rounds.values()]
 }
 function mergeSession(known: SessionDetail | undefined, fresh: SessionDetail, acceptQuestions = true): SessionDetail {
-  const settings = fresh.settings ?? { revision: 0, yolo: false }
+  const settings = fresh.settings ?? { revision: 0, yolo: false, autonomousCommands: false }
   if (!known) return { ...fresh, settings, questions: acceptQuestions ? fresh.questions : [] }
   const messages = new Map(known.messages.map((message) => [message.id, message]))
   for (const message of fresh.messages) if ((message.sequence ?? 0) >= (messages.get(message.id)?.sequence ?? 0)) messages.set(message.id, message)
@@ -738,7 +738,10 @@ export function usePersistentModel(): AppModel {
     }
   }
   useEffect(() => {
-    const active = Object.values(cache.current).filter((s) => s.actions.some((p) => p.state === 'running') || s.executions.some((e) => ['pending', 'running'].includes(e.state)))
+    // A command the Agent asked to run waits for the learner while its run is still streaming, so look for the proposal while a bash call is open.
+    const awaitingCommand = (s: StoredSpace) => s.ui.sessions.some((chat) => chat.messages.some((message) =>
+      message.parts?.some((part) => part.type === 'tool' && part.name === 'bash' && (part.status === 'running' || part.status === 'ready'))))
+    const active = Object.values(cache.current).filter((s) => s.actions.some((p) => p.state === 'running') || s.executions.some((e) => ['pending', 'running'].includes(e.state)) || awaitingCommand(s))
     if (!active.length) return
     const timer = setTimeout(() => {
       void Promise.all(active.map(async (s) => { await refreshBusiness(s.ui.id); await refreshFiles(s.ui.id) }))
@@ -1048,13 +1051,15 @@ export function usePersistentModel(): AppModel {
           return true
         }).then(Boolean)
       },
-      setYolo: (enabled, sessionId = session?.id) => {
+      setSessionSetting: (setting, enabled, sessionId = session?.id) => {
         if (!current || !sessionId) return
         const space = current.id, target = cache.current[space]!.sessions[sessionId]
         if (!target) return
-        const input = { revision: target.settings?.revision ?? 0, yolo: enabled }
+        // Both switches share one saved record, so each save carries the other's current value.
+        const input = { revision: target.settings?.revision ?? 0, yolo: target.settings?.yolo ?? false,
+          autonomousCommands: target.settings?.autonomousCommands ?? false, [setting]: enabled }
         void run(`session-settings:${sessionId}`, async () => {
-          if (enabled) await flushFiles(space)
+          if (setting === 'yolo' && enabled) await flushFiles(space)
           try {
             const saved = await api<SessionDetail>(`/spaces/${space}/sessions/${sessionId}/settings`, input)
             invalidateBusiness(space)

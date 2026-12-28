@@ -7,8 +7,11 @@ import { bashShell } from './shell.js';
 // A disk-safety ceiling, distinct from Pi's 50 KiB model-facing display limit.
 export const bashOutputLimit = 32 * 1024 * 1024;
 
-/** Pi owns schemas, snapshots and output continuation; the host owns processes. */
-export const bashOperations: BashOperations = {
+/**
+ * Pi owns schemas, snapshots and output continuation; the host owns processes.
+ * `extraEnv` is host-chosen and added to the allowlisted environment; the per-call `env` Pi passes is ignored.
+ */
+export const createBashOperations = (extraEnv: Record<string, string> = {}): BashOperations => ({
   async exec(command, cwd, { onData, signal, timeout }) {
     if (signal?.aborted) throw new Error('aborted');
     if (timeout !== undefined && (!Number.isFinite(timeout) || timeout <= 0 || timeout * 1000 > 2_147_483_647)) {
@@ -17,7 +20,7 @@ export const bashOperations: BashOperations = {
     const shell = bashShell();
     return new Promise((resolve, reject) => {
       const child = spawn(shell.file, [...shell.args, '-c', command], {
-        cwd, env: shell.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
+        cwd, env: { ...shell.env, ...extraEnv }, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
       });
       let bytes = 0, reason: 'aborted' | 'timeout' | 'output-limit' | undefined;
       let cleanup: Promise<void> | undefined, spawnError: Error | undefined;
@@ -60,4 +63,5 @@ export const bashOperations: BashOperations = {
       });
     });
   },
-};
+});
+export const bashOperations = createBashOperations();

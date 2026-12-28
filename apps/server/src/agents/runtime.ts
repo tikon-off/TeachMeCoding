@@ -23,6 +23,7 @@ import type { McpService } from '../extensions/mcp.js';
 import type { SkillService } from '../extensions/skills.js';
 import type { SearchService } from '../extensions/search.js';
 import type { WebFetchOptions } from '../extensions/web-fetch.js';
+import { createAgentBash } from './bash-tool.js';
 import { prepareTools } from './tools.js';
 import type { Library } from '../modules/library.js';
 
@@ -97,7 +98,8 @@ export class TeachingRuntime {
     }
     for (const proposal of this.actions?.list(space, session) ?? []) {
       if (!enabled()) return;
-      if (proposal.state !== 'pending' || run && proposal.runId !== run) continue;
+      // YOLO covers file changes only; commands are governed by the separate autonomous-commands switch.
+      if (proposal.state !== 'pending' || proposal.action.kind !== 'file' || run && proposal.runId !== run) continue;
       this.actions!.decide(space, proposal.id, { digest: proposal.digest, decision: 'confirm' });
       await this.actions!.idle(proposal.id);
     }
@@ -524,16 +526,30 @@ export class TeachingRuntime {
       }
       const scenario = this.options.scenario?.(frozen) ?? (frozen.sessionId ? createScenario(this.learning, frozen, id, this.options.projectDirectory?.(space), this.actions) : createTask(this.learning, frozen, id));
       const skills = this.options.skills?.snapshot(text);
+      // Resolved at most once and only when something needs it: assembly must not touch the project folder otherwise.
+      let resolved: string | undefined;
+      const projectCwd = () => resolved ??= this.options.projectDirectory?.(space) ?? process.cwd();
+      const conversation = frozen.sessionId;
+      // Host-owned: the switch is read from the conversation's saved settings for every command, never from tool arguments.
+      // Background tasks have no conversation to ask or to switch, so only read-only commands run there.
+      const bash = this.options.library ? createAgentBash({ library: this.options.library, runId: id, cwd: projectCwd(), approval: {
+        autonomous: () => !this.closing && !!conversation && this.learning.sessionSettings(space, conversation).autonomousCommands,
+        ...(conversation && this.actions ? { propose: (command: string, reason: string, signal: AbortSignal) => {
+          const proposal = this.actions!.prepare(space, conversation, id, 'command', { command, reason });
+          this.actions!.save(space, proposal);
+          return this.actions!.settled(space, proposal.id, signal);
+        } } : {}),
+      } }) : undefined;
       const prepared = await prepareTools({ scenarioTools: scenario.tools,
-        cwd: () => this.options.projectDirectory?.(space) ?? process.cwd(), hasSkills: !!skills?.skills.length,
-        mcp: this.options.mcp, search: this.options.search, webFetch: this.options.webFetch, library: this.options.library, runId: id, signal: entry.controller.signal });
+        cwd: projectCwd, hasSkills: !!skills?.skills.length,
+        mcp: this.options.mcp, search: this.options.search, webFetch: this.options.webFetch, library: this.options.library, bash, signal: entry.controller.signal });
       const modelRuntime = await this.models!.sessionRuntime(choice.model);
       if (!active(this.get(space, id))) return;
-      const cwd = this.options.projectDirectory?.(space) ?? process.cwd();
+      const cwd = projectCwd();
       const saved = restoreAgentSession(this.learning.db, space, frozen.sessionId, id, cwd);
       const approvalSession = frozen.sessionId ?? frozen.approvalSessionId;
       const yolo = approvalSession && this.learning.sessionSettings(space, approvalSession).yolo;
-      const approvalPrompt = yolo ? '<approval_mode>YOLO is on for this conversation. Keep submitting results through the existing tools; after a normal finish the host automatically accepts the requirement, route, lesson, file changes and learning conclusions, so do not ask the user to click for approval. This mode overrides the default manual-confirmation requirement, but it does not mean anything was executed successfully, and it does not bypass version, ownership, write or assessment checks. Clarifying questions still need the user\'s real answer; never make one up.</approval_mode>' : '';
+      const approvalPrompt = yolo ? '<approval_mode>YOLO is on for this conversation. Keep submitting results through the existing tools; after a normal finish the host automatically accepts the requirement, route, lesson, file changes and learning conclusions, so do not ask the user to click for approval. This mode overrides the default manual-confirmation requirement, but it does not mean anything was executed successfully, and it does not bypass version, ownership, write or assessment checks. Shell commands are not covered: they still wait for the learner unless the learner switched on autonomous commands. Clarifying questions still need the user\'s real answer; never make one up.</approval_mode>' : '';
       const compiled = compileRequest(frozen, saved.history, [], prepared.declarations, `${skills?.prompt ?? ''}${approvalPrompt}`);
       for (const message of compiled.messages.slice(2)) saved.manager.appendMessage(message);
       // The current frozen business baseline replaces the previous baseline, not

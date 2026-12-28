@@ -12,6 +12,7 @@ import { Projects } from '../modules/projects.js';
 import { Library } from '../modules/library.js';
 import { openDatabase } from '../storage/database.js';
 import type { FrozenContext } from './context.js';
+import { createAgentBash } from './bash-tool.js';
 import { createScenario } from './scenarios.js';
 import { createTask } from './tasks.js';
 import { populated } from './test-support.js';
@@ -141,7 +142,7 @@ test('same-name tools within a scene or across providers fail instead of overrid
   }
 });
 
-test('all six scenes can list and read global documents and execute Bash by default without Skills', async () => {
+test('all six scenes can list and read global documents and execute Bash without Skills', async () => {
   const root = mkdtempSync(join(tmpdir(), 'tmc-library-tools-')), db = openDatabase(':memory:');
   const learning = new Learning(db), library = new Library(root), { space, units } = populated(learning);
   const actions = new Actions(learning, new Projects(root));
@@ -152,7 +153,8 @@ test('all six scenes can list and read global documents and execute Bash by defa
         scenario, requirement: space.requirement, route: space.route, unit: units[0]!, lesson: null, lessonRefs: [], references: [] };
       const base = ['intake', 'roadmap', 'tutor'].includes(scenario)
         ? createScenario(learning, input, runId, root, actions).tools : createTask(learning, input, runId).tools;
-      const prepared = await prepareTools({ scenarioTools: base, cwd: () => root, hasSkills: false, library, runId, signal: new AbortController().signal });
+      const agentBash = createAgentBash({ library, runId, cwd: root, approval: { autonomous: () => true } });
+      const prepared = await prepareTools({ scenarioTools: base, cwd: () => root, hasSkills: false, library, bash: agentBash, signal: new AbortController().signal });
       const names = prepared.declarations.map((t) => t.name);
       for (const name of ['read', 'ls', 'find', 'grep', 'list_library_files', 'bash']) assert.ok(names.includes(name), `${scenario}: ${name}`);
       assert.equal(names.includes('propose_command'), false, scenario);

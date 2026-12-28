@@ -4,16 +4,26 @@ import { bashShell } from './shell.js';
 import { stopProcessTree } from './processes.js';
 
 export const executionLimits = { milliseconds: 30_000, outputBytes: 256 * 1024 };
+/** Commands the learner approved for the Agent: long builds and installs are normal, and a long log is kept (its tail) rather than killed. */
+export const agentCommandLimits = { milliseconds: 10 * 60_000, outputBytes: 256 * 1024, overflow: 'tail' as const };
+interface Limits { milliseconds: number; outputBytes: number; /** `kill` (default) stops the process at the limit; `tail` keeps only the last `outputBytes`. */ overflow?: 'kill' | 'tail' }
+// Dropping bytes at the front can cut a UTF-8 sequence; skip its continuation bytes.
+const tailOf = (buffer: Buffer, limit: number) => {
+  if (buffer.length <= limit) return buffer;
+  let start = buffer.length - limit;
+  while (start < buffer.length && (buffer[start]! & 0xc0) === 0x80) start++;
+  return buffer.subarray(start);
+};
 
 /** Finite local commands, distinct from an interactive PTY. No startup scripts. */
-export async function runCommand(command: string, cwd: string, signal: AbortSignal, limits = executionLimits): Promise<CommandResult> {
+export async function runCommand(command: string, cwd: string, signal: AbortSignal, limits: Limits = executionLimits): Promise<CommandResult> {
   if (signal.aborted) return { status: 'cancelled', output: '', exitCode: null, signal: null };
   let shell: ReturnType<typeof bashShell>;
   try { shell = bashShell(); }
   catch { return { status: 'unavailable', output: '', exitCode: null, signal: null, error: { code: 'LOCAL_EXECUTION_UNAVAILABLE' } }; }
   return new Promise((resolve, reject) => {
     const child = spawn(shell.file, [...shell.args, '-c', command], { cwd, env: shell.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = Buffer.alloc(0), stdout = Buffer.alloc(0), stderr = Buffer.alloc(0), status: CommandResult['status'] | undefined, cleanup: Promise<void> | undefined;
+    let output: Buffer = Buffer.alloc(0), stdout: Buffer = Buffer.alloc(0), stderr: Buffer = Buffer.alloc(0), status: CommandResult['status'] | undefined, cleanup: Promise<void> | undefined;
     let error: CommandResult['error'];
     const stop = (reason: CommandResult['status']) => {
       if (status) return;
@@ -27,7 +37,18 @@ export async function runCommand(command: string, cwd: string, signal: AbortSign
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
     const timer = setTimeout(() => stop('timed-out'), limits.milliseconds);
+    let truncated = false;
     const data = (value: Buffer, channel: 'stdout' | 'stderr') => {
+      if (limits.overflow === 'tail') {
+        // Ring buffer: only the newest bytes of each stream survive, the process keeps running.
+        output = Buffer.concat([output, value]); stdout = channel === 'stdout' ? Buffer.concat([stdout, value]) : stdout; stderr = channel === 'stderr' ? Buffer.concat([stderr, value]) : stderr;
+        if (output.length > limits.outputBytes * 2 || stdout.length > limits.outputBytes * 2 || stderr.length > limits.outputBytes * 2) {
+          // Trim lazily so a fast writer does not copy on every chunk.
+          output = tailOf(output, limits.outputBytes); stdout = tailOf(stdout, limits.outputBytes); stderr = tailOf(stderr, limits.outputBytes);
+        }
+        if (output.length > limits.outputBytes) truncated = true;
+        return;
+      }
       const remaining = limits.outputBytes - output.length;
       const chunk = value.subarray(0, remaining);
       output = Buffer.concat([output, chunk]);
@@ -46,7 +67,8 @@ export async function runCommand(command: string, cwd: string, signal: AbortSign
       clearTimeout(timer); signal.removeEventListener('abort', abort);
       void (async () => {
         await cleanup;
-        return { status: status ?? (code === 0 ? 'succeeded' : code === 127 ? 'unavailable' : 'failed'), output: output.toString('utf8'), stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8'), exitCode: code, signal: exitSignal, ...(error ? { error } : {}) } satisfies CommandResult;
+        output = tailOf(output, limits.outputBytes); stdout = tailOf(stdout, limits.outputBytes); stderr = tailOf(stderr, limits.outputBytes);
+        return { status: status ?? (code === 0 ? 'succeeded' : code === 127 ? 'unavailable' : 'failed'), output: output.toString('utf8'), stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8'), exitCode: code, signal: exitSignal, ...(truncated ? { truncated } : {}), ...(error ? { error } : {}) } satisfies CommandResult;
       })().then(resolve, reject);
     });
   });

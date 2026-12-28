@@ -120,7 +120,7 @@ export class Learning {
     idSchema.parse(space); idSchema.parse(id);
     this.one('SELECT 1 FROM sessions WHERE space_id=? AND id=?', space, id);
     const row = this.db.prepare('SELECT value FROM app_settings WHERE key=?').get(`session:${space}:${id}`) as { value: string } | undefined;
-    return row ? sessionSettingsSchema.parse(JSON.parse(row.value)) : { revision: 0, yolo: false };
+    return row ? sessionSettingsSchema.parse(JSON.parse(row.value)) : { revision: 0, yolo: false, autonomousCommands: false };
   }
   saveSessionSettings(space: string, id: string, input: unknown) {
     const value = sessionSettingsSchema.parse(input);

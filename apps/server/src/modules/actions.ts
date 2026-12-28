@@ -3,10 +3,24 @@ import { actionDecisionSchema, commandProposalSchema, fileProposalSchema, idSche
 import { hash } from '../agents/context.js';
 import { BusinessError, type Learning } from './learning.js';
 import type { Projects } from './projects.js';
-import { runCommand } from '../runtime/commands.js';
+import { agentCommandLimits, runCommand } from '../runtime/commands.js';
+
+/**
+ * Agent file proposals may not touch Git's own directory: `.git/config` can name programs (core.fsmonitor, diff.external,
+ * aliases) that Git runs later. Case-insensitive because macOS and Windows file systems are, and checked on every segment,
+ * so `./a/../.git/hooks/x` is refused too.
+ */
+const touchesGitDirectory = (path: string) => path.split(/[\\/]/).some((part) => part.trim().replace(/[. ]+$/, '').toLowerCase() === '.git');
+/**
+ * Invisible and control characters are refused in agent paths: some file systems (HFS+) ignore default-ignorable code points
+ * when comparing names, so `.g\u200cit/config` opens `.git/config`; and the learner could not see them in the path anyway.
+ */
+const hiddenPathCharacter = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]/u;
+const unsafeAgentPath = (path: string) => hiddenPathCharacter.test(path) || touchesGitDirectory(path);
 
 export class Actions {
   private live = new Map<string, { controller: AbortController; done: Promise<void> }>();
+  private waiters = new Map<string, Set<() => void>>();
   private closing = false;
   constructor(private learning: Learning, private projects: Projects) {}
   prepare(space: string, session: string, run: string, kind: 'file' | 'command', raw: unknown): ActionProposal {
@@ -14,13 +28,15 @@ export class Actions {
     let action: ActionProposal['action'];
     if (kind === 'file') {
       const value = fileProposalSchema.parse(raw);
+      if (unsafeAgentPath(value.path)) throw new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
       let before: ReturnType<Projects['read']> | null;
       try { before = this.projects.read(space, value.path); }
       catch (e) { if (!(e instanceof BusinessError) || e.status !== 404) throw e; before = null; }
       action = { kind, ...value, cwd, before: before?.content ?? null, version: before?.version ?? null };
     } else {
       const value = commandProposalSchema.parse(raw);
-      action = { kind, ...value, cwd, projectVersion: hash(this.projects.tree(space)) };
+      // No project fence: the learner approves the exact command text, and editing a file while waiting must not void that approval.
+      action = { kind, ...value, cwd };
     }
     const createdAt = Date.now(), expiresAt = createdAt + 30 * 60_000;
     return { id: randomUUID(), sessionId: session, runId: run, digest: hash({ action, expiresAt }), action, createdAt, expiresAt, state: 'pending', result: null };
@@ -48,6 +64,31 @@ export class Actions {
       this.update(space, { ...p, state, result, receiptId });
       this.learning.db.prepare("INSERT INTO messages VALUES (?,?,?,'agent','',NULL,?)").run(space, p.sessionId, receiptId, Date.now());
     })();
+    for (const wake of [...this.waiters.get(p.id) ?? []]) wake();
+  }
+  /**
+   * Resolves with the proposal once it is no longer pending or running, however that happened:
+   * the learner decided, it expired, or the run's signal aborted (a pending proposal is then cancelled).
+   * The decision itself only ever arrives through `decide`, never through the waiting caller.
+   */
+  async settled(space: string, id: string, signal: AbortSignal): Promise<ActionProposal> {
+    for (;;) {
+      const p = this.get(space, id);
+      if (p.state !== 'pending' && p.state !== 'running') return p;
+      if (signal.aborted) {
+        if (p.state === 'pending') this.finish(space, p, 'cancelled', null);
+        else this.live.get(id)?.controller.abort();
+        await this.idle(id);
+        return this.get(space, id);
+      }
+      if (p.state === 'pending' && p.expiresAt <= Date.now()) { this.finish(space, p, 'expired', null); continue; }
+      await new Promise<void>((resolve) => {
+        const timer = p.state === 'pending' ? setTimeout(() => wake(), Math.max(0, p.expiresAt - Date.now())) : undefined;
+        const wake = () => { clearTimeout(timer); signal.removeEventListener('abort', wake); this.waiters.get(id)?.delete(wake); resolve(); };
+        signal.addEventListener('abort', wake, { once: true });
+        (this.waiters.get(id) ?? this.waiters.set(id, new Set()).get(id)!).add(wake);
+      });
+    }
   }
   decide(space: string, id: string, raw: unknown): ActionProposal {
     const input = actionDecisionSchema.parse(raw), p = this.get(space, id);
@@ -62,9 +103,10 @@ export class Actions {
       if (p.action.cwd !== this.projects.root(space)) throw new BusinessError(409, { code: 'ACTION_DIRECTORY_CHANGED' });
       if (p.action.kind === 'file') {
         const path = p.action.path;
+        if (unsafeAgentPath(path)) throw new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
         const current = this.projects.tree(space).find((e) => e.path === path);
         if (p.action.version === null ? !!current : !current || this.projects.read(space, p.action.path).version !== p.action.version) throw new BusinessError(409, { code: 'ACTION_FILE_CHANGED' });
-      } else if (hash(this.projects.tree(space)) !== p.action.projectVersion) throw new BusinessError(409, { code: 'ACTION_PROJECT_CHANGED' });
+      }
     } catch (error) {
       this.finish(space, p, 'expired', null);
       throw error;
@@ -76,7 +118,7 @@ export class Actions {
       let result: CommandResult;
       try {
         if (controller.signal.aborted) result = { status: 'cancelled', output: '', exitCode: null, signal: null };
-        else if (p.action.kind === 'command') result = await runCommand(p.action.command, p.action.cwd, controller.signal);
+        else if (p.action.kind === 'command') result = await runCommand(p.action.command, p.action.cwd, controller.signal, agentCommandLimits);
         else {
           if (p.action.version === null) this.projects.newFile(space, p.action.path, p.action.content);
           else this.projects.save(space, { path: p.action.path, version: p.action.version, content: p.action.content });
