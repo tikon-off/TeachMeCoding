@@ -45,10 +45,13 @@ test('YOLO serializes successful file approvals, preserves edits and never execu
         assert.deepEqual(saved.map((p) => p.state), ['succeeded', 'succeeded']);
         assert.equal(projects.read(space.id, 'second.txt').content, 'new example');
         assert.ok(saved.every((p) => p.receiptId && learning.session(space.id, session).messages.some((m) => m.id === p.receiptId)));
-        // Historical command records use the same consent and execution path.
-        const command = actions.prepare(space.id, session, run.id, 'command', { command: 'printf once >> count', reason: 'Legacy record' });
+        // YOLO covers file changes only: a pending command is never accepted by it, only by the learner's own decision.
+        const command = actions.prepare(space.id, session, run.id, 'command', { command: 'printf once >> count', reason: 'Command record' });
         actions.save(space.id, command);
         await runtime.approveSession(space.id, session); await runtime.approveSession(space.id, session);
+        assert.equal(actions.get(space.id, command.id).state, 'pending');
+        assert.equal(existsSync(join(projects.root(space.id), 'count')), false);
+        actions.decide(space.id, command.id, { digest: command.digest, decision: 'confirm' }); await actions.idle(command.id);
         assert.equal(actions.get(space.id, command.id).state, 'succeeded');
         const receiptId = actions.get(space.id, command.id).receiptId;
         assert.ok(receiptId);
@@ -134,10 +137,12 @@ test('immutable proposals require confirmation, fence stale files, and never rep
     const receipt = receiptMessage.text;
     assert.equal(receipt, '');
     assert.equal(receipt.includes(once.id), false);
-    const staleCommand = command('touch stale-command'); actions.save(space.id, staleCommand);
+    // Editing a file while a command waits does not void the learner's approval of that exact command.
+    const edited = command('touch after-edit'); actions.save(space.id, edited);
     writeFileSync(join(projects.root(space.id), 'sample.txt'), 'changed again');
-    assert.throws(() => decide(staleCommand, 'confirm'), { message: 'ACTION_PROJECT_CHANGED' });
-    assert.equal(existsSync(join(projects.root(space.id), 'stale-command')), false);
+    decide(edited, 'confirm'); await actions.idle(edited.id);
+    assert.equal(actions.get(space.id, edited.id).state, 'succeeded');
+    assert.equal(existsSync(join(projects.root(space.id), 'after-edit')), true);
     const other = populated(learning).space;
     assert.throws(() => actions.get(other.id, once.id), { message: 'ACTION_PROPOSAL_NOT_FOUND' });
     const pending = file('after reboot'); actions.save(space.id, pending);

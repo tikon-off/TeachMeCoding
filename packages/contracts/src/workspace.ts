@@ -27,7 +27,8 @@ export const saveRequirementSchema = z.object({ revision: z.number().int().nonne
 // An omitted title is host-owned. Never persist a translated default as an authored name.
 export const createSessionSchema = z.object({ scope: z.enum(['intake', 'route', 'unit']), unitId: idSchema.nullable(), title: title.optional() }).strict()
   .refine((v) => (v.scope === 'unit') === (v.unitId !== null), 'Unit sessions require a unit; other scopes forbid it');
-export const sessionSettingsSchema = z.object({ revision: z.number().int().nonnegative(), yolo: z.boolean() }).strict();
+// `autonomousCommands` lets this conversation's Agent run any shell command without asking; it defaults to off, including for settings saved before it existed.
+export const sessionSettingsSchema = z.object({ revision: z.number().int().nonnegative(), yolo: z.boolean(), autonomousCommands: z.boolean().default(false) }).strict();
 export const sessionDraftSchema = z.object({ revision: z.number().int().nonnegative(), text, quote: quoteSchema.nullable(), routeSuggestion: text }).strict();
 export const messageInputSchema = z.object({ text, quote: quoteSchema.nullable(), draftRevision: z.number().int().nonnegative() }).strict()
   .refine((v) => v.text.trim() || v.quote, 'A message or reference is required');

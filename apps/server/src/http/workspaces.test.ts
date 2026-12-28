@@ -25,8 +25,8 @@ test('conversation approval settings are isolated, revisioned and idempotent wit
   });
   try {
     const before = learning.saveSessionDraft(space.id, session, { revision: 0, text: 'Keep this draft', quote: null, routeSuggestion: '' });
-    assert.deepEqual(before.settings, { revision: 0, yolo: false });
-    for (const invalid of [{ yolo: true }, { revision: 0, yolo: 'true' }, { revision: 0, yolo: true, extra: true }]) {
+    assert.deepEqual(before.settings, { revision: 0, yolo: false, autonomousCommands: false });
+    for (const invalid of [{ yolo: true }, { revision: 0, yolo: 'true' }, { revision: 0, yolo: true, extra: true }, { revision: 0, yolo: false, autonomousCommands: 'yes' }]) {
       assert.equal((await post(invalid)).status, 400);
     }
     assert.equal((await post({ revision: 0, yolo: true }, randomUUID(), `/api/spaces/${other.id}/sessions/${session}/settings`)).status, 404);
@@ -38,15 +38,22 @@ test('conversation approval settings are isolated, revisioned and idempotent wit
     assert.deepEqual(learning.session(space.id, session), before);
     db.exec('DROP TRIGGER fail_setting');
     const saved = await post(input, key); assert.equal(saved.status, 200);
-    assert.deepEqual((await saved.json()).settings, { revision: 1, yolo: true });
+    assert.deepEqual((await saved.json()).settings, { revision: 1, yolo: true, autonomousCommands: false });
     assert.equal((await post(input)).status, 409);
     const disabled = await post({ revision: 1, yolo: false }); assert.equal(disabled.status, 200);
-    assert.deepEqual((await disabled.json()).settings, { revision: 2, yolo: false });
+    assert.deepEqual((await disabled.json()).settings, { revision: 2, yolo: false, autonomousCommands: false });
     // Replaying an old successful request cannot turn the mode back on.
-    assert.deepEqual((await (await post(input, key)).json()).settings, { revision: 2, yolo: false });
+    assert.deepEqual((await (await post(input, key)).json()).settings, { revision: 2, yolo: false, autonomousCommands: false });
     const restored = new Learning(db).session(space.id, session);
     assert.deepEqual(restored.draft, before.draft); assert.deepEqual(restored.messages, before.messages);
-    assert.deepEqual(restored.settings, { revision: 2, yolo: false });
+    assert.deepEqual(restored.settings, { revision: 2, yolo: false, autonomousCommands: false });
+    // The autonomous-commands switch is saved with its own conversation, is off by default and can be turned off again.
+    const autonomous = await post({ revision: 2, yolo: false, autonomousCommands: true }); assert.equal(autonomous.status, 200);
+    assert.deepEqual((await autonomous.json()).settings, { revision: 3, yolo: false, autonomousCommands: true });
+    assert.equal(new Learning(db).sessionSettings(space.id, session).autonomousCommands, true);
+    assert.equal(learning.sessionSettings(space.id, space.sessions[1]!.id).autonomousCommands, false);
+    assert.equal(learning.sessionSettings(other.id, other.sessions[0]!.id).autonomousCommands, false);
+    assert.deepEqual((await (await post({ revision: 3, yolo: false, autonomousCommands: false })).json()).settings, { revision: 4, yolo: false, autonomousCommands: false });
     assert.equal(learning.session(space.id, space.sessions[1]!.id).settings.yolo, false);
     assert.equal(learning.session(other.id, other.sessions[0]!.id).settings.yolo, false);
   } finally { db.close(); }

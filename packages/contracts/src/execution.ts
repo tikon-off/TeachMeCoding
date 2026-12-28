@@ -14,7 +14,7 @@ export interface ActionProposal {
   id: string; sessionId: string; runId: string; digest: string; createdAt: number; expiresAt: number;
   state: 'pending' | 'running' | 'succeeded' | 'failed' | 'rejected' | 'expired' | 'cancelled' | 'interrupted';
   action: ({ kind: 'file'; path: string; before: string | null; version: string | null; content: string }
-    | { kind: 'command'; command: string; projectVersion: string }) & { reason: string; cwd: string };
+    | { kind: 'command'; command: string }) & { reason: string; cwd: string };
   result: CommandResult | null;
   receiptId?: string;
 }

@@ -976,6 +976,8 @@ test('stopping during search tool selection rejects late tools without a model r
 test('a bare teaching Agent discovers global references and reads Pi Bash continuation without persisting bodies', async () => {
   const { db, learning, a, sa, b, sb } = setup(), root = mkdtempSync(join(tmpdir(), 'tmc-library-agent-'));
   const library = new Library(root);
+  // Command approval has its own tests; here the conversations run commands autonomously.
+  for (const [space, session] of [[a.id, sa], [b.id, sb]] as const) learning.saveSessionSettings(space, session, { revision: 0, yolo: false, autonomousCommands: true });
   const file = await library.upload(randomUUID(), 'shared.md', new Response('PRIVATE-REFERENCE-BODY').body, new AbortController().signal);
   const paths: string[] = [], seen = new Set<string>();
   const runtime = new TeachingRuntime(learning, syntheticSource, { library, stream: (_model, context) => {
@@ -1032,6 +1034,7 @@ for (const sample of [
 ]) test(`uploaded documents reach the teaching Agent through native tools: ${sample.name}`, async () => {
   const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), "tmc-library docs-'"));
   const library = new Library(root), outputPath = join(root, 'extracted text.txt');
+  learning.saveSessionSettings(a.id, sa, { revision: 0, yolo: false, autonomousCommands: true });
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const filename = `Course reference 'A&B'.${sample.fixture.endsWith('.docx') ? 'docx' : 'pdf'}`;
   const runtime = new TeachingRuntime(learning, syntheticSource, { library, stream: (_model, context) => {

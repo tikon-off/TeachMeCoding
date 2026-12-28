@@ -7,6 +7,7 @@ import { runCommand } from '../runtime/commands.js';
 
 export class Actions {
   private live = new Map<string, { controller: AbortController; done: Promise<void> }>();
+  private waiters = new Map<string, Set<() => void>>();
   private closing = false;
   constructor(private learning: Learning, private projects: Projects) {}
   prepare(space: string, session: string, run: string, kind: 'file' | 'command', raw: unknown): ActionProposal {
@@ -20,7 +21,8 @@ export class Actions {
       action = { kind, ...value, cwd, before: before?.content ?? null, version: before?.version ?? null };
     } else {
       const value = commandProposalSchema.parse(raw);
-      action = { kind, ...value, cwd, projectVersion: hash(this.projects.tree(space)) };
+      // No project fence: the learner approves the exact command text, and editing a file while waiting must not void that approval.
+      action = { kind, ...value, cwd };
     }
     const createdAt = Date.now(), expiresAt = createdAt + 30 * 60_000;
     return { id: randomUUID(), sessionId: session, runId: run, digest: hash({ action, expiresAt }), action, createdAt, expiresAt, state: 'pending', result: null };
@@ -48,6 +50,31 @@ export class Actions {
       this.update(space, { ...p, state, result, receiptId });
       this.learning.db.prepare("INSERT INTO messages VALUES (?,?,?,'agent','',NULL,?)").run(space, p.sessionId, receiptId, Date.now());
     })();
+    for (const wake of [...this.waiters.get(p.id) ?? []]) wake();
+  }
+  /**
+   * Resolves with the proposal once it is no longer pending or running, however that happened:
+   * the learner decided, it expired, or the run's signal aborted (a pending proposal is then cancelled).
+   * The decision itself only ever arrives through `decide`, never through the waiting caller.
+   */
+  async settled(space: string, id: string, signal: AbortSignal): Promise<ActionProposal> {
+    for (;;) {
+      const p = this.get(space, id);
+      if (p.state !== 'pending' && p.state !== 'running') return p;
+      if (signal.aborted) {
+        if (p.state === 'pending') this.finish(space, p, 'cancelled', null);
+        else this.live.get(id)?.controller.abort();
+        await this.idle(id);
+        return this.get(space, id);
+      }
+      if (p.state === 'pending' && p.expiresAt <= Date.now()) { this.finish(space, p, 'expired', null); continue; }
+      await new Promise<void>((resolve) => {
+        const timer = p.state === 'pending' ? setTimeout(() => wake(), Math.max(0, p.expiresAt - Date.now())) : undefined;
+        const wake = () => { clearTimeout(timer); signal.removeEventListener('abort', wake); this.waiters.get(id)?.delete(wake); resolve(); };
+        signal.addEventListener('abort', wake, { once: true });
+        (this.waiters.get(id) ?? this.waiters.set(id, new Set()).get(id)!).add(wake);
+      });
+    }
   }
   decide(space: string, id: string, raw: unknown): ActionProposal {
     const input = actionDecisionSchema.parse(raw), p = this.get(space, id);
@@ -64,7 +91,7 @@ export class Actions {
         const path = p.action.path;
         const current = this.projects.tree(space).find((e) => e.path === path);
         if (p.action.version === null ? !!current : !current || this.projects.read(space, p.action.path).version !== p.action.version) throw new BusinessError(409, { code: 'ACTION_FILE_CHANGED' });
-      } else if (hash(this.projects.tree(space)) !== p.action.projectVersion) throw new BusinessError(409, { code: 'ACTION_PROJECT_CHANGED' });
+      }
     } catch (error) {
       this.finish(space, p, 'expired', null);
       throw error;
