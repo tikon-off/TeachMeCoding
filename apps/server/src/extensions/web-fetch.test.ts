@@ -16,11 +16,13 @@ import { BusinessError, Learning } from '../modules/learning.js';
 import { openDatabase } from '../storage/database.js';
 
 const address = 'https://docs.example/guide/start';
+// These tests are about fetching and extracting; which sites may be opened is tested in web-fetch-access.test.ts.
+const openAccess = { allows: () => true };
 const publicLookup: NonNullable<WebFetchOptions['lookup']> = async () => [
   { address: '8.8.8.8', family: 4 }, { address: '2606:4700:4700::1111', family: 6 },
 ];
 function fixture(request: NonNullable<WebFetchOptions['fetch']>, lookup = publicLookup) {
-  return createWebFetchTool({ fetch: request, lookup });
+  return createWebFetchTool({ fetch: request, lookup }, openAccess);
 }
 async function result(tool: ReturnType<typeof createWebFetchTool>, input: unknown = { url: address }) {
   const value = await tool.execute('fetch-test', input);
@@ -192,7 +194,7 @@ test('the actual Undici connection uses pinned DNS answers and preserves the HTT
   try {
     const value = await result(createWebFetchTool({ lookup: async () => {
       lookups++; return [{ address: lookups === 1 ? '8.8.8.8' : '127.0.0.1', family: 4 }];
-    } }), { url: `http://docs.example:${port}/guide` });
+    } }, openAccess), { url: `http://docs.example:${port}/guide` });
     assert.equal(body(value), 'Pinned transport documentation'); assert.equal(host, `docs.example:${port}`);
     assert.equal(lookups, 1); assert.equal(connected, 1);
   } finally { t.mock.restoreAll(); await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); }
@@ -252,15 +254,19 @@ test('redirect loops, missing locations, excessive hops, HTTP errors and unsuppo
   await assert.rejects(result(fixture(async () => new Response('<div>'.repeat(257) + 'Deep' + '</div>'.repeat(257), { headers: { 'content-type': 'text/html' } }))), { message: 'WEB_FETCH_HTML_TOO_COMPLEX' });
 });
 
-test('already-cancelled/deadline calls never reach DNS or HTTP', async (t) => {
+test('already-cancelled calls never reach DNS or HTTP, and the 30-second deadline stops a lookup that never answers', async (t) => {
   let calls = 0;
   const tool = fixture(async () => { calls++; return new Response('late'); }, async () => { calls++; return publicLookup('unused'); });
   await assert.rejects(tool.execute('cancel', { url: address }, AbortSignal.abort()), { message: 'WEB_FETCH_CANCELLED' });
-  t.mock.method(AbortSignal, 'timeout', (milliseconds: number) => {
-    assert.equal(milliseconds, 30_000); return AbortSignal.abort(new DOMException('deadline', 'TimeoutError'));
-  });
-  try { await assert.rejects(result(tool), { message: 'WEB_FETCH_TIMEOUT' }); assert.equal(calls, 0); }
-  finally { t.mock.restoreAll(); }
+  assert.equal(calls, 0);
+  const stuck = fixture(async () => new Response('late'), () => new Promise(() => {}));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const pending = stuck.execute('deadline', { url: address });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(30_000);
+    await assert.rejects(pending, { message: 'WEB_FETCH_TIMEOUT' });
+  } finally { t.mock.timers.reset(); }
 });
 
 test('DNS waits and body reads cancel promptly, including a stream whose cancellation promise never settles', async () => {
@@ -299,7 +305,7 @@ test('DeepSeek receives ordinary web_fetch without a search key or enabled searc
   const selection = { provider: model.provider, model: model.id, thinkingLevel: 'high' as const };
   let turns = 0, pages = 0;
   const runtime = new TeachingRuntime(new Learning(db), { ...syntheticSource, current: () => ({ model, selection }), resolve: () => model }, {
-    search, webFetch: { lookup: publicLookup, fetch: async () => { pages++; return new Response('TRANSIENT-PAGE-EVIDENCE'); } },
+    search, webFetch: { allowedSites: ['docs.example'], lookup: publicLookup, fetch: async () => { pages++; return new Response('TRANSIENT-PAGE-EVIDENCE'); } },
     stream: (current, context) => {
       assert.equal(current.provider, 'deepseek');
       const system = context.messages.find((entry) => entry.role === 'system'); assert.ok(system?.role === 'system');
@@ -370,7 +376,7 @@ test('stopping or closing a teaching run aborts web_fetch without another model 
     const ready = new Promise<void>((resolve) => { entered = resolve; });
     const model = { ...teachingModel, id: 'deepseek-chat', provider: 'deepseek' }, selection = { provider: model.provider, model: model.id, thinkingLevel: 'high' as const };
     const runtime = new TeachingRuntime(learning, { ...syntheticSource, current: () => ({ model, selection }), resolve: () => model }, {
-      scenario: () => ({ tools: [], commit() { commits++; } }), webFetch: { lookup: publicLookup, fetch: async () => new Response(new ReadableStream<Uint8Array>({
+      scenario: () => ({ tools: [], commit() { commits++; } }), webFetch: { allowedSites: ['docs.example'], lookup: publicLookup, fetch: async () => new Response(new ReadableStream<Uint8Array>({
         pull() { entered(); }, cancel() { cancelled = true; },
       })) }, stream: () => { turns++; return response({ ...reply([{ type: 'toolCall', id: 'pending-fetch', name: 'web_fetch', arguments: { url: address } }], 'toolUse'), provider: model.provider, model: model.id }); },
     });

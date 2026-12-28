@@ -23,6 +23,7 @@ import type { McpService } from '../extensions/mcp.js';
 import type { SkillService } from '../extensions/skills.js';
 import type { SearchService } from '../extensions/search.js';
 import type { WebFetchOptions } from '../extensions/web-fetch.js';
+import { conversationSites, documentationHosts, type WebFetchAccess } from '../extensions/web-access.js';
 import { createAgentBash } from './bash-tool.js';
 import { createReadScope, skillRoot } from './read-scope.js';
 import { prepareTools } from './tools.js';
@@ -543,16 +544,27 @@ export class TeachingRuntime {
           return this.actions!.settled(space, proposal.id, signal);
         } } : {}),
       } }) : undefined;
+      // Host-owned like the command switch: derived from the conversation's stored messages, search results and approvals,
+      // never from tool arguments. Background tasks have no conversation, so only the documentation sites are open there.
+      const webFetchAccess: WebFetchAccess = {
+        allows: (site) => documentationHosts.includes(site) || !!this.options.webFetch?.allowedSites?.includes(site) || !!conversation && (
+          !this.closing && this.learning.sessionSettings(space, conversation).autonomousCommands || conversationSites(this.learning.db, space, conversation).has(site)),
+        ...(conversation && this.actions ? { propose: (url: string, reason: string, signal: AbortSignal) => {
+          const proposal = this.actions!.prepare(space, conversation, id, 'fetch', { url, reason });
+          this.actions!.save(space, proposal);
+          return this.actions!.settled(space, proposal.id, signal);
+        } } : {}),
+      };
       const prepared = await prepareTools({ scenarioTools: scenario.tools,
         cwd: projectCwd, scope: readScope, hasSkills: !!skills?.skills.length,
-        mcp: this.options.mcp, search: this.options.search, webFetch: this.options.webFetch, library: this.options.library, bash, signal: entry.controller.signal });
+        mcp: this.options.mcp, search: this.options.search, webFetch: this.options.webFetch, webFetchAccess, library: this.options.library, bash, signal: entry.controller.signal });
       const modelRuntime = await this.models!.sessionRuntime(choice.model);
       if (!active(this.get(space, id))) return;
       const cwd = projectCwd();
       const saved = restoreAgentSession(this.learning.db, space, frozen.sessionId, id, cwd);
       const approvalSession = frozen.sessionId ?? frozen.approvalSessionId;
       const yolo = approvalSession && this.learning.sessionSettings(space, approvalSession).yolo;
-      const approvalPrompt = yolo ? '<approval_mode>YOLO is on for this conversation. Keep submitting results through the existing tools; after a normal finish the host automatically accepts the requirement, route, lesson, file changes and learning conclusions, so do not ask the user to click for approval. This mode overrides the default manual-confirmation requirement, but it does not mean anything was executed successfully, and it does not bypass version, ownership, write or assessment checks. Shell commands are not covered: they still wait for the learner unless the learner switched on autonomous commands. Clarifying questions still need the user\'s real answer; never make one up.</approval_mode>' : '';
+      const approvalPrompt = yolo ? '<approval_mode>YOLO is on for this conversation. Keep submitting results through the existing tools; after a normal finish the host automatically accepts the requirement, route, lesson, file changes and learning conclusions, so do not ask the user to click for approval. This mode overrides the default manual-confirmation requirement, but it does not mean anything was executed successfully, and it does not bypass version, ownership, write or assessment checks. Shell commands and web pages from new sites are not covered: they still wait for the learner unless the learner switched on autonomous commands. Clarifying questions still need the user\'s real answer; never make one up.</approval_mode>' : '';
       const compiled = compileRequest(frozen, saved.history, [], prepared.declarations, `${skills?.prompt ?? ''}${approvalPrompt}`);
       for (const message of compiled.messages.slice(2)) saved.manager.appendMessage(message);
       // The current frozen business baseline replaces the previous baseline, not

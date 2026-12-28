@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { actionDecisionSchema, commandProposalSchema, fileProposalSchema, idSchema, type ActionProposal, type CommandResult } from '@teach-me-coding/contracts';
+import { actionDecisionSchema, commandProposalSchema, fetchProposalSchema, fileProposalSchema, idSchema, type ActionProposal, type CommandResult } from '@teach-me-coding/contracts';
 import { hash } from '../agents/context.js';
 import { BusinessError, type Learning } from './learning.js';
 import type { Projects } from './projects.js';
@@ -23,7 +23,7 @@ export class Actions {
   private waiters = new Map<string, Set<() => void>>();
   private closing = false;
   constructor(private learning: Learning, private projects: Projects) {}
-  prepare(space: string, session: string, run: string, kind: 'file' | 'command', raw: unknown): ActionProposal {
+  prepare(space: string, session: string, run: string, kind: 'file' | 'command' | 'fetch', raw: unknown): ActionProposal {
     const cwd = this.projects.root(space);
     let action: ActionProposal['action'];
     if (kind === 'file') {
@@ -33,6 +33,9 @@ export class Actions {
       try { before = this.projects.read(space, value.path); }
       catch (e) { if (!(e instanceof BusinessError) || e.status !== 404) throw e; before = null; }
       action = { kind, ...value, cwd, before: before?.content ?? null, version: before?.version ?? null };
+    } else if (kind === 'fetch') {
+      // Nothing to preview or fence: the learner approves the address, and the host fetches it afterwards.
+      action = { kind, ...fetchProposalSchema.parse(raw), cwd };
     } else {
       const value = commandProposalSchema.parse(raw);
       // No project fence: the learner approves the exact command text, and editing a file while waiting must not void that approval.
@@ -98,6 +101,8 @@ export class Actions {
     if (this.closing) throw new BusinessError(503, { code: 'SERVICE_CLOSING' });
     if (p.expiresAt <= Date.now()) { this.finish(space, p, 'expired', null); return this.get(space, id); }
     if (input.decision !== 'confirm') { this.finish(space, p, input.decision === 'reject' ? 'rejected' : 'cancelled', null); return this.get(space, id); }
+    // Approving a site changes no files and starts no program: it only lets the waiting run fetch the address.
+    if (p.action.kind === 'fetch') { this.finish(space, p, 'succeeded', { status: 'succeeded', output: '', exitCode: null, signal: null }); return this.get(space, id); }
     if (this.learning.db.prepare("SELECT 1 FROM action_proposals WHERE space_id=? AND json_extract(value,'$.state')='running'").get(space)) throw new BusinessError(409, { code: 'LOCAL_ACTION_RUNNING' });
     try {
       if (p.action.cwd !== this.projects.root(space)) throw new BusinessError(409, { code: 'ACTION_DIRECTORY_CHANGED' });
@@ -119,11 +124,11 @@ export class Actions {
       try {
         if (controller.signal.aborted) result = { status: 'cancelled', output: '', exitCode: null, signal: null };
         else if (p.action.kind === 'command') result = await runCommand(p.action.command, p.action.cwd, controller.signal, agentCommandLimits);
-        else {
+        else if (p.action.kind === 'file') {
           if (p.action.version === null) this.projects.newFile(space, p.action.path, p.action.content);
           else this.projects.save(space, { path: p.action.path, version: p.action.version, content: p.action.content });
           result = { status: 'succeeded', output: '', exitCode: 0, signal: null };
-        }
+        } else result = { status: 'failed', output: '', exitCode: null, signal: null };
       } catch (error) { result = { status: 'failed', output: '',
         error: error instanceof BusinessError ? error.detail : { code: 'LOCAL_ACTION_FAILED' }, exitCode: null, signal: null }; }
       this.finish(space, p, result.status === 'succeeded' ? 'succeeded' : result.status === 'cancelled' ? 'cancelled' : 'failed', result);

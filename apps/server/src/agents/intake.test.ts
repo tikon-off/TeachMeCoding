@@ -97,7 +97,7 @@ function snapshot(learning: Learning) {
     .map((table) => [table, learning.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
 }
 function fetchFixture(onFetch?: () => void): WebFetchOptions {
-  return { lookup: async (hostname) => {
+  return { allowedSites: ['docs.cedar.example'], lookup: async (hostname) => {
     assert.equal(hostname, 'docs.cedar.example');
     return [{ address: '8.8.8.8', family: 4 }];
   }, fetch: async (address, options) => {

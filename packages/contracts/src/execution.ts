@@ -17,11 +17,14 @@ const hiddenText = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u115f\u
 const shown = (max: number) => z.string().max(max).refine((value) => !hiddenText.test(value), 'Control and bidirectional characters are not allowed');
 // The reason is optional context for the learner and may be empty.
 export const commandProposalSchema = z.object({ command: shown(20_000).min(1), reason: shown(2000) }).strict();
+// A web page the Agent wants to read from a site the learner has not met in this conversation. The address is shown whole.
+export const fetchProposalSchema = z.object({ url: shown(2048).min(1), reason: shown(2000) }).strict();
 export interface ActionProposal {
   id: string; sessionId: string; runId: string; digest: string; createdAt: number; expiresAt: number;
   state: 'pending' | 'running' | 'succeeded' | 'failed' | 'rejected' | 'expired' | 'cancelled' | 'interrupted';
   action: ({ kind: 'file'; path: string; before: string | null; version: string | null; content: string }
-    | { kind: 'command'; command: string }) & { reason: string; cwd: string };
+    | { kind: 'command'; command: string }
+    | { kind: 'fetch'; url: string }) & { reason: string; cwd: string };
   result: CommandResult | null;
   receiptId?: string;
 }

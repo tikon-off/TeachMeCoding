@@ -3,6 +3,7 @@ import type { Tool } from '@earendil-works/pi-ai';
 import type { McpService } from '../extensions/mcp.js';
 import type { SearchService } from '../extensions/search.js';
 import { createWebFetchTool, type WebFetchOptions } from '../extensions/web-fetch.js';
+import type { WebFetchAccess } from '../extensions/web-access.js';
 import { BusinessError } from '../modules/learning.js';
 import { readTools } from './read-tools.js';
 import type { ReadScope } from './read-scope.js';
@@ -24,6 +25,8 @@ export async function prepareTools(input: {
   mcp?: Pick<McpService, 'tools'>;
   search?: Pick<SearchService, 'tools'>;
   webFetch?: WebFetchOptions;
+  /** Which sites `web_fetch` may open without asking, decided by the host for this run's conversation. */
+  webFetchAccess?: WebFetchAccess;
   library?: Pick<Library, 'tools'>;
   /** The Agent's Bash tool, built by the runtime because it needs the run's approval context. */
   bash?: AgentTool;
@@ -43,7 +46,7 @@ export async function prepareTools(input: {
     { source: 'bash', tools: input.bash ? [input.bash] : [] },
     { source: 'mcp', tools: external },
     { source: 'search', tools: search },
-    { source: 'web-fetch', tools: [createWebFetchTool(input.webFetch)] },
+    { source: 'web-fetch', tools: [createWebFetchTool(input.webFetch, input.webFetchAccess)] },
   ] as const;
   const tools = groups.flatMap((group) => group.tools);
   const inventory = groups.flatMap((group) => group.tools.map(({ name }) => ({ name, source: group.source })));
