@@ -1048,7 +1048,7 @@ test('planning shows real phases without counters, idle warnings or skeletons; f
   await expect(group.getByTestId('tool-call-issues')).toContainText('1 interrupted');
   await group.getByRole('button', { name: 'Tool calls', exact: true }).click();
   await expect(tool.getByText('Interrupted', { exact: true })).toBeVisible();
-  await expect(page.getByRole('alert')).toContainText('The model response did not finish normally');
+  await expect(page.getByRole('alert')).toContainText('The model response did not complete normally');
   await expect(page.getByRole('alert')).not.toContainText('Check the model service status');
   expect(await page.locator('body').innerText()).not.toContain('PRIVATE-');
   await page.screenshot({ path: `artifacts/planning-clean-failed-${info.project.name}.png`, animations: 'disabled' });
@@ -1663,7 +1663,7 @@ test('real code assessment shows errors and cancellation, fixes output and keeps
   await expect(result.locator('details')).not.toHaveAttribute('open');
   await page.getByRole('button', { name: 'Stop code execution', exact: true }).click();
   await expect(result).toContainText('This run stopped before the code checks were complete.');
-  await expect(result).toContainText('will not restart automatically');
+  await expect(result).toContainText('will not automatically rerun it');
   await result.screenshot({ path: `artifacts/feedback-cancel-${info.project.name}.png` });
   const correct = 'console.log(process.argv.slice(2).length)';
   await code.fill('process.stdout.write("2 ")');
