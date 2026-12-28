@@ -48,7 +48,7 @@ export interface AppModel {
   renameEntry: (id: string, name: string) => EntryResult
   openFile: (id: string) => void
   closeFile: (id: string) => void
-  createFile: (name: string) => void
+  createFile: (name: string) => EntryResult
   updateFile: (id: string, content: string) => void
   bringToIde: (code: string, name?: string) => void
   connectEnv: Action

@@ -977,14 +977,15 @@ export function usePersistentModel(): AppModel {
     },
     openFile,
     closeFile: (id) => { if (current) changeUi(current.id, (s) => { const openFileIds = s.openFileIds.filter((x) => x !== id); return { ...s, openFileIds, activeFileId: s.activeFileId === id ? openFileIds[0] ?? null : s.activeFileId } }) },
-    createFile: (name) => { if (!current) return
+    createFile: async (name) => {
+      if (!current) return notice('common', 'errors.noSpace')
       const id = current.id
-      // The default practice file may already exist, for example created in the terminal. Open it instead of failing.
-      void run(`practice:${id}:${name}`, async () => {
-        const tree = await api<ProjectEntry[]>(`/spaces/${id}/project/tree`)
-        if (tree.some((entry) => entry.path === name && entry.kind === 'file')) { await refreshFiles(id); openFile(name) }
-        else await createEntry(name, 'file', null)
-      })
+      // The file may already exist, for example created in the terminal. Open it instead of failing.
+      const tree = await api<ProjectEntry[]>(`/spaces/${id}/project/tree`).catch(() => null)
+      if (!tree?.some((entry) => entry.path === name && entry.kind === 'file')) return createEntry(name, 'file', null)
+      await refreshFiles(id).catch(() => {})
+      openFile(name)
+      return null
     },
     updateFile: (id, content) => { if (!current) return
       changeUi(current.id, (s) => ({ ...s, files: s.files.map((f) => f.id === id ? { ...f, content } : f) }))

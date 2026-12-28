@@ -69,6 +69,16 @@ export function IdePanel() {
     localTerminal,
   } = useApp()
   const [selected, setSelected] = useState('')
+  // null: show the button. A string: the learner is naming a new file; the extension sets the language.
+  const [newName, setNewName] = useState<string | null>(null)
+  const [newError, setNewError] = useState<ReturnType<typeof formatNotice> | null>(null)
+  const submitNew = async () => {
+    const name = newName?.trim()
+    if (!name) return
+    const failure = await createFile(name)
+    if (failure) setNewError(formatNotice(failure))
+    else { setNewName(null); setNewError(null) }
+  }
   const activeTab = useRef<HTMLButtonElement>(null)
   const file = space.files.find((f) => f.id === space.activeFileId)
   const positions = useRef(new Map<string, EditorPosition>())
@@ -226,15 +236,32 @@ export function IdePanel() {
                 <EmptyDescription>{t('ide.emptyHint')}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!persistence.ready || persistence.busy}
-                  onClick={() => createFile(space.kind === 'rust' ? 'scratch.rs' : 'scratch.py')}
-                >
-                  <Plus data-icon="inline-start" />
-                  {t('ide.newFile')}
-                </Button>
+                {newName === null ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!persistence.ready || persistence.busy}
+                    onClick={() => { setNewName(space.kind === 'rust' ? 'scratch.rs' : 'scratch.py'); setNewError(null) }}
+                  >
+                    <Plus data-icon="inline-start" />
+                    {t('ide.newFile')}
+                  </Button>
+                ) : (
+                  <form className="flex w-56 flex-col gap-1" onSubmit={(e) => { e.preventDefault(); void submitNew() }}>
+                    <input
+                      autoFocus
+                      aria-label={t('project.fileName')}
+                      value={newName}
+                      readOnly={persistence.busy}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => { setNewName(e.target.value); setNewError(null) }}
+                      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setNewName(null); setNewError(null) } }}
+                      aria-invalid={!!newError}
+                      className="h-8 w-full rounded-sm border border-ring bg-background px-2 font-mono text-xs outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    {!!newError && <p role="alert" className="text-xs text-destructive">{newError}</p>}
+                  </form>
+                )}
               </EmptyContent>
             </Empty>
           )}
