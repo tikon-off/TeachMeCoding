@@ -97,7 +97,7 @@ test('compiled teaching prompt assets load without a source-tree cwd', async () 
       assert.match(xml, /<teaching schemaVersion="1">/);
       assert.ok(xml.includes(`<scenario>${scenarios[index]}</scenario>`));
       assert.match(xml, /Write all user-facing content in the language the learner uses in their message/);
-      assert.doesNotMatch(xml, /Chinese|[\u3400-\u9fff]/);
+      assert.doesNotMatch(xml, /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/);
       assert.ok(!xml.includes('undefined'));
     }
   } finally { await rm(cwd, { recursive: true, force: true }); }

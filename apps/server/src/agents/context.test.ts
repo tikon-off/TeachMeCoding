@@ -66,7 +66,7 @@ test('real provider adapter sends every scene with the learner-language rule and
     const instructions = payload.messages.filter((m) => m.role === 'system' || m.role === 'developer');
     assert.deepEqual(instructions.map((m) => m.content), [systemPrompt(scenario)]);
     const prompt = instructions[0]!.content as string;
-    assert.doesNotMatch(prompt, /Chinese|[\u3400-\u9fff]/, scenario);
+    assert.doesNotMatch(prompt, /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/, scenario);
     assert.match(prompt, /Write all user-facing content in the language the learner uses in their message/, scenario);
     assert.match(prompt, /If the learner explicitly asks for an output language, follow that/, scenario);
     assert.match(prompt, /switch when they switch/, scenario);
