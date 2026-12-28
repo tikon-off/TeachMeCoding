@@ -5,10 +5,6 @@
 <h1 align="center">TeachMeCoding</h1>
 
 <p align="center">
-  English · <a href="README.zh.md">简体中文</a>
-</p>
-
-<p align="center">
   An AI coding tutor that runs locally: turn learning goals into a roadmap and lessons, practice in real projects, and get assessed using real execution results.
 </p>
 
@@ -99,7 +95,7 @@ For coding assessments, install any additional language toolchains you need, suc
 
 ### Install and run
 
-Download `teach-me-coding-0.2.0.tar.gz` and `SHA256SUMS` from [GitHub Releases](https://github.com/liangxiao777/TeachMeCoding/releases/tag/v0.2.0). The same archive works on both supported platforms: it contains prebuilt server and frontend assets, but not Node.js or dependencies. Install the prerequisites above and reopen your terminal so the updated `PATH` takes effect.
+Download `teach-me-coding-0.2.0.tar.gz` and `SHA256SUMS` from [GitHub Releases](https://github.com/tikon-off/TeachMeCoding/releases). The same archive works on both supported platforms: it contains prebuilt server and frontend assets, but not Node.js or dependencies. Install the prerequisites above and reopen your terminal so the updated `PATH` takes effect.
 
 ```sh
 npm install --global pnpm@11.1.0
@@ -114,7 +110,7 @@ Verify the downloaded archive with `shasum -a 256 -c SHA256SUMS` on macOS or `sh
 To build from source instead:
 
 ```sh
-git clone https://github.com/liangxiao777/TeachMeCoding.git
+git clone https://github.com/tikon-off/TeachMeCoding.git
 cd TeachMeCoding
 pnpm install --frozen-lockfile
 pnpm build
@@ -155,7 +151,7 @@ See the [configuration guide](docs/configuration.md) for all options, the data d
 
 ## Contributing
 
-Bug reports and suggestions are welcome through [Issues](https://github.com/liangxiao777/TeachMeCoding/issues). Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
+Bug reports and suggestions are welcome through [Issues](https://github.com/tikon-off/TeachMeCoding/issues). Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
 
 ## Acknowledgments
 
@@ -165,8 +161,14 @@ Bug reports and suggestions are welcome through [Issues](https://github.com/lian
 - [Skills CLI](https://github.com/vercel-labs/skills) and [skills.sh](https://skills.sh)
 - [xterm.js](https://xtermjs.org/), [node-pty](https://github.com/microsoft/node-pty), [better-sqlite3](https://github.com/WiseLibs/better-sqlite3), [Hono](https://hono.dev/), [CodeMirror](https://codemirror.net/)
 
-## License
+## Origin
 
-This project is open source under the [Apache License 2.0](LICENSE).
+This project began as a fork of [TeachMeCoding](https://github.com/liangxiao777/TeachMeCoding) by lxiao ([@liangxiao777](https://github.com/liangxiao777)), forked at v0.2.0 (commit 00dad56) and distributed under the Apache License 2.0. It is maintained independently by its own contributors and is not affiliated with or endorsed by the original author. Files have been modified since the fork; the Git history records the changes.
 
 Copyright 2026 lxiao ([@liangxiao777](https://github.com/liangxiao777))
+
+Copyright 2026 The TeachMeCoding contributors: modifications.
+
+## License
+
+This project is open source under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and bundled third-party components.

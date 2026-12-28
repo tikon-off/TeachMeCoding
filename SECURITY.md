@@ -1,10 +1,8 @@
 # Security policy
 
-English · [简体中文](SECURITY.zh.md)
-
 ## Supported versions
 
-The project has not yet had an official release. Security fixes target only the `main` branch.
+Security fixes target the latest release and the `main` branch.
 
 ## Reporting a vulnerability
 

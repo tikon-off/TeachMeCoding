@@ -1,12 +1,10 @@
 # Contributing
 
-English · [简体中文](CONTRIBUTING.zh.md)
-
 Thank you for helping improve TeachMeCoding. This guide explains how to report issues and submit changes.
 
 ## Reporting issues
 
-- **Bugs and suggestions**: open an [issue](https://github.com/liangxiao777/TeachMeCoding/issues). For bugs, include your operating system, Node version, steps to reproduce, and the expected and actual results. Remove API keys, tokens, and private paths before attaching logs.
+- **Bugs and suggestions**: open an [issue](https://github.com/tikon-off/TeachMeCoding/issues). For bugs, include your operating system, Node version, steps to reproduce, and the expected and actual results. Remove API keys, tokens, and private paths before attaching logs.
 - **Security vulnerabilities**: do not open a public issue. Report them privately as described in [SECURITY.md](SECURITY.md).
 
 ## Before making changes
