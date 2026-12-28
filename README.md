@@ -53,7 +53,7 @@ TeachMeCoding creates a separate learning space for each learning goal. The teac
 - **Reference library**: upload reference materials in any format for the agent to read as needed.
 - **Web access**: 14 optional search services (including DuckDuckGo, which requires no API key), plus built-in web fetching.
 - **MCP and Skills**: add MCP servers in Settings, and browse and install Skills from [skills.sh](https://skills.sh).
-- **English and Simplified Chinese interfaces**, with light and dark themes.
+- **English interface**, with light and dark themes.
 
 <table>
   <tr>
@@ -145,7 +145,7 @@ See the [configuration guide](docs/configuration.md) for all options, the data d
 - [Configuration](docs/configuration.md): startup options, models, data directory and backups, using it from another device, search, web fetching, MCP, and Skills
 - [Architecture](docs/architecture.md): components, agent scenarios and tools, proposals and YOLO mode, run lifecycle, and local execution boundaries
 - [Development guide](docs/development.md): development environment, project structure, and tests
-- [UI translation](docs/translating.md): translation conventions and checks
+- [UI text and languages](docs/translating.md): how UI text is organized and how to add a language
 - [Contributing](CONTRIBUTING.md): issue reporting and the pull request process
 - [Security policy](SECURITY.md): security model and vulnerability reporting
 

@@ -27,7 +27,7 @@ See the [development guide](docs/development.md) for the development environment
 4. Include tests for behavior changes. Test behavior, not implementation details.
 5. For UI changes:
    - Include before-and-after screenshots.
-   - When adding or changing copy, update both the `en` and `zh-CN` translation resources. See [UI translation](docs/translating.md).
+   - When adding or changing copy, update the `en` resources and keep `pnpm check:i18n` green. See [UI text and languages](docs/translating.md).
 6. Pin new dependencies to exact versions and explain why they are needed in the PR.
 7. Describe what changed, why, and how you verified it in the PR description.
 

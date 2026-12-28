@@ -58,7 +58,7 @@ patches/             pnpm dependency patches
 | `pnpm release:pack` | Package the built application and SHA-256 checksum in `artifacts/release/` (build first) |
 | `pnpm start` | Production mode: a single server serves the UI and API at `http://127.0.0.1:4310` (build first) |
 | `pnpm check` | Type-check, including tests and scripts |
-| `pnpm check:i18n` | Check translation resources; see [UI translation](translating.md) |
+| `pnpm check:i18n` | Check UI text resources; see [UI text and languages](translating.md) |
 | `pnpm test` | Unit and integration tests (build first) |
 | `pnpm test:browser` | Playwright browser tests |
 | `pnpm test:native` | SQLite and PTY native dependency checks |

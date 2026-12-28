@@ -59,7 +59,7 @@ test('bundled catalogs match English keys, interpolation and locale-specific plu
 
 // Brand names, language autonyms, key names, encodings, and protocol examples
 // intentionally keep their spelling. This is not a sentence-level allowlist.
-const technical = new Set(['TeachMeCoding', 'Agent', 'CRLF', 'YOLO', 'Enter', 'Shift', 'IDE', '· UTF-8', 'English', '简体中文', 'npx', 'https://example.com/mcp']);
+const technical = new Set(['TeachMeCoding', 'Agent', 'CRLF', 'YOLO', 'Enter', 'Shift', 'IDE', '· UTF-8', 'npx', 'https://example.com/mcp']);
 const retired = new Set(['actionReceipt', 'executionFeedback', 'errorDetail', 'issueDetail', 'followupErrorDetail']);
 
 function sourceViolations(file, source) {
@@ -85,10 +85,6 @@ function sourceViolations(file, source) {
           && attribute.initializer && ts.isStringLiteral(attribute.initializer) && attribute.initializer.text === 'no');
         if (!codeExample) copy(node, node.expression.text);
       }
-      if ((ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) && /\p{Script=Han}/u.test(node.getText(sf))
-        && !(file === 'apps/web/src/components/settings/settings-page.tsx' && ts.isStringLiteral(node) && node.text === '简体中文')) {
-        report(node, 'Chinese UI literal outside catalogs');
-      }
     }
     ts.forEachChild(node, visit);
   }
@@ -101,16 +97,16 @@ const sourceFiles = (directory, relative) => readdirSync(directory, { withFileTy
   : /\.tsx?$/.test(entry.name) && !entry.name.includes('.test.')
     ? [{ path: `${relative}/${entry.name}`, url: new URL(entry.name, directory) }] : []);
 
-test('first-party UI has one catalog path and no retired Chinese builders or dual error fields', () => {
+test('first-party UI has one catalog path and no retired text builders or dual error fields', () => {
   const failures = ['apps/web/src', 'apps/server/src', 'packages/contracts/src'].flatMap((directory) =>
     sourceFiles(new URL(`../${directory}/`, import.meta.url), directory).flatMap(({ path, url }) => sourceViolations(path, readFileSync(url, 'utf8'))));
   assert.deepEqual(failures, []);
 });
 
-test('the source audit rejects planted Chinese and English bypasses and old error constructors', () => {
+test('the source audit rejects planted untranslated text and old error constructors', () => {
   const file = 'apps/web/src/components/audit-probe.tsx';
-  for (const source of ['<button>Save changes</button>', '<input placeholder="Untranslated" />', '<p>{"遗漏中文"}</p>',
-    'throw new BusinessError(400, "旧错误", { code: "INVALID_REQUEST" })', 'const value = response.errorDetail']) {
+  for (const source of ['<button>Save changes</button>', '<input placeholder="Untranslated" />', '<p>{"Missing text"}</p>',
+    'throw new BusinessError(400, "Old error", { code: "INVALID_REQUEST" })', 'const value = response.errorDetail']) {
     assert.ok(sourceViolations(file, source).length, source);
   }
   assert.deepEqual(sourceViolations(file, '<button>{t("actions.save")}</button>'), []);
