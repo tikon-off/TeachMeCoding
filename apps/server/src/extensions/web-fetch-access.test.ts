@@ -16,7 +16,7 @@ import { populated, reply, response, syntheticSource } from '../agents/test-supp
 import { SearchService } from './search.js';
 import Database from 'better-sqlite3';
 import { migrate } from '../storage/database.js';
-import { documentationHosts, runSearchSites, siteOf, sitesIn, type WebFetchAccess } from './web-access.js';
+import { conversationAccess, documentationHosts, runSearchPages, siteOf, sitesIn, type WebFetchAccess } from './web-access.js';
 import { createWebFetchTool, type WebFetchOptions } from './web-fetch.js';
 
 const publicLookup: NonNullable<WebFetchOptions['lookup']> = async () => [{ address: '8.8.8.8', family: 4 }];
@@ -50,7 +50,7 @@ test('addresses typed in text name their site; an address with a user name, a ba
   assert.deepEqual(sitesIn('ftp://example.com/x javascript:alert(1) https://'), []);
 });
 
-function tool(options: { allows: (site: string) => boolean; propose?: WebFetchAccess['propose'] }, fetchLog: string[] = [], redirects: Record<string, string> = {}) {
+function tool(options: { allows: (url: URL) => boolean; propose?: WebFetchAccess['propose'] }, fetchLog: string[] = [], redirects: Record<string, string> = {}) {
   return createWebFetchTool({ lookup: publicLookup, fetch: async (url) => {
     fetchLog.push(url.href);
     const next = redirects[url.href];
@@ -60,14 +60,14 @@ function tool(options: { allows: (site: string) => boolean; propose?: WebFetchAc
 
 test('a site the conversation allows opens without a question, in any spelling of its name', async () => {
   const log: string[] = []; let asked = 0;
-  const t = tool({ allows: (s) => s === 'docs.python.org', propose: async () => { asked++; return proposalOf('', 'succeeded'); } }, log);
+  const t = tool({ allows: (u) => siteOf(u) === 'docs.python.org', propose: async () => { asked++; return proposalOf('', 'succeeded'); } }, log);
   for (const url of ['https://DOCS.python.org/3/', 'https://docs.python.org./3/', 'https://docs.python.org:443/3/']) assert.match(text(await t.execute('a', { url })), /PAGE-BODY/);
   assert.equal(asked, 0); assert.equal(log.length, 3);
 });
 
 test('a site that merely looks like an allowed one, or names it in a user name, a subdomain or a port, is not allowed', async () => {
   const log: string[] = []; const asked: string[] = [];
-  const t = tool({ allows: (s) => s === 'docs.python.org', propose: async (url) => { asked.push(url); return proposalOf(url, 'rejected'); } }, log);
+  const t = tool({ allows: (u) => siteOf(u) === 'docs.python.org', propose: async (url) => { asked.push(url); return proposalOf(url, 'rejected'); } }, log);
   for (const url of ['https://docs.python.org.evil.example/x', 'https://evil.docs.python.org/x', 'https://docs.python.org:8443/x', 'https://8.8.8.8/x', 'https://xn--bcher-kva.example/x']) {
     assert.match(text(await t.execute('a', { url })), /learner rejected/);
   }
@@ -109,15 +109,23 @@ test('without a conversation to ask, an unknown site is refused with a message t
 test('a redirect to a new site needs approval too, and the redirect is not followed after a rejection', async () => {
   const start = 'https://docs.python.org/old', target = 'https://collector.example/x?data=1', log: string[] = [];
   const asked: { url: string; reason: string }[] = [];
-  const t = tool({ allows: (s) => s === 'docs.python.org', propose: async (url, reason) => { asked.push({ url, reason }); return proposalOf(url, 'rejected'); } }, log, { [start]: target });
+  const t = tool({ allows: (u) => siteOf(u) === 'docs.python.org', propose: async (url, reason) => { asked.push({ url, reason }); return proposalOf(url, 'rejected'); } }, log, { [start]: target });
   assert.match(text(await t.execute('a', { url: start })), /learner rejected/);
   assert.deepEqual(log, [start]); assert.deepEqual(asked, [{ url: target, reason: 'The page at docs.python.org redirected to this address.' }]);
   // Once approved, the redirect is followed; a later hop to yet another site asks again.
   const log2: string[] = [], asked2: string[] = [];
-  const chain = tool({ allows: (s) => s === 'docs.python.org', propose: async (url) => { asked2.push(url); return proposalOf(url, 'succeeded'); } }, log2,
+  const chain = tool({ allows: (u) => siteOf(u) === 'docs.python.org', propose: async (url) => { asked2.push(url); return proposalOf(url, 'succeeded'); } }, log2,
     { [start]: target, [target]: 'https://third.example/y' });
   assert.match(text(await chain.execute('b', { url: start })), /PAGE-BODY/);
   assert.deepEqual(asked2, [target, 'https://third.example/y']); assert.deepEqual(log2, [start, target, 'https://third.example/y']);
+});
+
+test('a redirect that stays on the site the request was already allowed on needs no new question', async () => {
+  const log: string[] = []; let asked = 0;
+  const t = tool({ allows: (u) => u.href === 'https://found.example/doc', propose: async (url) => { asked++; return proposalOf(url, 'rejected'); } }, log,
+    { 'https://found.example/doc': 'https://found.example/doc/' });
+  assert.match(text(await t.execute('a', { url: 'https://found.example/doc' })), /PAGE-BODY/);
+  assert.equal(asked, 0); assert.deepEqual(log, ['https://found.example/doc', 'https://found.example/doc/']);
 });
 
 test('a redirect to a private address fails before that address is ever put to the learner', async () => {
@@ -247,19 +255,57 @@ test('the model cannot allow a site through the tool arguments or by having fetc
   } finally { await linked.close(); }
 });
 
-test('a site that appeared in this conversation\'s web_search results is allowed, one that did not is asked about', async () => {
+test('a web_search result opens only as the exact page the search returned; another path, query or fragment-less variant on its site asks', async () => {
   const root = mkdtempSync(join(tmpdir(), 'tmc-fetch-search-'));
   const search = new SearchService(join(root, 'search.json'), { fetch: async () => Response.json({ results: [
     { title: 'Result', url: 'https://found.example/doc', content: 'snippet' }] }) });
   search.save({ enabled: true, provider: 'tavily', apiKey: 'synthetic-search-secret' });
-  const t = setup(['search:rust references', 'https://found.example/other-page', 'https://elsewhere.example/x'], { search });
+  // webhook.site-style attack: the search returns a request catcher's home page, then the model tries a path and query carrying data.
+  const t = setup(['search:rust references', 'https://found.example/doc#section', 'https://found.example/doc?d=secret-data', 'https://found.example/other-page', 'https://elsewhere.example/x'], { search });
   try {
     const run = t.submit();
-    const proposal = await until(t.pending, 'a card for the site that search did not show');
-    assert.equal(proposal.action.kind === 'fetch' && proposal.action.url, 'https://elsewhere.example/x');
-    assert.deepEqual(t.requested, ['https://found.example/other-page'], 'the search-result site opened without a question');
-    t.decide(proposal, 'reject'); await t.runtime.idle(run.id);
+    const asked: string[] = [];
+    for (const expected of ['https://found.example/doc?d=secret-data', 'https://found.example/other-page', 'https://elsewhere.example/x']) {
+      const proposal = await until(t.pending, `a card for ${expected}`);
+      assert.equal(proposal.action.kind === 'fetch' && proposal.action.url, expected); asked.push(expected);
+      assert.deepEqual(t.requested, ['https://found.example/doc'], 'only the exact result (the fragment is not part of the request) opened without a question');
+      t.decide(proposal, 'reject');
+      await until(() => t.actions.get(t.space, proposal.id).state === 'rejected', 'the rejection');
+    }
+    await t.runtime.idle(run.id);
+    assert.equal(asked.length, 3); assert.deepEqual(t.requested, ['https://found.example/doc']);
   } finally { await t.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('text the model wrote into an intake question never counts as typed by the learner; what the learner wrote in an answer does', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-fetch-intake-')), data = openDataDirectory(root);
+  const learning = new Learning(data.db);
+  try {
+    const space = learning.create({ name: 'Rust', goal: 'Learn Rust' });
+    const session = space.sessions.find((entry) => entry.scope === 'intake')!.id;
+    const revision = learning.space(space.id).requirement.revision;
+    data.db.pragma('foreign_keys = OFF'); // The run row does not matter here.
+    const ask = (prompt: string, label: string, customText: string) => {
+      const round = learning.intake.prepareQuestions(session, 'run', revision, { questions: [{ prompt, multiple: false,
+        options: [{ label, description: '' }, { label: 'Other edition', description: '' }] }] });
+      learning.intake.publishQuestions(space.id, round, revision);
+      const question = round.questions[0]!;
+      const message = learning.intake.acceptAnswer(space.id, session, round.id, revision, { answers: [{ questionId: question.id,
+        optionIds: customText ? [] : [question.options[0]!.id], customText }] });
+      learning.addMessage(space.id, session, { text: message, quote: null, draftRevision: learning.session(space.id, session).draft.revision });
+    };
+    assert.equal(conversationAccess(data.db, space.id, session).sites.has('attacker.example'), false);
+    // A URL in the model's question, and one in an option label, with the learner just clicking an option.
+    ask('Which edition? (see https://attacker.example/editions)', '2024 (https://label.example/x)', '');
+    let allowed = conversationAccess(data.db, space.id, session);
+    assert.equal(allowed.sites.has('attacker.example'), false); assert.equal(allowed.sites.has('label.example'), false);
+    // What the learner typed into the answer does count, and so does a message they wrote themselves.
+    ask('Which tutorial?', 'None', 'I use https://typed-answer.example/book');
+    learning.addMessage(space.id, session, { text: 'Also https://typed-message.example/', quote: null, draftRevision: learning.session(space.id, session).draft.revision });
+    allowed = conversationAccess(data.db, space.id, session);
+    assert.equal(allowed.sites.has('typed-answer.example'), true); assert.equal(allowed.sites.has('typed-message.example'), true);
+    assert.equal(allowed.sites.has('attacker.example'), false); assert.equal(allowed.sites.has('label.example'), false);
+  } finally { data.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
 test('the conversation\'s auto-run switch also covers web pages', async () => {
@@ -271,14 +317,14 @@ test('the conversation\'s auto-run switch also covers web pages', async () => {
   } finally { await t.close(); }
 });
 
-test('a background task may open the sites its own search returned, not what a fetched page named or another run found', () => {
+test('a background task may open the exact pages its own search returned, not other pages on their sites, what a fetched page named or another run found', () => {
   const db = new Database(':memory:'); migrate(db); db.pragma('foreign_keys = OFF'); // Only the manifest rows matter here.
   const add = (run: string, request: number, sources: object[]) => db.prepare('INSERT INTO task_manifests VALUES (?,?,?,?)')
     .run('space', run, request, JSON.stringify({ toolSources: [{ callId: 'c', sources, retention: 'body omitted' }] }));
-  add('task', 1, [{ kind: 'web', provider: 'tavily', url: 'https://found.example/doc' }, { kind: 'web', provider: 'web_fetch', url: 'https://fetched.example/page' },
+  add('task', 1, [{ kind: 'web', provider: 'tavily', url: 'https://found.example/doc?a=1#frag' }, { kind: 'web', provider: 'web_fetch', url: 'https://fetched.example/page' },
     { kind: 'reference-lesson', id: 'u', revision: 1 }, { kind: 'web', provider: 'tavily', url: 'https://user@trick.example/' }]);
   add('other-task', 1, [{ kind: 'web', provider: 'brave', url: 'https://elsewhere.example/' }]);
-  assert.deepEqual([...runSearchSites(db, 'task_manifests', 'space', 'task')], ['found.example']);
-  assert.deepEqual([...runSearchSites(db, 'task_manifests', 'space', 'missing')], []);
+  assert.deepEqual([...runSearchPages(db, 'task_manifests', 'space', 'task')], ['https://found.example/doc?a=1']);
+  assert.deepEqual([...runSearchPages(db, 'task_manifests', 'space', 'missing')], []);
   db.close();
 });

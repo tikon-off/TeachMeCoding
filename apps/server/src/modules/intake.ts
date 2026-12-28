@@ -4,6 +4,19 @@ import { businessErrorResponse, intakeMetadataSchema, questionAnswerSchema, ques
   type BusinessErrorDetail, type IntakeMetadata, type IntakeReadiness, type QuestionRound, type RequirementState, type ResearchDossier, type ResearchRef } from '@teach-me-coding/contracts';
 import { BusinessError } from './learning.js';
 
+type Question = QuestionRound['questions'][number];
+type Answer = NonNullable<QuestionRound['answers']>[number];
+/** One answered question as the message the Agent receives: the model's own question and option text, then the learner's choice. */
+const answerLine = (q: Question, a: Answer) => `${q.prompt}\n${[...a.optionIds.map((id) => q.options.find((o) => o.id === id)!.label), ...(a.customText ? [a.customText] : [])].join('; ')}`;
+/**
+ * The message text a stored answered round produced. Everything in it except `customText` was written by the model, so the
+ * host must not treat it as typed by the learner.
+ */
+export const answerMessage = (round: QuestionRound) => round.questions.map((q) => {
+  const a = round.answers?.find((answer) => answer.questionId === q.id);
+  return a ? answerLine(q, a) : '';
+}).join('\n\n');
+
 export class Intake {
   constructor(private db: Database.Database) {}
 
@@ -88,7 +101,7 @@ export class Intake {
         || (!a.optionIds.length && !a.customText) || (!q.multiple && a.optionIds.length + Number(!!a.customText) !== 1)) {
         throw new BusinessError(422, { code: 'INVALID_ANSWER_OPTIONS' });
       }
-      return `${q.prompt}\n${[...a.optionIds.map((id) => q.options.find((o) => o.id === id)!.label), ...(a.customText ? [a.customText] : [])].join('; ')}`;
+      return answerLine(q, a);
     });
     this.db.prepare('UPDATE intake_questions SET value=? WHERE space_id=? AND id=?').run(JSON.stringify({ ...round, state: 'answered', answers }), space, roundId);
     return lines.join('\n\n');
