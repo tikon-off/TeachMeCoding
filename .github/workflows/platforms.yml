@@ -50,14 +50,52 @@ jobs:
         if: runner.os == 'Linux'
         with:
           name: release-bundle
-          path: .amp/in/artifacts/release/
+          path: artifacts/release/
           include-hidden-files: true
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: execution-${{ runner.os }}
-          path: .amp/in/artifacts/
+          path: artifacts/
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Native build prerequisites and document parser
+        run: sudo apt-get update && sudo apt-get install -y build-essential python3 poppler-utils
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Prepare Rust compiler and linker
+        timeout-minutes: 1
+        run: |
+          directory="$(mktemp -d)"
+          trap 'rm -rf "$directory"' EXIT
+          printf '%s\n' 'fn main() { println!("Rust toolchain ready"); }' > "$directory/check.rs"
+          rustc --edition=2021 "$directory/check.rs" -o "$directory/check"
+          "$directory/check"
+      - run: pnpm exec playwright install --with-deps chrome
+      - name: Default browser suite
+        run: pnpm test:browser --workers=1 --retries=1
+      - name: Agent browser suite
+        if: success() || failure()
+        run: pnpm exec playwright test -c tests/agents.config.ts --workers=1 --retries=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-suites
+          path: artifacts/
           include-hidden-files: true
           if-no-files-found: ignore
 
