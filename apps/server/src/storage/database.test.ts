@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { applyAgentEvent, createSessionSchema, routeContentSchema, saveRequirementSchema, type AgentDisplayPart } from '@teach-me-coding/contracts';
 import { migrate, migrations, openDatabase } from './database.js';
+import { compactFinishedRuns } from './run-events.js';
 import { Learning } from '../modules/learning.js';
 import { RunStore } from '../agents/run-store.js';
 import { seedRun, seedTask, streamedReply } from './test-support.js';
@@ -230,6 +231,8 @@ test('a database created by v0.2.0 upgrades in place: same replies, merged per-t
     const db = openDatabase(path);
     try {
       assert.equal(db.pragma('user_version', { simple: true }), migrations.length);
+      assert.equal(db.prepare('SELECT COUNT(*) FROM agent_events').pluck().get(), rowsBefore, 'the migration itself changes the schema only');
+      compactFinishedRuns(db); // What the start of the server does right after opening.
       assert.deepEqual(view(db), before, 'every reply, part, status and resume cursor reads exactly as before');
       assert.deepEqual(lastSeq(db), cursorsBefore, 'a client holding a saved cursor still resumes from the same place');
       const rowsAfter = (db.prepare('SELECT COUNT(*) AS n FROM agent_events').get() as { n: number }).n;
@@ -277,7 +280,81 @@ test('a stored event that is not an event does not stop the upgrade, and a new d
     const db = openDatabase(path);
     try {
       assert.equal(db.pragma('user_version', { simple: true }), migrations.length);
+      compactFinishedRuns(db);
       assert.ok((db.prepare('SELECT COUNT(*) FROM agent_events').pluck().get() as number) < 40, 'the rest of the run was still merged');
     } finally { db.close(); }
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+function legacyFile(root: string) {
+  const path = join(root, 'app.db'), legacy = new Database(path);
+  const space = randomUUID();
+  migrate(legacy, migrations.slice(0, 13));
+  legacy.exec(`INSERT INTO spaces VALUES ('${space}','Existing learning',5);`);
+  legacy.close();
+  return { path, copy: `${path}.before-migration-14`, bytes: readFileSync(path), space };
+}
+const withUserVersion = (file: string, version: number) => { const db = new Database(file); migrate(db, migrations.slice(0, version)); db.close(); };
+
+test('a failed copy leaves the database untouched, no copy that could be trusted, and the upgrade does not start', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-copy-fail-'));
+  try {
+    const { path, copy, bytes } = legacyFile(root);
+    // A full disk leaves a partial file behind and then fails.
+    const failing = (_db: Database.Database, to: string) => { writeFileSync(to, ''); throw new Error('database or disk is full'); };
+    assert.throws(() => openDatabase(path, failing), /Could not save a copy of the database before migration 14; existing data was preserved/);
+    assert.deepEqual(readFileSync(path), bytes, 'the database file is byte for byte what it was');
+    assert.equal(existsSync(copy), false);
+    assert.equal(existsSync(`${copy}.tmp`), false);
+    // The next start makes the copy again and only then upgrades.
+    openDatabase(path).close();
+    assert.equal(new Database(copy, { readonly: true }).pragma('user_version', { simple: true }), 13);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('an existing copy is trusted only if it opens and holds an older, non-empty database', () => {
+  for (const [name, make] of [
+    ['empty file', (file: string) => writeFileSync(file, '')],
+    ['not a database', (file: string) => writeFileSync(file, 'this is not sqlite')],
+    ['a database that was never migrated', (file: string) => new Database(file).close()],
+    ['a newer database', (file: string) => withUserVersion(file, migrations.length)],
+  ] as const) {
+    const root = mkdtempSync(join(tmpdir(), 'tmc-copy-trust-'));
+    try {
+      const { path, copy, space } = legacyFile(root);
+      make(copy);
+      openDatabase(path).close();
+      const remade = new Database(copy, { readonly: true });
+      try {
+        assert.equal(remade.pragma('user_version', { simple: true }), 13, name);
+        assert.equal(remade.prepare('SELECT id FROM spaces').pluck().get(), space, name);
+      } finally { remade.close(); }
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
+  const root = mkdtempSync(join(tmpdir(), 'tmc-copy-keep-'));
+  try {
+    const { path, copy } = legacyFile(root);
+    withUserVersion(copy, 12); // A real older copy is kept as it is.
+    const before = readFileSync(copy);
+    openDatabase(path).close();
+    assert.deepEqual(readFileSync(copy), before);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a failure inside migration 14, even one SQLite handles by rolling back itself, never records the new version', () => {
+  const db = new Database(':memory:');
+  try {
+    migrate(db, migrations.slice(0, 13));
+    const schema = () => (db.prepare("SELECT sql FROM sqlite_master WHERE name='agent_runs'").pluck().get() as string);
+    const before = schema();
+    assert.throws(() => migrate(db, [...migrations.slice(0, 13), (d) => { d.exec('ALTER TABLE agent_runs ADD COLUMN extra TEXT'); throw new Error('boom'); }]), /migration 14 failed/);
+    assert.equal(db.pragma('user_version', { simple: true }), 13);
+    assert.equal(schema(), before);
+    // A full disk rolls the transaction back and the error is caught inside the step: the step then ends normally.
+    assert.throws(() => migrate(db, [...migrations.slice(0, 13), (d) => { d.exec('ALTER TABLE agent_runs ADD COLUMN extra TEXT'); d.exec('ROLLBACK'); }]), /migration 14 failed/);
+    assert.equal(db.pragma('user_version', { simple: true }), 13);
+    assert.equal(schema(), before);
+    migrate(db);
+    assert.equal(db.pragma('user_version', { simple: true }), migrations.length);
+  } finally { db.close(); }
 });
