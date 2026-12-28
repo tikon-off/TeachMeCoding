@@ -75,13 +75,18 @@ test('a message line shaped like a stack frame is never logged, even after the e
     assert.equal(description.includes('at least'), false);
   }
   assert.match(describeError(failure), /^name=ProviderError\n {4}at /);
-  assert.equal(describeError(forged), 'name=Error\n    at real (/srv/app/file.ts:10:20)');
+  assert.equal(describeError(forged), 'name=Error');
+});
+
+test('a thrown plain object never contributes a stack, however it is shaped', () => {
+  const body = { name: 'ProviderError', code: 'ERR_BODY', message: 'rejected', stack: `ProviderError: rejected\n    at secret (/tmp/${credential}:1:2)\n    at real (/srv/app/file.ts:10:20)` };
+  assert.equal(describeError(body), 'name=ProviderError code=ERR_BODY');
 });
 
 test('stack frames of every V8 shape are kept', () => {
   const stack = ['Error: x', '    at fn (/a b/c.ts:1:2)', '    at /a/c.ts:3:4', '    at async run (file:///a/c.ts:5:6)',
     '    at new Thing (node:internal/x:7:8)', '    at Array.map (<anonymous>)', '    at async Promise.all (index 0)', '    at fn (native)'];
-  assert.equal(describeError({ name: 'Error', message: 'x', stack: stack.join('\n') }), ['name=Error', ...stack.slice(1)].join('\n'));
+  assert.equal(describeError(Object.assign(new Error('x'), { stack: stack.join('\n') })), ['name=Error', ...stack.slice(1)].join('\n'));
 });
 
 test('a closed stderr pipe never crashes the process', async () => {

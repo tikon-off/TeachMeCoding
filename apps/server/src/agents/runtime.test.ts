@@ -23,6 +23,7 @@ import { SearchService } from '../extensions/search.js';
 import { SkillService } from '../extensions/skills.js';
 import { TeachingRuntime } from './runtime.js';
 import { configureLogger } from '../logging/logger.js';
+import { holdLogs } from '../logging/test-support.js';
 import { providerStream } from './model.js';
 import type { ModelSelection } from '@teach-me-coding/contracts';
 import type { ModelSource } from '../models/service.js';
@@ -1278,5 +1279,5 @@ test('an aborted run is not logged as an error, but an unexpected failure is', a
     assert.match(lines[0]!, / DEBUG Agent run failed unexpectedly\. name=AbortError/);
     assert.match(lines[1]!, / ERROR Agent run failed unexpectedly\. name=TypeError/);
     assert.equal(lines.join('').includes('synthetic unexpected failure'), false);
-  } finally { configureLogger('warn'); }
+  } finally { holdLogs(); }
 });

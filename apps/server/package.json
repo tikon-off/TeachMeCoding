@@ -7,7 +7,7 @@
     "dev": "tsx watch ../../scripts/server.mjs development",
     "build": "tsc -p tsconfig.build.json && node ../../scripts/copy-prompts.mjs",
     "check": "tsc --noEmit",
-    "test": "tsx --test --test-timeout=15000 \"src/**/*.test.ts\""
+    "test": "tsx --import ./src/logging/test-support.ts --test --test-timeout=15000 \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.0.0",

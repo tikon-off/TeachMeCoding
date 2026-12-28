@@ -36,8 +36,9 @@ const framed = '(?:[^()]+:\\d+:\\d+|native|<anonymous>|index \\d+)';
 const frame = new RegExp(`^ {4}at (?:async )?(?:[^()]+ \\(${framed}\\)|${bare})$`);
 
 function frames(error: unknown): string[] {
-  const { stack, message } = typeof error === 'object' && error !== null ? error as { stack?: unknown; message?: unknown } : {};
-  if (typeof stack !== 'string') return [];
+  // Only a real Error has a stack the runtime built; any other thrown value can carry a forged stack string.
+  if (!(error instanceof Error) || typeof error.stack !== 'string') return [];
+  const { stack, message } = error;
   const text = typeof message === 'string' ? message : '';
   // A message line can look like a frame, so lines found in the message are dropped as well.
   return stack.split('\n').filter((line) => frame.test(line) && !text.includes(line.trim())).slice(0, maxFrames);
