@@ -59,6 +59,7 @@ patches/             pnpm dependency patches
 | `pnpm start` | Production mode: a single server serves the UI and API at `http://127.0.0.1:4310` (build first) |
 | `pnpm check` | Type-check, including tests and scripts |
 | `pnpm check:i18n` | Check UI text resources; see [UI text and languages](translating.md) |
+| `pnpm check:language` | Fail if a tracked file contains Han, Hiragana, Katakana, Hangul or Cyrillic text; see [Language check](#language-check) |
 | `pnpm test` | Unit and integration tests (build first) |
 | `pnpm test:browser` | Playwright browser tests |
 | `pnpm test:native` | SQLite and PTY native dependency checks |
@@ -123,3 +124,15 @@ pnpm automatically applies the patches in `patches/` during installation. When u
 | `@base-ui__utils@0.2.9.patch` | Backports [mui/base-ui#4866](https://github.com/mui/base-ui/pull/4866) to fix incorrect menu `aria-expanded` state in React 19 production mode ([#4956](https://github.com/mui/base-ui/issues/4956)) |
 | `@earendil-works__pi-coding-agent@1.0.0.patch` | Allows the server to supply authentication context and Provider definitions; adds a private output directory, POSIX file modes of `0600`, and propagation of write failures to the Bash tool |
 | `@earendil-works__pi-ai@1.0.0.patch` | Uses only the explicitly supplied environment without falling back to `process.env`, ensuring credentials come only from the data directory |
+
+## Language check
+
+The product, its code, tests, documents and fixtures are written in English. `pnpm check:language` (`scripts/check-language.mjs`, run by the `UI translations` workflow) fails when a tracked file contains Han, Hiragana, Katakana, Hangul or Cyrillic letters, or CJK punctuation and fullwidth forms, and prints `file:line:column`, the code point and some context.
+
+- Text files: whatever `git grep -I` treats as text, decoded leniently. Malformed UTF-8 or binary files never stop the scan.
+- PDF files: the text that `pdftotext` (poppler-utils, which the application's document reader needs as well) extracts; locations are reported as `file:line (pdf page N)`. If a tracked PDF exists and `pdftotext` is missing, the check exits with code 2 instead of skipping it. A PDF that cannot be read produces a warning.
+- DOCX files: the text of the `word/*.xml` and `docProps/*.xml` parts of the ZIP, including numeric character references; locations are reported as `file!word/document.xml:line`.
+- Other binary files (images, archives, fonts) are not inspected.
+- A real exception, such as a security test that needs a homoglyph, is written with an escape such as `'\u0430'` and a comment that names the character in ASCII.
+
+The checker is tested in `tests/check-language.test.mjs` with planted samples; that file runs as part of `pnpm test`.
