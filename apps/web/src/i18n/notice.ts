@@ -21,9 +21,15 @@ export class NoticeError extends Error {
   override get message() { return formatNotice(this.notice) }
 }
 
-/** A write built on an out-of-date revision. Repeating the same request can never succeed, so it must not be offered as a retry. */
+const notRepeatable = new Set(['CONTENT_CHANGED', 'INTAKE_DRAFT_DISCARDED'])
+/**
+ * The failure cannot be cured by sending the same request again, so it must not be offered as a retry: a write built on an
+ * out-of-date revision, or an Agent draft that was dropped because the learner edited the table (running the Agent again
+ * would overwrite those edits). Accepts a thrown client failure and the plain `{ code }` error of a run.
+ */
 export function isStaleWrite(value: unknown): boolean {
-  return value instanceof NoticeError && 'code' in value.notice && value.notice.code === 'CONTENT_CHANGED'
+  const source = value instanceof NoticeError ? value.notice : value
+  return typeof source === 'object' && source !== null && 'code' in source && typeof source.code === 'string' && notRepeatable.has(source.code)
 }
 
 /** Translate at render time, never when an error first enters transient state. */

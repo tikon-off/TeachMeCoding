@@ -210,8 +210,11 @@ export function usePersistentModel(): AppModel {
     const existing = inFlight.current.get(key)
     if (existing) return existing as Promise<T | undefined>
     retry.current = () => { void run(key, action) }
+    const space = currentId
     setBusy(true); setError(null); errorRef.current = null
-    const promise = Promise.resolve().then(action).catch((cause: unknown) => {
+    const promise = Promise.resolve().then(action).catch(async (cause: unknown) => {
+      // The write was built on an out-of-date revision: bring the page up to date, so that the next click writes against the current one.
+      if (isStaleWrite(cause) && space) await refreshBusiness(space).catch(() => {})
       errorRef.current = cause instanceof Error ? cause : notice('common', 'errors.requestFailed')
       setError(errorRef.current)
       retry.current = () => { void run(key, action) }
@@ -629,12 +632,7 @@ export function usePersistentModel(): AppModel {
     const { intake, ...value } = draft
     let saved: RequirementState | undefined, applied = false
     return run(`requirement:${id}`, async () => {
-      try { saved ??= await api<RequirementState>(`/spaces/${id}/requirement`, { revision, value, confirmed, ...(intake !== undefined ? { intake } : {}) }) }
-      catch (error) {
-        // The table changed under this edit. Bring the page up to date so pressing Save again writes against the current revision.
-        if (isStaleWrite(error)) await refreshBusiness(id).catch(() => {})
-        throw error
-      }
+      saved ??= await api<RequirementState>(`/spaces/${id}/requirement`, { revision, value, confirmed, ...(intake !== undefined ? { intake } : {}) })
       const requirement = saved
       if (!applied) {
         invalidateBusiness(id)
