@@ -232,7 +232,10 @@ test('agent file proposals never reach a .git directory, in any letter case or s
   try {
     for (const path of ['.git/config', '.GIT/config', '.Git/hooks/pre-commit', './sub/../.git/hooks/x', 'sub/.git/config', 'a/b/.GiT/config', '.git', '.git ', '.git.', '.git/', '.git\\config'])
       assert.throws(() => propose(path), { message: 'PROJECT_UNSAFE_PATH' }, path);
-    for (const path of ['.gitignore', '.github/workflows/ci.yml', 'notes/git.txt', 'a/.gitattributes', 'dot.git/config'])
+    // HFS+ ignores default-ignorable code points when comparing names, so these open .git/config there. Refuse them everywhere.
+    for (const path of ['.g\u200cit/config', '.g\u200dit/config', '.g\u200fit/config', '.g\ufeffit/config', '.g\u206ait/config', '.g\u00adit/config', '.git\u200b/config', 'a/\u202eb.txt', 'a\u0007b.txt', 'a\u0085b.txt', 'safe\u2060.txt', 'x\u{e0041}y.txt', 'a\u034fb.txt', 'a\ufe0fb.txt'])
+      assert.throws(() => propose(path), { message: 'PROJECT_UNSAFE_PATH' }, JSON.stringify(path));
+    for (const path of ['.gitignore', '.github/workflows/ci.yml', 'notes/git.txt', 'a/.gitattributes', 'dot.git/config', 'caf\u00e9/\u4e2d\u6587.txt'])
       assert.doesNotThrow(() => propose(path), path);
     // A proposal saved before the rule existed is refused at confirmation as well, and nothing is written.
     const legacy = { ...propose('plain.txt'), action: { ...propose('plain.txt').action, path: '.GIT/config' } } as ReturnType<typeof propose>;
@@ -295,5 +298,29 @@ test('what the learner approves is what runs: control, invisible and bidirection
     assert.equal('command' in kept && kept.command, padded);
     assert.doesNotThrow(() => prepare('echo ok\n\techo tab', ''));
     assert.doesNotThrow(() => prepare('echo caf\u00e9 \u{1f600} \u4e2d'));
+  } finally { await actions.close(); data.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('Stop or Cancel releases the action slot at once, even for a command that never ends', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-slot-')), data = openDataDirectory(root);
+  const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
+  const { space, units } = populated(learning);
+  const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Slot' }).id, run = randomUUID();
+  data.db.prepare("INSERT INTO runs VALUES (?,?,?,?,?,'succeeded')").run(space.id, run, units[0]!.id, session, 'tutor');
+  const start = (command: string) => { const p = actions.prepare(space.id, session, run, 'command', { command, reason: '' }); actions.save(space.id, p); return p; };
+  try {
+    for (const command of ['printf started > started; while :; do sleep 1; done', 'printf started > started; exec sleep 600', 'printf started > started; (sleep 600 &) ; sleep 600']) {
+      rmSync(join(projects.root(space.id), 'started'), { force: true });
+      const first = start(command); actions.decide(space.id, first.id, { digest: first.digest, decision: 'confirm' });
+      for (let i = 0; i < 200 && !existsSync(join(projects.root(space.id), 'started')); i++) await new Promise((r) => setTimeout(r, 20));
+      const second = start('printf second');
+      assert.throws(() => actions.decide(space.id, second.id, { digest: second.digest, decision: 'confirm' }), { message: 'LOCAL_ACTION_RUNNING' }, 'the slot is held while it runs');
+      const began = Date.now();
+      actions.decide(space.id, first.id, { digest: first.digest, decision: 'cancel' }); await actions.idle(first.id);
+      assert.ok(Date.now() - began < 5000, `released in ${Date.now() - began} ms: ${command}`);
+      assert.equal(actions.get(space.id, first.id).state, 'cancelled');
+      assert.equal(actions.decide(space.id, second.id, { digest: second.digest, decision: 'confirm' }).state, 'running', 'the next command can start straight away');
+      await actions.idle(second.id); assert.equal(actions.get(space.id, second.id).state, 'succeeded');
+    }
   } finally { await actions.close(); data.close(); rmSync(root, { recursive: true, force: true }); }
 });

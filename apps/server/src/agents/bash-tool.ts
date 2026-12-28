@@ -27,11 +27,16 @@ export interface CommandApproval {
  * (core.fsmonitor, diff.external, hooks). Textconv and external diff drivers are also switched off per command.
  */
 export const readOnlyEnvironment: Record<string, string> = {
-  GIT_CONFIG_COUNT: '4',
+  GIT_CONFIG_COUNT: '5',
   GIT_CONFIG_KEY_0: 'core.fsmonitor', GIT_CONFIG_VALUE_0: 'false',
   GIT_CONFIG_KEY_1: 'diff.external', GIT_CONFIG_VALUE_1: '',
   GIT_CONFIG_KEY_2: 'core.hooksPath', GIT_CONFIG_VALUE_2: '/dev/null',
   GIT_CONFIG_KEY_3: 'core.pager', GIT_CONFIG_VALUE_3: 'cat',
+  // A folder with objects/ and refs/ must not be read as a bare repository whose `config` the Agent may have written.
+  GIT_CONFIG_KEY_4: 'safe.bareRepository', GIT_CONFIG_VALUE_4: 'explicit',
+  // Read attributes from the empty tree, so a `.gitattributes` in the working folder cannot select a `filter.<name>.clean`
+  // program. Honoured by Git 2.42 and newer; older Git ignores the variable. (`GIT_CONFIG_COUNT` needs Git 2.31.)
+  GIT_ATTR_SOURCE: '4b825dc642cb6eb9a060e54bf8d69288fbee4904',
   GIT_EXTERNAL_DIFF: '', GIT_PAGER: 'cat', GIT_OPTIONAL_LOCKS: '0',
 };
 /** `git log|diff|show` get the flags that stop external diff and textconv programs; `status` has no such programs. */

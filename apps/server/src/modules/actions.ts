@@ -11,6 +11,12 @@ import { agentCommandLimits, runCommand } from '../runtime/commands.js';
  * so `./a/../.git/hooks/x` is refused too.
  */
 const touchesGitDirectory = (path: string) => path.split(/[\\/]/).some((part) => part.trim().replace(/[. ]+$/, '').toLowerCase() === '.git');
+/**
+ * Invisible and control characters are refused in agent paths: some file systems (HFS+) ignore default-ignorable code points
+ * when comparing names, so `.g\u200cit/config` opens `.git/config`; and the learner could not see them in the path anyway.
+ */
+const hiddenPathCharacter = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]/u;
+const unsafeAgentPath = (path: string) => hiddenPathCharacter.test(path) || touchesGitDirectory(path);
 
 export class Actions {
   private live = new Map<string, { controller: AbortController; done: Promise<void> }>();
@@ -22,7 +28,7 @@ export class Actions {
     let action: ActionProposal['action'];
     if (kind === 'file') {
       const value = fileProposalSchema.parse(raw);
-      if (touchesGitDirectory(value.path)) throw new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
+      if (unsafeAgentPath(value.path)) throw new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
       let before: ReturnType<Projects['read']> | null;
       try { before = this.projects.read(space, value.path); }
       catch (e) { if (!(e instanceof BusinessError) || e.status !== 404) throw e; before = null; }
@@ -97,7 +103,7 @@ export class Actions {
       if (p.action.cwd !== this.projects.root(space)) throw new BusinessError(409, { code: 'ACTION_DIRECTORY_CHANGED' });
       if (p.action.kind === 'file') {
         const path = p.action.path;
-        if (touchesGitDirectory(path)) throw new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
+        if (unsafeAgentPath(path)) throw new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
         const current = this.projects.tree(space).find((e) => e.path === path);
         if (p.action.version === null ? !!current : !current || this.projects.read(space, p.action.path).version !== p.action.version) throw new BusinessError(409, { code: 'ACTION_FILE_CHANGED' });
       }

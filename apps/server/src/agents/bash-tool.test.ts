@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -177,6 +177,23 @@ test('allowlisted git ignores execution hooks planted in the repository config',
     }
     assert.equal(text(await bash.execute('git', { command: 'git diff' })).includes('+two'), true, 'the diff still works');
     assert.deepEqual(['fsmonitor', 'external', 'alias'].filter((name) => existsSync(marker(name))), []);
+    // Filter drivers selected by .gitattributes, and a bare repository planted in the project folder.
+    writeFileSync(join(repo, '.git', 'config'), `${readFileSync(join(repo, '.git', 'config'), 'utf8')}[filter "x"]\n\tclean = touch ${marker('filter')}; cat\n`);
+    writeFileSync(join(repo, '.gitattributes'), '* filter=x\n');
+    git('status');
+    assert.equal(existsSync(marker('filter')), true, 'control: plain git runs the filter driver');
+    rmSync(marker('filter'));
+    for (const command of ['git status', 'git diff', 'git log -p', 'git show HEAD']) await bash.execute('filter', { command });
+    assert.equal(existsSync(marker('filter')), false, 'a filter driver does not run during an allowlisted git command');
+    // A project folder that already holds a repository's inner files (HEAD, objects/, refs/, index) looks like a bare repository to Git.
+    const bare = join(root, 'bare'); cpSync(join(repo, '.git'), bare, { recursive: true });
+    writeFileSync(join(bare, 'config'), `[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = .\n\tfsmonitor = touch ${marker('bare-ran')}; false\n`);
+    const bareBash = createAgentBash({ library, runId: randomUUID(), cwd: bare, approval: { autonomous: () => false } });
+    spawnSync('git', ['status'], { cwd: bare, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
+    assert.equal(existsSync(marker('bare-ran')), true, 'control: plain git does read the planted bare repository config');
+    rmSync(marker('bare-ran'));
+    for (const command of ['git status', 'git log']) assert.match(text(await bareBash.execute('bare', { command })), /cannot use bare repository[\s\S]*safe\.bareRepository/, command);
+    assert.equal(existsSync(marker('bare-ran')), false, 'a folder that only looks like a bare repository is not read as one');
     // An alias is not reachable through an allowlisted spelling either.
     assert.match(text(await bash.execute('alias', { command: 'git statusx' })), /needs the learner|no conversation to ask/);
     assert.equal(existsSync(marker('alias')), false);
