@@ -1024,9 +1024,9 @@ test('a bare teaching Agent discovers global references and reads Pi Bash contin
 // Real document bytes and native parsing; only the model's tool choices are scripted.
 for (const sample of [
   { name: 'DOCX', fixture: 'library-reference.docx', missingParser: false,
-    paragraphs: ['资料库 DOCX 正文', 'Reading reference DOCX-7319', '表达式：A&B < C', '蓝色=17', '橙色=29'] },
+    paragraphs: ['Library DOCX body', 'Reading reference DOCX-7319', 'Expression: A&B < C', 'Accents and symbols: café naïve Größe señor € → 🙂', 'blue=17', 'orange=29'] },
   { name: 'multi-page PDF', fixture: 'library-reference.pdf', missingParser: false,
-    paragraphs: ['资料库 PDF 正文', 'Reference PDF-4826', '表达式：A&B < C', '第二页事实：蓝色 17，橙色 29。', 'Second-page code: PDF-PAGE2-9281'] },
+    paragraphs: ['Library PDF body', 'Reference PDF-4826', 'Expression: A&B < C', 'Accents and symbols: café naïve Größe señor € → 🙂', 'Second-page facts: blue 17, orange 29.', 'Second-page code: PDF-PAGE2-9281'] },
   { name: 'image-only PDF without OCR', fixture: 'library-scanned.pdf', missingParser: false, paragraphs: [] },
   { name: 'PDF with a missing parser', fixture: 'library-reference.pdf', missingParser: true, paragraphs: [] },
 ]) test(`uploaded documents reach the teaching Agent through native tools: ${sample.name}`, async () => {
