@@ -26,7 +26,9 @@ const editorTheme = EditorView.theme({
   '.cm-line': { padding: '0 16px 0 0' },
   '&.cm-editor .cm-gutters': { backgroundColor: 'var(--ide)', color: 'color-mix(in srgb, var(--ide-foreground) 40%, transparent)', border: 'none' },
   '.cm-lineNumbers .cm-gutterElement': { minWidth: '40px', padding: '0 12px 0 16px' },
-  '.cm-cursor': { borderLeftColor: 'var(--ide-foreground)' },
+  // The built-in dark theme draws a 1px dark-blue caret that is nearly invisible on this background.
+  // The `.cm-editor` qualifier outranks that theme's rule.
+  '&.cm-editor .cm-cursor, &.cm-editor .cm-dropCursor': { borderLeft: '2px solid var(--ide-foreground)', marginLeft: '-1px' },
 }, { dark: true });
 const tabKeymap = keymap.of([{ key: 'Tab', run: (view) => {
   view.dispatch({ ...view.state.replaceSelection('    '), scrollIntoView: true, userEvent: 'input' });
