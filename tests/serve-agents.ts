@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve } from '../apps/server/node_modules/@hono/node-server/dist/index.mjs';
 import { syntheticSource } from '../apps/server/src/agents/test-support.js';
-import { agentTransport } from './agent-transport.js';
+import { commandApprovalTransport } from './command-approval-transport.js';
 
 const mode = process.argv[2];
 if (mode !== 'production' && mode !== 'development') throw new Error('Choose serving mode');
@@ -15,6 +15,7 @@ const { openDataDirectory } = await import(`../apps/server/${directory}/storage/
 const { Learning } = await import(`../apps/server/${directory}/modules/learning.js`) as typeof import('../apps/server/src/modules/learning.js');
 const { Projects } = await import(`../apps/server/${directory}/modules/projects.js`) as typeof import('../apps/server/src/modules/projects.js');
 const { Actions } = await import(`../apps/server/${directory}/modules/actions.js`) as typeof import('../apps/server/src/modules/actions.js');
+const { Library } = await import(`../apps/server/${directory}/modules/library.js`) as typeof import('../apps/server/src/modules/library.js');
 const { Executions } = await import(`../apps/server/${directory}/modules/executions.js`) as typeof import('../apps/server/src/modules/executions.js');
 const { createLocalAccess, terminalUpgradeGate } = await import(`../apps/server/${directory}/http/local-access.js`) as typeof import('../apps/server/src/http/local-access.js');
 const { Terminals } = await import(`../apps/server/${directory}/runtime/terminals.js`) as typeof import('../apps/server/src/runtime/terminals.js');
@@ -24,7 +25,9 @@ const data = openDataDirectory(root), learning = new Learning(data.db);
 const projects = new Projects(root), terminals = new Terminals((space) => projects.root(space));
 const actions = new Actions(learning, projects);
 const executions = new Executions(learning);
-const agents = new TeachingRuntime(learning, syntheticSource, { stream: agentTransport, projectDirectory: (space) => projects.root(space), actions, executions,
+// The library hosts the Agent's Bash tool; the command-approval spec needs it.
+const library = new Library(root);
+const agents = new TeachingRuntime(learning, syntheticSource, { stream: commandApprovalTransport, projectDirectory: (space) => projects.root(space), actions, executions, library,
   // Small retained tails let the browser exercise native compaction with short,
   // readable fixtures. Production keeps Pi's default 20,000 recent tokens.
   compaction: { keepRecentTokens: 64 },
@@ -42,5 +45,5 @@ const access = createLocalAccess(config);
 const server = serve({ hostname: listenHost, port: config.port, fetch: createApp(access, learning, projects, agents).fetch });
 server.on('upgrade', terminalUpgradeGate(access, terminals, (space) => learning.space(space)));
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => {
-  void Promise.all([agents.close(), terminals.close(), actions.close(), executions.close()]).finally(() => server.close(() => { data.close(); rmSync(root, { recursive: true, force: true }); }));
+  void Promise.all([agents.close(), terminals.close(), actions.close(), executions.close(), library.close()]).finally(() => server.close(() => { data.close(); rmSync(root, { recursive: true, force: true }); }));
 });
