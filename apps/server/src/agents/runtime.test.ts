@@ -283,10 +283,12 @@ test('protected SSE reconnect reads missing events and disconnect does not stop 
     assert.equal(runtime.get(a.id, run.id).state, 'running');
     complete(); await runtime.idle(run.id);
     const replay = await app.request(`${path}?after=2`, { headers });
-    const text = await replay.text();
-    const events = text.split('\n').filter((line) => line.startsWith('data: ')).map((line) => JSON.parse(line.slice(6)));
+    const body = await replay.text();
+    const events = body.split('\n').filter((line) => line.startsWith('data: ')).map((line) => JSON.parse(line.slice(6)));
     assert.deepEqual(events.map((event) => event.seq), Array.from({ length: events.length }, (_, i) => i + 3));
-    assert.equal(events.filter((event) => event.data.type === 'text').length, 600);
+    const text = events.flatMap((event) => event.data.type === 'text' ? [event.data.delta] : []);
+    assert.equal(text.join('').length, 600, 'every streamed character is retained');
+    assert.ok(text.length < 600, 'fragments are written in batches, not one row per token');
     assert.equal(events.at(-1)?.data.state, 'succeeded', 'SSE must drain beyond its first 500-event page');
   } finally { complete?.(); await runtime.close(); db.close(); }
 });
@@ -736,6 +738,8 @@ test('real Pi adapter streams tool arguments, replays them exactly, and never ex
       wire.enqueue(encode(chunk({ tool_calls: [{ index: 0, function: { arguments: '"VISIBLE-ARGUMENT"}' } }] })));
       for (let i = 0; i < 100 && chunks < 3; i++) await new Promise((r) => setTimeout(r, 1));
       assert.equal(chunks, 3);
+      // Streamed fragments are written in small batches; reading the log writes the waiting ones first.
+      for (let i = 0; i < 100 && !runtime.events(a.id, run.id).events.some((e) => e.data.type === 'tool' && e.data.inputDelta?.includes('VISIBLE-ARGUMENT')); i++) await new Promise((r) => setTimeout(r, 1));
       const before = learning.session(a.id, sa).messages.at(-1)!;
       assert.deepEqual(before.parts, [
         { type: 'reasoning', id: `${run.id}:1:reasoning:0`, text: 'Analyse the request.', status: 'streaming' },
@@ -749,8 +753,8 @@ test('real Pi adapter streams tool arguments, replays them exactly, and never ex
       await runtime.idle(run.id);
       const events = runtime.events(a.id, run.id).events;
       const toolEvents = events.flatMap((e) => e.data.type === 'tool' ? [e.data] : []);
-      assert.deepEqual(toolEvents.slice(0, 3).map((e) => e.phase), ['input', 'input', 'input']);
-      if (mode !== 'length') assert.deepEqual(toolEvents.slice(3).map((e) => e.phase), mode === 'success' ? ['ready', 'start', 'end'] : []);
+      assert.equal(toolEvents.filter((e) => e.phase === 'input').map((e) => e.inputDelta ?? '').join(''), '{"marker":"VISIBLE-ARGUMENT"}');
+      if (mode !== 'length') assert.deepEqual(toolEvents.filter((e) => e.phase !== 'input').map((e) => e.phase), mode === 'success' ? ['ready', 'start', 'end'] : []);
       assert.ok(toolEvents.every((e) => !('inputCharacters' in e)));
       assert.equal(new Set(toolEvents.map((e) => e.callId)).size, 1);
       assert.equal(executions, mode === 'success' ? 1 : 0);
@@ -1284,4 +1288,70 @@ test('an aborted run is not logged as an error, but an unexpected failure is', a
     assert.match(lines[1]!, / ERROR Agent run failed unexpectedly\. name=TypeError/);
     assert.equal(lines.join('').includes('synthetic unexpected failure'), false);
   } finally { holdLogs(); }
+});
+
+test('stopping a streaming reply keeps every token that was still waiting to be written', async () => {
+  const { db, learning, a, sa } = setup();
+  const stream = createAssistantMessageEventStream();
+  const partial = reply([{ type: 'text', text: 'Hello world' }], 'pending');
+  const runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => stream });
+  try {
+    const { run } = runtime.submit(a.id, sa, randomUUID(), message('stream then stop'));
+    stream.push({ type: 'start', partial });
+    stream.push({ type: 'text_delta', contentIndex: 0, delta: 'Hello ', partial });
+    await new Promise((r) => setTimeout(r, 10));
+    stream.push({ type: 'text_delta', contentIndex: 0, delta: 'world', partial });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(learning.session(a.id, sa).messages.at(-1)?.text, '', 'still waiting in memory, not yet one write per token');
+    runtime.stop(a.id, run.id);
+    const saved = learning.session(a.id, sa).messages.at(-1)!;
+    assert.equal(saved.text, 'Hello world');
+    assert.equal(saved.status, 'stopped');
+    assert.deepEqual(saved.parts?.map((part) => part.type === 'text' && part.text), ['Hello world']);
+    assert.equal(saved.sequence, runtime.events(a.id, run.id).events.at(-1)?.seq, 'the text event comes before the stop event and the cursor ends on the stop');
+    stream.push({ type: 'error', reason: 'aborted', error: reply([], 'aborted') });
+  } finally { await runtime.close(); db.close(); }
+});
+
+test('a finished reply is merged into one row per part when the next run starts, and nothing a reader sees changes', async () => {
+  const { db, learning, a, sa } = setup();
+  let call = 0;
+  const runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => {
+    const stream = createAssistantMessageEventStream();
+    const first = ++call === 1, words = Array.from({ length: 12 }, (_, i) => `word${i} `), full = words.join('');
+    const partial = reply([{ type: 'text', text: full }]);
+    void (async () => {
+      stream.push({ type: 'start', partial });
+      if (first) for (const word of words) { stream.push({ type: 'text_delta', contentIndex: 0, delta: word, partial }); await new Promise((r) => setTimeout(r, 30)); }
+      stream.push({ type: 'done', reason: 'stop', message: partial });
+    })();
+    return stream;
+  } });
+  try {
+    const first = runtime.submit(a.id, sa, randomUUID(), message('first')).run;
+    await runtime.idle(first.id);
+    const fragments = () => runtime.events(a.id, first.id).events.filter((e) => e.data.type === 'text');
+    assert.ok(fragments().length > 2, `batched but not yet merged: ${fragments().length}`);
+    const before = learning.session(a.id, sa).messages.find((m) => m.id === first.id)!;
+    const second = runtime.submit(a.id, sa, randomUUID(), message('second', learning.session(a.id, sa).draft.revision)).run;
+    assert.equal(fragments().length, 1, 'merged as the second run launched');
+    assert.deepEqual(learning.session(a.id, sa).messages.find((m) => m.id === first.id), before, 'text, parts, status, context and resume cursor are identical');
+    await runtime.idle(second.id);
+  } finally { await runtime.close(); db.close(); }
+});
+
+test('a rejected commit rolls back the result but never the text that already streamed', async () => {
+  const { db, learning, a, sa } = setup();
+  const runtime = new TeachingRuntime(learning, syntheticSource, {
+    scenario: () => ({ tools: [], commit() { throw new Error('commit refused'); } }),
+    stream: () => response(reply([{ type: 'text', text: 'Streamed answer' }])),
+  });
+  try {
+    const { run } = runtime.submit(a.id, sa, randomUUID(), message('commit fails'));
+    await runtime.idle(run.id);
+    assert.equal(runtime.get(a.id, run.id).state, 'failed');
+    const saved = learning.session(a.id, sa).messages.at(-1)!;
+    assert.equal(saved.text, 'Streamed answer');
+    assert.deepEqual(saved.parts?.map((part) => part.type === 'text' && part.text), ['Streamed answer']);
+  } finally { await runtime.close(); db.close(); }
 });

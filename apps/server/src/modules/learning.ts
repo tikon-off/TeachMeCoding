@@ -41,7 +41,7 @@ export class Learning {
         return JSON.parse(old.response) as T;
       }
       const result = fn();
-      this.db.prepare('INSERT INTO requests VALUES (?,?,?)').run(key, fingerprint, JSON.stringify(result));
+      this.db.prepare('INSERT INTO requests(key,fingerprint,response,created_at) VALUES (?,?,?,?)').run(key, fingerprint, JSON.stringify(result), Date.now());
       return result;
     })();
   }

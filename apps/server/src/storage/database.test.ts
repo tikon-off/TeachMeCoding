@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { createSessionSchema, routeContentSchema, saveRequirementSchema } from '@teach-me-coding/contracts';
+import { applyAgentEvent, createSessionSchema, routeContentSchema, saveRequirementSchema, type AgentDisplayPart } from '@teach-me-coding/contracts';
 import { migrate, migrations, openDatabase } from './database.js';
 import { Learning } from '../modules/learning.js';
+import { RunStore } from '../agents/run-store.js';
+import { seedRun, seedTask, streamedReply } from './test-support.js';
 
 test('schema enforces cross-space ownership and atomically rolls back incomplete routes', () => {
   const db = openDatabase(':memory:');
@@ -191,4 +196,58 @@ test('migration 13 preserves every existing row and prevents concurrent route an
     assert.throws(() => db.prepare("UPDATE lesson_proposals SET state='pending' WHERE id='lesson'").run(), /already pending/);
     assert.deepEqual(db.pragma('foreign_key_check'), []);
   } finally { db.close(); }
+});
+
+test('a database created by v0.2.0 upgrades in place: same replies, merged per-token events, new run columns, timestamped idempotency records', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-upgrade-'));
+  const path = join(root, 'app.db');
+  const legacy = new Database(path);
+  const [space, intake, route, finished, unfinished, task] = Array.from({ length: 6 }, () => randomUUID()) as [string, string, string, string, string, string];
+  const v020 = 13; // user_version written by v0.2.0; migrations are append-only, so its schema is the first 13 steps.
+  try {
+    legacy.pragma('foreign_keys = ON');
+    migrate(legacy, migrations.slice(0, v020));
+    assert.equal(legacy.pragma('user_version', { simple: true }), v020);
+    assert.ok(migrations.length > v020);
+    legacy.exec(`INSERT INTO spaces VALUES ('${space}','Old learning',5);
+      INSERT INTO requirements(space_id,value) VALUES ('${space}','{"rows":[]}');
+      INSERT INTO routes(space_id) VALUES ('${space}');
+      INSERT INTO sessions(space_id,id,scope,title) VALUES ('${space}','${intake}','intake',''),('${space}','${route}','route','');
+      INSERT INTO requests VALUES ('key-1','fingerprint-1','{"saved":"first"}'),('key-2','fingerprint-2','{"saved":"second"}');`);
+    seedRun(legacy, space, intake, finished, 'succeeded', streamedReply(finished, 120));
+    seedRun(legacy, space, route, unfinished, 'running', streamedReply(unfinished, 30, 'running'));
+    seedTask(legacy, space, task, 'succeeded', streamedReply(task, 60));
+    legacy.prepare('UPDATE messages SET text=? WHERE id=?').run(Array.from({ length: 120 }, (_, i) => `word${i} `).join('') + Array.from({ length: 120 }, (_, i) => `later${i} `).join(''), finished);
+    const view = (db: Database.Database) => { const learning = new Learning(db);
+      return { intake: learning.session(space, intake), route: learning.session(space, route) }; };
+    const before = view(legacy);
+    const rowsBefore = (legacy.prepare('SELECT COUNT(*) AS n FROM agent_events').get() as { n: number }).n;
+    const lastSeq = (db: Database.Database) => db.prepare('SELECT run_id,MAX(seq) AS seq FROM agent_events GROUP BY run_id ORDER BY run_id').all();
+    const cursorsBefore = lastSeq(legacy);
+    const taskBefore = legacy.prepare('SELECT seq,value FROM task_events ORDER BY seq').all() as { seq: number; value: string }[];
+    legacy.close();
+
+    const db = openDatabase(path);
+    try {
+      assert.equal(db.pragma('user_version', { simple: true }), migrations.length);
+      assert.deepEqual(view(db), before, 'every reply, part, status and resume cursor reads exactly as before');
+      assert.deepEqual(lastSeq(db), cursorsBefore, 'a client holding a saved cursor still resumes from the same place');
+      const rowsAfter = (db.prepare('SELECT COUNT(*) AS n FROM agent_events').get() as { n: number }).n;
+      assert.ok(rowsAfter < rowsBefore / 2, `${rowsBefore} -> ${rowsAfter}`);
+      const count = (run: string) => (db.prepare('SELECT COUNT(*) AS n FROM agent_events WHERE run_id=?').get(run) as { n: number }).n;
+      assert.equal(count(unfinished), streamedReply(unfinished, 30, 'running').length, 'a run that was still going is left alone for the restart recovery');
+      assert.equal(db.prepare('SELECT compacted FROM agent_runs WHERE id=?').pluck().get(finished), 1);
+      assert.equal(db.prepare('SELECT compacted FROM agent_runs WHERE id=?').pluck().get(unfinished), 0);
+      const taskAfter = db.prepare('SELECT seq,value FROM task_events ORDER BY seq').all() as { seq: number; value: string }[];
+      assert.ok(taskAfter.length < taskBefore.length / 2);
+      const project = (rows: { seq: number; value: string }[]) => rows.reduce<AgentDisplayPart[]>((parts, r) => applyAgentEvent(parts, { runId: task, seq: r.seq, data: JSON.parse(r.value) }), []);
+      assert.deepEqual(project(taskAfter), project(taskBefore));
+      // The newest context moved next to the run, so reading a run never searches its events.
+      assert.deepEqual(new RunStore(db).get(space, finished).context, { modelId: 'm', provider: 'p', contextWindow: 1000, tokens: 120, phase: 'ready', usage: null });
+      assert.deepEqual(db.prepare('SELECT key,fingerprint,response FROM requests ORDER BY key').all(),
+        [{ key: 'key-1', fingerprint: 'fingerprint-1', response: '{"saved":"first"}' }, { key: 'key-2', fingerprint: 'fingerprint-2', response: '{"saved":"second"}' }]);
+      assert.ok((db.prepare('SELECT MIN(created_at) AS t FROM requests').get() as { t: number }).t > Date.now() - 60_000, 'saved responses start their retention at the upgrade');
+      assert.deepEqual(db.pragma('foreign_key_check'), []);
+    } finally { db.close(); }
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

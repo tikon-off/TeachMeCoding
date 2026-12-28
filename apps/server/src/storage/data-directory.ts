@@ -4,6 +4,10 @@ import { isAbsolute, join } from 'node:path';
 import Database from 'better-sqlite3';
 import { openDatabase } from './database.js';
 import { sealToolCalls } from './agent-messages.js';
+import { compactFinishedRuns } from './run-events.js';
+
+// A saved response only matters to a client retrying the same request; a week is far longer than any retry.
+const requestRetentionMs = 7 * 24 * 60 * 60 * 1000;
 
 export function dataDirectory(environment: NodeJS.ProcessEnv = process.env) {
   const root = environment.TMC_DATA_DIR ?? join(homedir(), '.teach-me-coding');
@@ -26,6 +30,9 @@ export function openDataDirectory(directory: string) {
   try {
     const db = openDatabase(join(root, 'app.db'));
     try {
+      // Housekeeping before recovery, so runs interrupted by this very start keep their original events.
+      db.prepare('DELETE FROM requests WHERE created_at<?').run(Date.now() - requestRetentionMs);
+      compactFinishedRuns(db);
       db.transaction(() => {
         db.prepare(`UPDATE code_executions SET value=json_set(value,'$.state','interrupted') WHERE json_extract(value,'$.state') IN ('pending','running')`).run();
         db.prepare(`UPDATE action_proposals SET value=json_set(value,'$.state',

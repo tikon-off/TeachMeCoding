@@ -18,6 +18,7 @@ import { Assessments } from '../modules/assessments.js';
 import type { Actions } from '../modules/actions.js';
 import type { Executions } from '../modules/executions.js';
 import { sealToolCalls } from '../storage/agent-messages.js';
+import { RunStore } from './run-store.js';
 import { restoreAgentSession } from '../storage/agent-sessions.js';
 import type { McpService } from '../extensions/mcp.js';
 import type { SkillService } from '../extensions/skills.js';
@@ -50,18 +51,22 @@ interface RuntimeOptions {
 }
 interface LiveRun {
   space: string; session?: AgentSession; controller: AbortController; done: Promise<void>; accepting: boolean;
+  /** Set once the run is stopped or finished, so streamed events need no database read to know it. */
+  ended: boolean;
   pending: { prompt: QueuedPrompt; native: UserMessage }[];
 }
 const active = (run: AgentRun) => run.state === 'running' || run.state === 'pending';
 const promptText = (text: string, references: FrozenContext['references']) => `${text}${references.length ? `\n<references>${xmlText(JSON.stringify(references))}</references>` : ''}`;
 export class TeachingRuntime {
   private live = new Map<string, LiveRun>();
+  private store: RunStore;
   private closing = false;
   private stream: StreamFn;
   private httpIdleTimeoutMs: number;
   private retryPolicy: RetryPolicy;
   private modelTransport: ReturnType<typeof createModelTransport>;
   constructor(readonly learning: Learning, private models: ModelSource | null, private options: RuntimeOptions = {}) {
+    this.store = new RunStore(learning.db);
     this.stream = options.stream ?? models?.stream ?? providerStream();
     this.httpIdleTimeoutMs = options.httpIdleTimeoutMs ?? defaultHttpIdleTimeoutMs;
     this.retryPolicy = { ...(options.retry ?? defaultRetryPolicy) };
@@ -114,45 +119,9 @@ export class TeachingRuntime {
     }
   }
 
-  private tables(space: string, id: string) {
-    return this.learning.db.prepare('SELECT 1 FROM task_runs WHERE space_id=? AND id=?').get(space, id)
-      ? { work: 'tasks', run: 'task_runs', events: 'task_events', messages: 'task_messages', manifests: 'task_manifests' }
-      : { work: 'runs', run: 'agent_runs', events: 'agent_events', messages: 'agent_messages', manifests: 'context_manifests' };
-  }
-  get(space: string, id: string): AgentRun {
-    idSchema.parse(space); idSchema.parse(id);
-    const tables = this.tables(space, id);
-    const row = this.learning.db.prepare(`SELECT r.id,r.unit_id AS unitId,r.session_id AS sessionId,r.kind,r.state,
-      a.error,a.cancelled,a.created_at AS createdAt,json_extract(a.input,'$.evaluation.submission.id') AS resultId,
-      (SELECT json_extract(value,'$.context') FROM ${tables.events} WHERE space_id=r.space_id AND run_id=r.id
-        AND json_extract(value,'$.type')='context' ORDER BY seq DESC LIMIT 1) AS context
-      FROM ${tables.work} r JOIN ${tables.run} a ON a.space_id=r.space_id AND a.id=r.id
-      WHERE r.space_id=? AND r.id=?`).get(space, id) as (Omit<AgentRun, 'cancelled' | 'context' | 'error'> & { cancelled: number; context: string | null; error: string | null }) | undefined;
-    if (!row) throw new BusinessError(404, { code: 'RUN_NOT_FOUND' });
-    const { context, error, ...run } = row;
-    let failure: BusinessErrorDetail | null = null;
-    if (error) {
-      failure = { code: 'MODEL_RUN_INVALID' };
-      try {
-        const detail = JSON.parse(error) as BusinessErrorDetail;
-        if (typeof detail?.code === 'string') failure = businessErrorResponse(detail) as BusinessErrorDetail;
-      } catch { /* Unstructured stored failures have no trustworthy semantic identity. */ }
-    }
-    return { ...run, error: failure,
-      cancelled: !!row.cancelled, ...(context ? { context: JSON.parse(context) as AgentContext } : {}) };
-  }
-  events(space: string, id: string, after = 0): RunEvents {
-    const run = this.get(space, id);
-    if (!Number.isSafeInteger(after) || after < 0) throw new BusinessError(400, { code: 'INVALID_EVENT_CURSOR' });
-    const rows = this.learning.db.prepare(`SELECT seq,value FROM ${this.tables(space, id).events} WHERE space_id=? AND run_id=? AND seq>? ORDER BY seq LIMIT 500`)
-      .all(space, id, after) as { seq: number; value: string }[];
-    return { run, events: rows.map((r) => ({ runId: id, seq: r.seq, data: JSON.parse(r.value) as AgentEventData })) };
-  }
-  private emit(space: string, id: string, data: AgentEventData) {
-    const table = this.tables(space, id).events;
-    this.learning.db.prepare(`INSERT INTO ${table} SELECT ?,?,COALESCE(MAX(seq),0)+1,? FROM ${table} WHERE space_id=? AND run_id=?`)
-      .run(space, id, JSON.stringify(data), space, id);
-  }
+  get(space: string, id: string): AgentRun { return this.store.get(space, id); }
+  events(space: string, id: string, after = 0): RunEvents { return this.store.events(space, id, after); }
+  private emit(space: string, id: string, data: AgentEventData, messageId?: string) { this.store.emit(space, id, data, messageId); }
   private freeze(space: string, session: string, references: FrozenContext['references']): FrozenContext {
     const s = this.learning.session(space, session), w = this.learning.space(space);
     if (s.scope !== 'intake' && !w.requirement.confirmed) throw new BusinessError(422, { code: 'REQUIREMENT_UNCONFIRMED' });
@@ -397,7 +366,7 @@ export class TeachingRuntime {
       const owner = saved.messages.find((message) => message.queuedPrompts?.some((prompt) => prompt.id === promptId));
       if (!owner) throw new BusinessError(404, { code: 'QUEUED_PROMPT_NOT_FOUND' });
       const entry = this.live.get(owner.id);
-      if (entry?.session && active(this.get(space, owner.id))) {
+      if (entry?.session && !entry.ended) {
         const next = entry.session.agent.peekQueuedMessages()[0];
         const index = entry.pending.findIndex((pending) => pending.native === next);
         const remaining = index < 0 ? [] : entry.pending.slice(index);
@@ -431,7 +400,8 @@ export class TeachingRuntime {
   }
   private launch(space: string, id: string, text: string) {
     if (this.get(space, id).state === 'pending' && !this.live.has(id)) {
-      const entry: LiveRun = { space, controller: new AbortController(), done: Promise.resolve(), accepting: true, pending: [] };
+      const entry: LiveRun = { space, controller: new AbortController(), done: Promise.resolve(), accepting: true, ended: false, pending: [] };
+      this.store.compactSettled();
       this.live.set(id, entry);
       entry.done = Promise.resolve().then(() => this.execute(space, id, text, entry)).finally(() => { this.live.delete(id); });
     }
@@ -441,7 +411,7 @@ export class TeachingRuntime {
     if (active(run)) {
       // Synchronous commit fence: a cancellation accepted before commit wins.
       this.learning.db.transaction(() => {
-        this.learning.db.prepare(`UPDATE ${this.tables(space, id).run} SET cancelled=1 WHERE space_id=? AND id=?`).run(space, id);
+        this.learning.db.prepare(`UPDATE ${this.store.tables(space, id).run} SET cancelled=1 WHERE space_id=? AND id=?`).run(space, id);
         this.finish(space, id, 'interrupted', { code: 'RUN_STOPPED' });
       })();
       const entry = this.live.get(id);
@@ -454,7 +424,7 @@ export class TeachingRuntime {
   }
   async idle(id: string) { await this.live.get(id)?.done; }
   private stopExecution(space: string, id: string) {
-    const row = this.learning.db.prepare(`SELECT input FROM ${this.tables(space, id).run} WHERE space_id=? AND id=?`).get(space, id) as { input: string };
+    const row = this.learning.db.prepare(`SELECT input FROM ${this.store.tables(space, id).run} WHERE space_id=? AND id=?`).get(space, id) as { input: string };
     const evidence = (JSON.parse(row.input) as FrozenContext).evaluation?.submission.evidence;
     if (evidence?.kind === 'local') this.executions?.stop(space, evidence.execution.id);
   }
@@ -470,11 +440,15 @@ export class TeachingRuntime {
     }
     await Promise.all([...this.live.values()].map((entry) => entry.done));
     await this.modelTransport.close();
+    this.store.close();
   }
   private finish(space: string, id: string, state: AgentRun['state'], error: BusinessErrorDetail | null) {
-    const tables = this.tables(space, id);
+    const tables = this.store.tables(space, id);
     const changed = this.learning.db.prepare(`UPDATE ${tables.work} SET state=? WHERE space_id=? AND id=? AND state IN ('pending','running')`).run(state, space, id);
     if (!changed.changes) return;
+    const live = this.live.get(id);
+    if (live) live.ended = true;
+    this.store.settle(space, id);
     this.learning.db.prepare(`UPDATE ${tables.run} SET error=? WHERE space_id=? AND id=?`).run(error ? JSON.stringify(error) : null, space, id);
     const context = this.get(space, id).context;
     if (context?.phase === 'compacting' && !['pending', 'running'].includes(state)) this.emit(space, id,
@@ -482,8 +456,8 @@ export class TeachingRuntime {
     this.emit(space, id, { type: 'state', state, error });
   }
   private async execute(space: string, id: string, text: string, entry: LiveRun) {
-    if (!active(this.get(space, id))) return;
-    const tables = this.tables(space, id);
+    if (entry.ended) return;
+    const tables = this.store.tables(space, id);
     const { input } = this.learning.db.prepare(`SELECT input FROM ${tables.run} WHERE space_id=? AND id=?`).get(space, id) as { input: string };
     const frozen = JSON.parse(input) as FrozenContext;
     const model = frozen.model && this.models?.resolve(frozen.model);
@@ -524,7 +498,7 @@ export class TeachingRuntime {
         fixed.submission.evidence.execution = await this.executions.run(space, fixed.submission.evidence.execution.id);
         this.learning.db.prepare('UPDATE submissions SET evidence=? WHERE space_id=? AND id=?').run(JSON.stringify(fixed.submission.evidence), space, fixed.submission.id);
         this.learning.db.prepare('UPDATE task_runs SET input=? WHERE space_id=? AND id=?').run(JSON.stringify(frozen), space, id);
-        if (!active(this.get(space, id))) return;
+        if (entry.ended) return;
       }
       // Resolved at most once and only when something needs it: assembly must not touch the project folder otherwise.
       let resolved: string | undefined;
@@ -565,7 +539,7 @@ export class TeachingRuntime {
         cwd: projectCwd, scope: readScope, hasSkills: !!skills?.skills.length,
         mcp: this.options.mcp, search: this.options.search, webFetch: this.options.webFetch, webFetchAccess, library: this.options.library, bash, signal: entry.controller.signal });
       const modelRuntime = await this.models!.sessionRuntime(choice.model);
-      if (!active(this.get(space, id))) return;
+      if (entry.ended) return;
       const cwd = projectCwd();
       const saved = restoreAgentSession(this.learning.db, space, frozen.sessionId, id, cwd);
       const approvalSession = frozen.sessionId ?? frozen.approvalSessionId;
@@ -603,7 +577,7 @@ export class TeachingRuntime {
           const purpose = phase === 'compacting' ? 'compaction' : 'agent';
           const transport = { startedAt: Date.now(), httpStatus: null as number | null, eventCount: 0, lastEventAt: null as number | null };
           try {
-            if (!active(this.get(space, id))) return failureStream(model, 'RUN_STOPPED', true);
+            if (entry.ended) return failureStream(model, 'RUN_STOPPED', true);
             // AgentSession owns the projection. Reinjecting raw history here would
             // silently undo compaction; summary calls also need their own prompt.
             const manifest = { ...compiled.manifest, runId: id, sessionId: frozen.sessionId, scenario: frozen.scenario, request: currentRequest, purpose,
@@ -665,12 +639,12 @@ export class TeachingRuntime {
       // Session installs its own tool hooks; retain the host's cancellation fence.
       const beforeToolCall = agent.beforeToolCall;
       agent.beforeToolCall = async (context, signal) => {
-        if (failure || !active(this.get(space, id))) return { block: true, reason: failure?.code ?? 'RUN_STOPPED', terminate: true };
+        if (failure || entry.ended) return { block: true, reason: failure?.code ?? 'RUN_STOPPED', terminate: true };
         return beforeToolCall?.(context, signal);
       };
       entry.session = session;
       const emitContext = () => {
-        if (!active(this.get(space, id))) return;
+        if (entry.ended) return;
         const current = session.getContextUsage();
         this.emit(space, id, { type: 'context', context: { modelId: choice.model.id, provider: choice.model.provider,
           contextWindow: current?.contextWindow ?? choice.model.contextWindow, tokens: current?.tokens ?? null, phase, compaction, usage } });
@@ -685,7 +659,7 @@ export class TeachingRuntime {
           entry.accepting = false;
           agent.clearFollowUpQueue();
         }
-        if (event.type === 'message_start' && event.message.role === 'user' && active(this.get(space, id))) {
+        if (event.type === 'message_start' && event.message.role === 'user' && !entry.ended) {
           const pending = entry.pending.find((pending) => pending.native === event.message);
           if (pending && frozen.sessionId) {
             responseMessageId = randomUUID();
@@ -710,7 +684,7 @@ export class TeachingRuntime {
             phase = 'ready';
           }
         }
-        if (!active(this.get(space, id))) return;
+        if (entry.ended) return;
         if (event.type === 'turn_end') emitContext();
         if (event.type === 'compaction_start') {
           phase = 'compacting';
@@ -729,10 +703,8 @@ export class TeachingRuntime {
         if (event.type === 'message_update') {
           const update = event.assistantMessageEvent;
           if (displayModelText && update.type === 'text_delta') {
-            this.learning.db.transaction(() => {
-              if (frozen.sessionId) this.learning.db.prepare('UPDATE messages SET text=text||? WHERE space_id=? AND id=?').run(update.delta, space, responseMessageId);
-              this.emit(space, id, { type: 'text', delta: update.delta, partId: `${id}:${request}:text:${update.contentIndex}` });
-            })();
+            // Batched by the store: the reply text and its event are written together a moment later.
+            this.emit(space, id, { type: 'text', delta: update.delta, partId: `${id}:${request}:text:${update.contentIndex}` }, frozen.sessionId ? responseMessageId : undefined);
           }
           if (update.type === 'thinking_start' || update.type === 'thinking_delta' || update.type === 'thinking_end') {
             const native = update.partial.content[update.contentIndex];
@@ -764,7 +736,7 @@ export class TeachingRuntime {
       await session.prompt(promptText(skills?.text ?? text, frozen.references), { expandPromptTemplates: false });
       entry.accepting = false;
       await Promise.all(responses);
-      if (!active(this.get(space, id))) return;
+      if (entry.ended) return;
       if (failure) throw new BusinessError(422, failure);
       if (completion?.stopReason !== 'stop') throw new BusinessError(422, modelFailure?.detail ?? {
           code: completion?.stopReason === 'length' ? 'MODEL_OUTPUT_TRUNCATED' : 'MODEL_RESPONSE_INCOMPLETE',

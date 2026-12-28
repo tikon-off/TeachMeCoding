@@ -3,9 +3,11 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'n
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
 import Database from 'better-sqlite3';
 import { dataDirectory, openDataDirectory } from './data-directory.js';
 import { migrate, migrations, openDatabase } from './database.js';
+import { seedRun, streamedReply } from './test-support.js';
 
 test('data root configuration and instance lock are independent of source/cwd and close is idempotent', () => {
   assert.equal(dataDirectory({}), join(homedir(), '.teach-me-coding'));
@@ -63,5 +65,34 @@ test('malformed databases and linked data files fail without replacement and rel
     symlinkSync(join(root, 'outside'), join(root, 'app.db'));
     assert.throws(() => openDataDirectory(root), /not links/);
     assert.equal(readFileSync(join(root, 'outside'), 'utf8'), 'do not touch');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('startup drops expired saved responses and merges earlier finished runs, but leaves the run it interrupts untouched', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-startup-'));
+  const [space, session, finished, unfinished] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string];
+  try {
+    const first = openDataDirectory(root);
+    first.db.prepare('INSERT INTO spaces VALUES (?,?,?)').run(space, 'Space', 1);
+    first.db.prepare('INSERT INTO requirements(space_id,value) VALUES (?,?)').run(space, '{"rows":[]}');
+    first.db.prepare('INSERT INTO routes(space_id) VALUES (?)').run(space);
+    first.db.prepare("INSERT INTO sessions(space_id,id,scope,title) VALUES (?,?,'intake','')").run(space, session);
+    seedRun(first.db, space, session, finished, 'succeeded', streamedReply(finished, 50));
+    const sibling = randomUUID();
+    first.db.prepare("INSERT INTO sessions(space_id,id,scope,title) VALUES (?,?,'route','')").run(space, sibling);
+    seedRun(first.db, space, sibling, unfinished, 'running', streamedReply(unfinished, 50, 'running'));
+    const week = 7 * 24 * 60 * 60 * 1000;
+    first.db.prepare('INSERT INTO requests VALUES (?,?,?,?)').run('stale', 'f', '{}', Date.now() - week - 60_000);
+    first.db.prepare('INSERT INTO requests VALUES (?,?,?,?)').run('recent', 'f', '{}', Date.now() - week + 60_000);
+    const originalRows = (first.db.prepare('SELECT COUNT(*) FROM agent_events WHERE run_id=?').pluck().get(unfinished)) as number;
+    first.close();
+
+    const second = openDataDirectory(root);
+    try {
+      assert.deepEqual(second.db.prepare('SELECT key FROM requests ORDER BY key').pluck().all(), ['recent']);
+      assert.ok((second.db.prepare('SELECT COUNT(*) FROM agent_events WHERE run_id=?').pluck().get(finished) as number) < 20, 'about 160 rows became a few milestones and one row per part');
+      assert.equal(second.db.prepare('SELECT COUNT(*) FROM agent_events WHERE run_id=?').pluck().get(unfinished), originalRows + 1, 'only the restart marker was added');
+      assert.equal(second.db.prepare('SELECT state FROM runs WHERE id=?').pluck().get(unfinished), 'interrupted');
+    } finally { second.close(); }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

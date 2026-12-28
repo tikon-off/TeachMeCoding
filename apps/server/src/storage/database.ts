@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { compactFinishedRuns } from './run-events.js';
 
 // Convert old content once, including technical details previously kept outside the table.
 const legacyRequirement = (value: string, intake: string) => `json_object('rows', json((
@@ -15,7 +16,9 @@ const legacyRequirement = (value: string, intake: string) => `json_object('rows'
 )))`;
 
 // Migrations are append-only. Each version, including user_version, commits atomically.
-export const migrations = [
+// A version is SQL text, or a function when the change cannot be written as SQL alone.
+export type Migration = string | ((db: Database.Database) => void);
+export const migrations: Migration[] = [
   `CREATE TABLE spaces (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL);
    CREATE TABLE requirements (space_id TEXT PRIMARY KEY REFERENCES spaces(id), revision INTEGER NOT NULL DEFAULT 0,
      confirmed INTEGER NOT NULL DEFAULT 0 CHECK(confirmed IN (0,1)), value TEXT NOT NULL CHECK(json_valid(value)));
@@ -158,14 +161,34 @@ export const migrations = [
    CREATE TRIGGER pending_route_update BEFORE UPDATE OF state,space_id ON proposals
      WHEN NEW.state='pending' AND EXISTS(SELECT 1 FROM lesson_proposals WHERE space_id=NEW.space_id AND state='pending')
      BEGIN SELECT RAISE(ABORT, 'A content proposal is already pending'); END;`,
+  // Run hot path: keep each run's latest context next to the run instead of searching its events,
+  // timestamp idempotency records so they can expire, and merge the per-token events of finished
+  // runs. Merging keeps every character: one row now carries what many rows carried before.
+  (db) => {
+    for (const table of ['agent_runs', 'task_runs']) {
+      const events = table === 'agent_runs' ? 'agent_events' : 'task_events';
+      db.exec(`ALTER TABLE ${table} ADD COLUMN context TEXT CHECK(json_valid(context));
+        ALTER TABLE ${table} ADD COLUMN compacted INTEGER NOT NULL DEFAULT 0 CHECK(compacted IN (0,1));
+        UPDATE ${table} SET context=(SELECT json_extract(e.value,'$.context') FROM ${events} e
+          WHERE e.space_id=${table}.space_id AND e.run_id=${table}.id AND json_extract(e.value,'$.type')='context' ORDER BY e.seq DESC LIMIT 1);`);
+    }
+    // Existing keys start their retention period at the upgrade, not at some unknown earlier date.
+    db.exec(`ALTER TABLE requests ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0;
+      UPDATE requests SET created_at=CAST(strftime('%s','now') AS INTEGER)*1000;`);
+    compactFinishedRuns(db);
+  },
 ];
 
-export function migrate(db: Database.Database, versions: readonly string[] = migrations) {
+export function migrate(db: Database.Database, versions: readonly Migration[] = migrations) {
   const version = db.pragma('user_version', { simple: true }) as number;
   if (version > versions.length) throw new Error('Database was created by a newer application; upgrade before opening it.');
   for (let index = version; index < versions.length; index++) {
     try {
-      db.transaction(() => { db.exec(versions[index]!); db.pragma(`user_version = ${index + 1}`); })();
+      db.transaction(() => {
+        const step = versions[index]!;
+        if (typeof step === 'string') db.exec(step); else step(db);
+        db.pragma(`user_version = ${index + 1}`);
+      })();
     } catch (cause) {
       throw new Error(`Database migration ${index + 1} failed; existing data was preserved.`, { cause });
     }
