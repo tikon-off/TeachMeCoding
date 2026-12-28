@@ -200,6 +200,9 @@ test('formal intake uses streamed API output, editable drafts and explicit confi
   await expect(page.locator('td, dd').filter({ hasText: /^3 hours a week for 6 weeks$/ })).toBeVisible();
   await expect(page.getByLabel('Reply to Agent', { exact: true })).toHaveValue('New draft written during the request retry');
   await expect(page.getByText('I have Python automation experience, 3 hours a week, and want to build a command-line tool in 6 weeks', { exact: true })).toHaveCount(1);
+  // The retried run drafts the same table, so only the end of the run shows that it has committed.
+  // Saving earlier races that commit and the server rightly answers 409 (see the empty-requirements test).
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Modify', exact: true }).click();
   await page.getByLabel('Answer 4', { exact: true }).fill('4 hours a week');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
