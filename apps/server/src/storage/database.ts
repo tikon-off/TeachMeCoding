@@ -1,4 +1,4 @@
-import { existsSync, renameSync, rmSync } from 'node:fs';
+import { renameSync, rmSync } from 'node:fs';
 import Database from 'better-sqlite3';
 
 // Convert old content once, including technical details previously kept outside the table.
@@ -218,18 +218,16 @@ export function openDatabase(path: string, copyDatabase: DatabaseCopier = vacuum
   } catch (error) { db.close(); throw error; }
 }
 
-// A copy of the database as the previous version left it, kept next to it. It is written under a
-// temporary name and renamed only when complete, so a failed copy (a full disk) never looks like one.
-// An existing copy is trusted only if it opens and holds an older, non-empty database. If no trusted
-// copy can be made the upgrade does not start, and neither does any merging. VACUUM INTO is synchronous;
-// better-sqlite3's backup() is asynchronous and the database opens synchronously.
+// A fresh copy of the database as the previous version left it, kept next to it. Every upgrade attempt
+// writes its own: under a temporary name, renamed over any earlier copy only when complete, so a failed
+// copy (a full disk) never looks like one and a leftover is simply replaced. If no copy can be made the
+// upgrade does not start, and neither does any merging. VACUUM INTO is synchronous; better-sqlite3's
+// backup() is asynchronous and the database opens synchronously.
 function backUpBefore(db: Database.Database, path: string, copyDatabase: DatabaseCopier) {
   const version = db.pragma('user_version', { simple: true }) as number;
   if (path === ':memory:' || path === '' || version === 0 || version >= backupBefore) return;
   const copy = `${path}.before-migration-${backupBefore}`, partial = `${copy}.tmp`;
-  if (isOlderCopy(copy)) return;
   try {
-    rmSync(copy, { force: true });
     rmSync(partial, { force: true });
     copyDatabase(db, partial);
     renameSync(partial, copy);
@@ -237,15 +235,4 @@ function backUpBefore(db: Database.Database, path: string, copyDatabase: Databas
     try { rmSync(partial, { force: true }); } catch { /* Nothing more to clean up. */ }
     throw new Error(`Could not save a copy of the database before migration ${backupBefore}; existing data was preserved.`, { cause });
   }
-}
-
-function isOlderCopy(file: string) {
-  if (!existsSync(file)) return false;
-  let copy: Database.Database | undefined;
-  try {
-    copy = new Database(file, { readonly: true, fileMustExist: true });
-    const version = copy.pragma('user_version', { simple: true }) as number;
-    return version > 0 && version < backupBefore && !!copy.prepare("SELECT 1 FROM sqlite_master WHERE name='spaces'").get();
-  } catch { return false; }
-  finally { copy?.close(); }
 }

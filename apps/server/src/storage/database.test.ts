@@ -312,33 +312,27 @@ test('a failed copy leaves the database untouched, no copy that could be trusted
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('an existing copy is trusted only if it opens and holds an older, non-empty database', () => {
+test('every upgrade attempt writes a fresh copy over whatever is left from an earlier one, and a bad leftover never blocks it', () => {
   for (const [name, make] of [
     ['empty file', (file: string) => writeFileSync(file, '')],
     ['not a database', (file: string) => writeFileSync(file, 'this is not sqlite')],
-    ['a database that was never migrated', (file: string) => new Database(file).close()],
     ['a newer database', (file: string) => withUserVersion(file, migrations.length)],
+    ['a valid but older copy', (file: string) => withUserVersion(file, 12)],
   ] as const) {
-    const root = mkdtempSync(join(tmpdir(), 'tmc-copy-trust-'));
+    const root = mkdtempSync(join(tmpdir(), 'tmc-copy-fresh-'));
     try {
       const { path, copy, space } = legacyFile(root);
       make(copy);
+      writeFileSync(`${copy}.tmp`, 'leftover of a failed copy');
       openDatabase(path).close();
-      const remade = new Database(copy, { readonly: true });
+      const fresh = new Database(copy, { readonly: true });
       try {
-        assert.equal(remade.pragma('user_version', { simple: true }), 13, name);
-        assert.equal(remade.prepare('SELECT id FROM spaces').pluck().get(), space, name);
-      } finally { remade.close(); }
+        assert.equal(fresh.pragma('user_version', { simple: true }), 13, name);
+        assert.equal(fresh.prepare('SELECT id FROM spaces').pluck().get(), space, name);
+      } finally { fresh.close(); }
+      assert.equal(existsSync(`${copy}.tmp`), false, name);
     } finally { rmSync(root, { recursive: true, force: true }); }
   }
-  const root = mkdtempSync(join(tmpdir(), 'tmc-copy-keep-'));
-  try {
-    const { path, copy } = legacyFile(root);
-    withUserVersion(copy, 12); // A real older copy is kept as it is.
-    const before = readFileSync(copy);
-    openDatabase(path).close();
-    assert.deepEqual(readFileSync(copy), before);
-  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('a failure inside migration 14, even one SQLite handles by rolling back itself, never records the new version', () => {
