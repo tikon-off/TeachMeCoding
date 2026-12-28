@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, Check, X } from 'lucide-react'
-import type { LessonProposal } from '@teach-me-coding/contracts'
+import type { LessonProposal } from '@remind-me-how-to-code/contracts'
 import { useApp, useSpace } from '@/app/context'
 import { findUnit } from '@/app/selectors'
 import { lessonProposalStale } from '@/app/lesson-proposals'

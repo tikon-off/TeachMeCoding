@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { validateToolArguments, type ToolCall } from '@earendil-works/pi-ai';
-import { idSchema } from '@teach-me-coding/contracts';
+import { idSchema } from '@remind-me-how-to-code/contracts';
 import { createRouteTools } from './route-tools.js';
 import { openDatabase } from '../storage/database.js';
 import { Learning } from '../modules/learning.js';

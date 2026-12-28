@@ -1,4 +1,4 @@
-import type { CodeExecution } from '@teach-me-coding/contracts'
+import type { CodeExecution } from '@remind-me-how-to-code/contracts'
 import { useTranslation } from 'react-i18next'
 import { localizedExecutionFeedback } from '@/i18n/execution'
 import { formatNotice } from '@/i18n/notice'

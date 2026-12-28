@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { libraryFileLimit, type LibraryDocument } from '@teach-me-coding/contracts';
+import { libraryFileLimit, type LibraryDocument } from '@remind-me-how-to-code/contracts';
 import { Library } from '../modules/library.js';
 import { BusinessError, Learning } from '../modules/learning.js';
 import { openDatabase } from '../storage/database.js';
@@ -12,10 +12,10 @@ import { createApp } from './app.js';
 import { createLocalAccess } from './local-access.js';
 
 test('global arbitrary-format uploads preserve bytes, names and retries across restart; downloads are attachments', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-library-')), db = openDatabase(join(root, 'app.db'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-library-')), db = openDatabase(join(root, 'app.db'));
   const learning = new Learning(db), access = createLocalAccess({ port: 14333 });
   let library = new Library(root);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token };
   const app = () => createApp(access, learning, undefined, undefined, undefined, undefined, undefined, undefined, library);
   const upload = (name: string, bytes: Buffer, id = randomUUID(), extra = {}) => app().request(`/api/library/files?name=${encodeURIComponent(name)}`, {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': id, ...extra }, body: Uint8Array.from(bytes).buffer,
@@ -26,7 +26,7 @@ test('global arbitrary-format uploads preserve bytes, names and retries across r
   try {
     const a = learning.create({ name: 'A', goal: 'A' }), b = learning.create({ name: 'B', goal: 'B' });
     const id = randomUUID(), bytes = Buffer.from([0, 255, 1, 128, 13, 10]);
-    assert.equal((await upload('binary.unknown', bytes, id, { 'X-TMC-Token': '' })).status, 401);
+    assert.equal((await upload('binary.unknown', bytes, id, { 'X-RMHTC-Token': '' })).status, 401);
     assert.equal((await upload('binary.unknown', bytes, id, { Origin: 'http://evil.test' })).status, 403);
     for (const name of ['../escape', 'folder/file.txt', 'back\\slash', '.', '..', 'bad\nname', '€'.repeat(86)]) {
       const invalid = await upload(name, bytes);
@@ -77,7 +77,7 @@ test('global arbitrary-format uploads preserve bytes, names and retries across r
 });
 
 test('streamed size boundary and cancellation never publish partial documents', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-library-limit-')), library = new Library(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-library-limit-')), library = new Library(root);
   const body = (length: number) => {
     let remaining = length;
     return new ReadableStream<Uint8Array>({ pull(controller) {
@@ -107,7 +107,7 @@ test('streamed size boundary and cancellation never publish partial documents', 
 
 test('an unavailable library does not block saved spaces or unrelated APIs', async () => {
   const db = openDatabase(':memory:'), learning = new Learning(db), access = createLocalAccess({ port: 14333 });
-  const app = createApp(access, learning), headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token };
+  const app = createApp(access, learning), headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token };
   try {
     const space = learning.create({ name: 'Saved', goal: 'Preserve me' });
     const unavailable = await app.request('/api/library', { headers });
@@ -121,10 +121,10 @@ test('an unavailable library does not block saved spaces or unrelated APIs', asy
 });
 
 test('library error responses project safe business details and hide unexpected failures', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-library-errors-')), library = new Library(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-library-errors-')), library = new Library(root);
   const access = createLocalAccess({ port: 14333 });
   const app = createApp(access, undefined, undefined, undefined, undefined, undefined, undefined, undefined, library);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token };
   try {
     for (const [error, status, body] of [
       [new BusinessError(409, { code: 'LIBRARY_UPLOAD_CONFLICT' }), 409, { code: 'LIBRARY_UPLOAD_CONFLICT' }],

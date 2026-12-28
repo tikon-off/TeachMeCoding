@@ -1,4 +1,4 @@
-import type { CodeExecution, CodePlan } from '@teach-me-coding/contracts'
+import type { CodeExecution, CodePlan } from '@remind-me-how-to-code/contracts'
 
 export type UnitStatus = 'not_started' | 'learning' | 'needs_work' | 'passed' | 'skipped'
 export type ContentState = 'none' | 'generating' | 'ready' | 'failed'
@@ -13,7 +13,7 @@ export interface Unit {
   hasLesson?: boolean
   started?: boolean
   active?: boolean
-  historicalPass?: import('@teach-me-coding/contracts').UnitDetail['historicalPass']
+  historicalPass?: import('@remind-me-how-to-code/contracts').UnitDetail['historicalPass']
   lessonRevision?: number
   lessonKey: string
   lastAdvice?: string[]
@@ -31,8 +31,8 @@ export interface Quote {
   source: QuoteSource
   text: string
   label: string
-  caption?: import('@teach-me-coding/contracts').Quote['caption']
-  provenance?: import('@teach-me-coding/contracts').Quote['provenance']
+  caption?: import('@remind-me-how-to-code/contracts').Quote['caption']
+  provenance?: import('@remind-me-how-to-code/contracts').Quote['provenance']
 }
 
 export type MessageStatus = 'thinking' | 'streaming' | 'done' | 'stopped' | 'error'
@@ -41,15 +41,15 @@ export interface Message {
   id: string
   runId?: string
   retryOf?: string
-  queuedPrompts?: import('@teach-me-coding/contracts').QueuedPrompt[]
+  queuedPrompts?: import('@remind-me-how-to-code/contracts').QueuedPrompt[]
   role: 'user' | 'agent'
   text: string
-  parts?: import('@teach-me-coding/contracts').AgentDisplayPart[]
+  parts?: import('@remind-me-how-to-code/contracts').AgentDisplayPart[]
   full?: string
   quote?: Quote
   status?: MessageStatus
-  error?: import('@teach-me-coding/contracts').BusinessErrorDetail
-  notice?: import('@teach-me-coding/contracts').BusinessErrorResponse
+  error?: import('@remind-me-how-to-code/contracts').BusinessErrorDetail
+  notice?: import('@remind-me-how-to-code/contracts').BusinessErrorResponse
   sequence?: number
   inAssessment?: boolean
   createdAt: number
@@ -59,7 +59,7 @@ export interface Session {
   id: string
   unitId: string | null
   scope?: 'intake' | 'route' | 'unit'
-  settings?: import('@teach-me-coding/contracts').SessionDetail['settings']
+  settings?: import('@remind-me-how-to-code/contracts').SessionDetail['settings']
   title: string
   updatedAt: number
   messages: Message[]
@@ -119,11 +119,11 @@ export interface OnboardMsg {
   id: string
   role: 'user' | 'agent'
   text: string
-  parts?: import('@teach-me-coding/contracts').AgentDisplayPart[]
+  parts?: import('@remind-me-how-to-code/contracts').AgentDisplayPart[]
   status?: MessageStatus
 }
 
-export type Requirement = import('@teach-me-coding/contracts').Requirement
+export type Requirement = import('@remind-me-how-to-code/contracts').Requirement
 
 export interface Space {
   id: string

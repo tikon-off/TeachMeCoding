@@ -50,7 +50,7 @@ const transports: { provider: Provider; url: string; headers: Record<string, str
     body: { query, limit: 2 }, payload: { success: true, data: rankedRows.map((row) => ({ ...row, description: longSnippet })) } },
   { provider: 'firecrawl-free', url: 'https://api.firecrawl.dev/v2/search', headers: {},
     body: { query, limit: 2 }, payload: { success: true, data: { web: rankedRows.map((row) => ({ ...row, snippet: longSnippet })) } } },
-  { provider: 'parallel', url: 'https://api.parallel.ai/v1/search', headers: { 'x-api-key': key, 'user-agent': 'TeachMeCoding/1.0' },
+  { provider: 'parallel', url: 'https://api.parallel.ai/v1/search', headers: { 'x-api-key': key, 'user-agent': 'RemindMeHowToCode/1.0' },
     body: { search_queries: [query], advanced_settings: { max_results: 2 } }, snippet: 'First part\nSecond part',
     payload: { results: rankedRows.map((row) => ({ ...row, excerpts: ['First part', 'Second part'] })) } },
   { provider: 'perplexity', url: 'https://api.perplexity.ai/search', headers: { authorization: `Bearer ${key}` },

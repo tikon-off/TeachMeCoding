@@ -143,7 +143,7 @@ test('same-name tools within a scene or across providers fail instead of overrid
 });
 
 test('all six scenes can list and read global documents and execute Bash without Skills', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-library-tools-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-library-tools-')), db = openDatabase(':memory:');
   const learning = new Learning(db), library = new Library(root), { space, units } = populated(learning);
   const actions = new Actions(learning, new Projects(root));
   try {

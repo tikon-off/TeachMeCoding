@@ -10,7 +10,7 @@ import { FileCredentialStore } from '../models/credentials.js';
 import { openSavedModel } from './saved-model.js';
 
 test('paid checks obey the instance lock, restore saved choices and never run business recovery', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-saved-model-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-saved-model-')), data = openDataDirectory(root);
   const selection = { provider: 'openrouter', model: 'stealth/space-bunny-alpha', thinkingLevel: 'low' };
   try {
     data.db.prepare("INSERT INTO app_settings VALUES ('model', ?)").run(JSON.stringify(selection));

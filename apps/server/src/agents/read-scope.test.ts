@@ -9,7 +9,7 @@ import { readTools } from './read-tools.js';
 
 // Layout: <root>/project is the learner's project; everything else beside it is outside.
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-scope-')), project = join(root, 'project');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-scope-')), project = join(root, 'project');
   for (const folder of ['project/sub', 'project-evil', 'outside', 'library', 'skills/one', 'skills/loose'])
     mkdirSync(join(root, folder), { recursive: true });
   const write = (path: string, text: string) => writeFileSync(join(root, path), text);

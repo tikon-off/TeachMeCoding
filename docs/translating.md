@@ -24,7 +24,7 @@ HTTP errors return only the status code, a stable domain `code`, and scalar `par
 
 ## Language selection
 
-`apps/web/src/i18n/locale.ts` lists the supported languages and resolves the active one: the first language in the browser's list that matches a supported language, otherwise English. A value saved under `tmc-language` that names an unsupported language is ignored, so a browser that once stored `zh-CN` falls back to English.
+`apps/web/src/i18n/locale.ts` lists the supported languages and resolves the active one: the first language in the browser's list that matches a supported language, otherwise English. A value saved under `rmhtc-language` that names an unsupported language is ignored, so a browser that once stored `zh-CN` falls back to English.
 
 ## Adding a language
 
@@ -39,7 +39,7 @@ HTTP errors return only the status code, a stable domain `code`, and scalar `par
 ```sh
 pnpm check:i18n
 pnpm check
-pnpm --filter @teach-me-coding/web test
+pnpm --filter @remind-me-how-to-code/web test
 pnpm build
 ```
 

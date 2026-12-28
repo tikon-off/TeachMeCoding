@@ -1,4 +1,4 @@
-import type { BusinessErrorResponse, LibraryDocument, RunEvent } from '@teach-me-coding/contracts';
+import type { BusinessErrorResponse, LibraryDocument, RunEvent } from '@remind-me-how-to-code/contracts';
 import { NoticeError, notice } from '@/i18n/notice';
 
 let token: Promise<string> | undefined;
@@ -23,7 +23,7 @@ export class ApiError extends NoticeError {
 }
 export async function access(refresh = false) {
   if (refresh) token = undefined;
-  token ??= fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } }).then(async (response) => {
+  token ??= fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } }).then(async (response) => {
     if (!response.ok) throw new ApiError(response.status, undefined, notice('common', 'errors.connection'));
     return (await response.json() as { token: string }).token;
   }).catch((error: unknown) => { token = undefined; throw error; });
@@ -35,7 +35,7 @@ export async function api<T>(path: string, input?: unknown): Promise<T> {
   // Failed/unknown outcomes retain their key. A retry cannot create another resource.
   if (body !== undefined && !pending.has(fingerprint)) pending.set(fingerprint, requestId());
   const send = async () => fetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST', body,
-    headers: { 'X-TMC-Token': await access(), ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'Idempotency-Key': pending.get(fingerprint)! }) },
+    headers: { 'X-RMHTC-Token': await access(), ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'Idempotency-Key': pending.get(fingerprint)! }) },
   });
   let response = await send();
   if (response.status === 401) { token = undefined; response = await send(); }
@@ -46,7 +46,7 @@ export async function api<T>(path: string, input?: unknown): Promise<T> {
 }
 
 async function fileRequest(path: string, init?: RequestInit) {
-  const send = async () => fetch(`/api${path}`, { ...init, headers: { ...init?.headers, 'X-TMC-Token': await access() } });
+  const send = async () => fetch(`/api${path}`, { ...init, headers: { ...init?.headers, 'X-RMHTC-Token': await access() } });
   let response = await send();
   if (response.status === 401) { token = undefined; response = await send(); }
   if (!response.ok) {
@@ -78,7 +78,7 @@ export async function streamRun(path: string, after: number, signal: AbortSignal
   let timer = setTimeout(() => idle.abort(), 20_000)
   let reader: ReadableStreamDefaultReader<string> | undefined;
   try {
-    const send = async () => fetch(`/api${path}/stream?after=${after}`, { signal: AbortSignal.any([signal, idle.signal]), headers: { 'X-TMC-Token': await access() } });
+    const send = async () => fetch(`/api${path}/stream?after=${after}`, { signal: AbortSignal.any([signal, idle.signal]), headers: { 'X-RMHTC-Token': await access() } });
     let response = await send();
     if (response.status === 401) { token = undefined; response = await send(); }
     if (!response.ok || !response.body) throw new ApiError(response.status, undefined, notice('common', 'errors.stream'));

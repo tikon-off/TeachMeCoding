@@ -14,7 +14,7 @@ import { CodeEditor } from '@/components/workbench/ide-panel'
 import { findUnit } from '@/app/selectors'
 import { pendingDecision } from '@/app/lesson-proposals'
 import { useApp, useSpace } from '@/app/context'
-import { codeCommands } from '@teach-me-coding/contracts'
+import { codeCommands } from '@remind-me-how-to-code/contracts'
 import { ExecutionResult } from './execution-result'
 
 function QuestionHeader({ n, title, prompt }: { n: number; title: string; prompt: string }) {

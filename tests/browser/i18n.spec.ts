@@ -24,11 +24,11 @@ test('first render is English for every browser locale and ignores a stale saved
     const context = await browser.newContext({ baseURL, locale });
     try {
       const page = await context.newPage();
-      if (saved) await page.addInitScript((value) => localStorage.setItem('tmc-language', value), saved);
+      if (saved) await page.addInitScript((value) => localStorage.setItem('rmhtc-language', value), saved);
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page.getByRole('heading', { name: 'What would you like to learn today?' })).toBeVisible();
-      await expect(page).toHaveTitle('TeachMeCoding · Learn coding with an Agent');
+      await expect(page).toHaveTitle('Remind Me How To Code · Learn coding with an Agent');
     } finally { await context.close(); }
   }
   const context = await browser.newContext({ baseURL, locale: 'en-US' });
@@ -54,7 +54,7 @@ test('a save failure keeps the editor, drafts and terminal, and the original err
   const terminal = page.getByRole('textbox', { name: 'Local terminal input', exact: true });
   const restart = page.getByRole('button', { name: 'New terminal', exact: true });
   if (await restart.isVisible()) { await restart.click(); await expect(restart).toHaveCount(0); }
-  await terminal.pressSequentially('export TMC_I18N=kept; printf "I18N_READY\\n"');
+  await terminal.pressSequentially('export RMHTC_I18N=kept; printf "I18N_READY\\n"');
   await terminal.press('Enter');
   await expect(page.locator('.xterm-rows')).toContainText('I18N_READY');
   const originalTerminal = await terminal.elementHandle();
@@ -77,7 +77,7 @@ test('a save failure keeps the editor, drafts and terminal, and the original err
   await page.unroute('**/project/save');
   await page.getByRole('button', { name: 'Retry', exact: true }).first().click();
   await expect(saveError).toHaveCount(0);
-  await terminal.pressSequentially('printf "I18N_%s\\n" "$TMC_I18N"'); await terminal.press('Enter');
+  await terminal.pressSequentially('printf "I18N_%s\\n" "$RMHTC_I18N"'); await terminal.press('Enter');
   await expect(page.locator('.xterm-rows')).toContainText('I18N_kept');
   await shot(page, info, 'workbench-en');
   await page.getByRole('button', { name: 'Stop terminal', exact: true }).click();
@@ -111,7 +111,7 @@ test('MCP connection failures show the catalog message, including after reload',
   await page.getByRole('tab', { name: 'MCP', exact: true }).click();
   await page.getByRole('button', { name: 'Add MCP Server', exact: true }).click();
   await page.getByLabel('Server name', { exact: true }).fill(`missing-${info.project.name}`);
-  await page.getByLabel('Launch command', { exact: true }).fill('/tmc-i18n-no-such-executable');
+  await page.getByLabel('Launch command', { exact: true }).fill('/rmhtc-i18n-no-such-executable');
   await page.getByRole('button', { name: 'Add server', exact: true }).click();
   const server = page.getByRole('listitem', { name: `missing-${info.project.name}`, exact: true });
   await expect(server).toContainText('Connection failed');
@@ -259,7 +259,7 @@ test('marker catalogs expose untranslated text and accessibility attributes acro
   });
   await page.getByRole('button', { name: '⟦settings.openSettings⟧', exact: true }).click();
   const unmarked = () => page.evaluate((content) => {
-    const allowed = new Set(['TeachMeCoding', 'Agent', 'YOLO', 'IDE', 'Enter', 'Shift', 'CRLF', 'UTF-8', 'npx', 'https://example.com/mcp', ...content]);
+    const allowed = new Set(['Remind Me How To Code', 'Agent', 'YOLO', 'IDE', 'Enter', 'Shift', 'CRLF', 'UTF-8', 'npx', 'https://example.com/mcp', ...content]);
     const violations: string[] = [];
     const inspect = (value: string) => {
       const remainder = value.replace(/⟦[^⟧]*⟧/g, '').trim();

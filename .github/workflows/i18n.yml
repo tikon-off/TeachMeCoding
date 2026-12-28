@@ -16,10 +16,10 @@ jobs:
       - uses: pnpm/action-setup@v4
       # These checks do not execute the backend or build its native dependencies.
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm --filter @teach-me-coding/contracts build
+      - run: pnpm --filter @remind-me-how-to-code/contracts build
       - run: pnpm check:i18n
       # Reads tracked PDF files through poppler's pdftotext, the tool the application itself needs.
       - run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - run: pnpm check:language
-      - run: pnpm --filter @teach-me-coding/web check
-      - run: pnpm --filter @teach-me-coding/web test
+      - run: pnpm --filter @remind-me-how-to-code/web check
+      - run: pnpm --filter @remind-me-how-to-code/web test

@@ -17,7 +17,7 @@ const skipWindows = { skip: process.platform === 'win32' && 'POSIX signals' };
 
 /** A fresh folder, and a way to start commands in it that is always cleaned up (whole process group). */
 function scene() {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-stop-tree-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-stop-tree-'));
   const started: ChildProcess[] = [];
   return {
     root,

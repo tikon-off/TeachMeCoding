@@ -20,7 +20,7 @@ const { Executions } = await import(`../apps/server/${directory}/modules/executi
 const { createLocalAccess, terminalUpgradeGate } = await import(`../apps/server/${directory}/http/local-access.js`) as typeof import('../apps/server/src/http/local-access.js');
 const { Terminals } = await import(`../apps/server/${directory}/runtime/terminals.js`) as typeof import('../apps/server/src/runtime/terminals.js');
 const { listenHost, serverConfig } = await import(`../apps/server/${directory}/config/server.js`) as typeof import('../apps/server/src/config/server.js');
-const root = mkdtempSync(join(tmpdir(), `tmc-teaching-browser-${mode}-`));
+const root = mkdtempSync(join(tmpdir(), `rmhtc-teaching-browser-${mode}-`));
 const data = openDataDirectory(root), learning = new Learning(data.db);
 const projects = new Projects(root), terminals = new Terminals((space) => projects.root(space));
 const actions = new Actions(learning, projects);
@@ -45,7 +45,7 @@ const agents = new TeachingRuntime(learning, syntheticSource, { stream: commandA
     },
   },
 });
-const config = serverConfig({ NODE_ENV: mode, PORT: mode === 'production' ? '14320' : '14321', TMC_WEB_PORT: '15173' });
+const config = serverConfig({ NODE_ENV: mode, PORT: mode === 'production' ? '14320' : '14321', RMHTC_WEB_PORT: '15173' });
 const access = createLocalAccess(config);
 const server = serve({ hostname: listenHost, port: config.port, fetch: createApp(access, learning, projects, agents).fetch });
 server.on('upgrade', terminalUpgradeGate(access, terminals, (space) => learning.space(space)));

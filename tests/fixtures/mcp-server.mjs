@@ -29,7 +29,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     const difference = params.arguments?.left - params.arguments?.right;
     const result = params.name === 'subtract' ? { content: [{ type: 'text', text: String(difference) }], structuredContent: { difference } }
       : params.name === 'fail' ? { isError: true, content: [{ type: 'text', text: 'synthetic tool failed' }] }
-      : { content: [{ type: 'text', text: JSON.stringify({ explicit: process.env.TMC_FIXTURE_TOKEN, ambient: process.env.TMC_AMBIENT_SECRET ?? null, cwd: process.cwd() }) }] };
+      : { content: [{ type: 'text', text: JSON.stringify({ explicit: process.env.RMHTC_FIXTURE_TOKEN, ambient: process.env.RMHTC_AMBIENT_SECRET ?? null, cwd: process.cwd() }) }] };
     send({ id, result });
   } else send({ id, error: { code: -32601, message: 'Unknown fixture method' } });
 }

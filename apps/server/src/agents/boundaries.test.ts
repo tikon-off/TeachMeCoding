@@ -52,7 +52,7 @@ test('lesson submission validates bounded text without enforcing Markdown layout
 });
 
 test('normal model completion without a lesson artifact fails durably instead of publishing prose', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-missing-lesson-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-missing-lesson-'));
   let data = openDataDirectory(root), learning = new Learning(data.db);
   const { space, units } = populated(learning), unit = units[0]!;
   let requests = 0;
@@ -140,7 +140,7 @@ test('model streams and active tools have no whole-run deadline; explicit stoppi
 });
 
 test('explicit debug snapshots contain synthetic tool body with private modes; default persistence omits it', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-debug-')), debug = join(root, 'private-snapshots');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-debug-')), debug = join(root, 'private-snapshots');
   writeFileSync(join(root, 'code.txt'), 'SYNTHETIC-DEBUG-BODY');
   const db = openDatabase(':memory:'), l = new Learning(db), { space, units } = populated(l);
   const session = l.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'debug' });

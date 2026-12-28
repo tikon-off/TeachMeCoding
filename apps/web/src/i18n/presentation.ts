@@ -1,4 +1,4 @@
-import type { ActionProposal } from '@teach-me-coding/contracts'
+import type { ActionProposal } from '@remind-me-how-to-code/contracts'
 import type { Quote, Session } from '../app/types'
 import i18n from './index'
 import { formatNotice } from './notice'

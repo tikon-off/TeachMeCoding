@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseHTML } from 'linkedom/worker';
-import type { SearchProvider, WebSearchResult } from '@teach-me-coding/contracts';
+import type { SearchProvider, WebSearchResult } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from '../modules/learning.js';
 
 export const searchModelDefaults = { gemini: 'gemini-3.6-flash', grok: 'grok-4.7', kimi: 'kimi-k2.6' } as const;
@@ -292,7 +292,7 @@ export async function runHttpSearch(provider: HttpProvider, apiKey: string | und
         if (provider === 'firecrawl') headers.Authorization = `Bearer ${apiKey}`;
         body = { query: input.query, limit: input.count }; break;
       case 'parallel': url = 'https://api.parallel.ai/v1/search'; headers['x-api-key'] = apiKey!;
-        headers['User-Agent'] = 'TeachMeCoding/1.0';
+        headers['User-Agent'] = 'RemindMeHowToCode/1.0';
         body = { search_queries: [input.query], advanced_settings: { max_results: input.count } }; break;
       case 'perplexity': url = 'https://api.perplexity.ai/search'; headers.Authorization = `Bearer ${apiKey}`;
         body = { query: input.query, max_results: input.count }; break;

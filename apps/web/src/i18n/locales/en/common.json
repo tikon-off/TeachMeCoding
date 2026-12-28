@@ -1,6 +1,6 @@
 {
   "document": {
-    "title": "TeachMeCoding · Learn coding with an Agent",
+    "title": "Remind Me How To Code · Learn coding with an Agent",
     "description": "Create a learning space for your goal. An Agent plans your path, creates lessons, and helps you practice and assess your progress."
   },
   "sessionTitles": { "intake": "Learning requirements", "route": "Learning roadmap", "unit": "New conversation" },

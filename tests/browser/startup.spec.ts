@@ -6,7 +6,7 @@ for (const theme of ['light', 'dark'] as const) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light', reducedMotion: 'no-preference' });
-    await page.addInitScript((selected) => localStorage.setItem('tmc-theme', selected), theme);
+    await page.addInitScript((selected) => localStorage.setItem('rmhtc-theme', selected), theme);
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     await page.route(/\/(?:src\/app\/workspace\.tsx(?:\?.*)?|assets\/workspace-[^/]+\.js)$/, async (route) => {
@@ -18,7 +18,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       await expect(loading).toBeVisible();
       await expect(loading.getByRole('status')).toHaveText('Loading…');
-      await expect(loading.getByText('TeachMeCoding', { exact: true })).toBeVisible();
+      await expect(loading.getByText('Remind Me How To Code', { exact: true })).toBeVisible();
       await expect(loading).toHaveCSS('background-color', theme === 'light' ? 'rgb(251, 251, 251)' : 'rgb(16, 16, 16)');
       await page.evaluate(() => document.fonts.ready);
       const brand = loading.locator('.code-loading-brand');
@@ -55,7 +55,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('renders connected startup page', async ({ page }, testInfo) => {
   await page.goto('/diagnostics');
-  await expect(page.getByRole('heading', { name: 'TeachMeCoding' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Remind Me How To Code' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Local service connected');
   await page.screenshot({ path: `artifacts/startup-${testInfo.project.name}.png` });
 });
@@ -76,7 +76,7 @@ test('ships fonts, icons and theme styles without online resources', async ({ pa
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
     return Promise.all([
-      document.fonts.load('400 16px "Geist Variable"', 'TeachMeCoding'),
+      document.fonts.load('400 16px "Geist Variable"', 'Remind Me How To Code'),
       document.fonts.load('400 16px "Geist Mono Variable"', 'fn main()'),
     ]).then((families) => families.map((family) => family.length));
   });
@@ -94,9 +94,9 @@ test('same-origin browser can bootstrap a token and pass the protected check', a
   await page.goto('/');
   const result = await page.evaluate(async () => {
     const denied = await fetch('/api/access/check', { method: 'POST' });
-    const bootstrap = await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } });
+    const bootstrap = await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } });
     const { token } = await bootstrap.json();
-    const checked = await fetch('/api/access/check', { method: 'POST', headers: { 'X-TMC-Token': token } });
+    const checked = await fetch('/api/access/check', { method: 'POST', headers: { 'X-RMHTC-Token': token } });
     return { denied: denied.status, bootstrap: bootstrap.status, checked: checked.status,
       result: await checked.json(), cache: bootstrap.headers.get('cache-control') };
   });
@@ -104,7 +104,7 @@ test('same-origin browser can bootstrap a token and pass the protected check', a
 });
 
 test('external Origin and illegal Host are rejected through the actual entrypoint', async ({ request }) => {
-  const origin = await request.get('/api/access', { headers: { Origin: 'https://evil.test', 'X-TMC-Client': 'browser' } });
+  const origin = await request.get('/api/access', { headers: { Origin: 'https://evil.test', 'X-RMHTC-Client': 'browser' } });
   expect(origin.status()).toBe(403);
   expect(origin.headers()['access-control-allow-origin']).toBeUndefined();
   const host = await request.get('/api/health', { headers: { Host: 'evil.test' } });

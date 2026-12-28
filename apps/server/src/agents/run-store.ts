@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { businessErrorResponse, idSchema, type AgentContext, type AgentEventData, type AgentRun, type BusinessErrorDetail, type RunEvents } from '@teach-me-coding/contracts';
+import { businessErrorResponse, idSchema, type AgentContext, type AgentEventData, type AgentRun, type BusinessErrorDetail, type RunEvents } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from '../modules/learning.js';
 import { log } from '../logging/logger.js';
 import { coalesceDelta, compactFinishedRuns, isDelta, runFamilies, type RunTables } from '../storage/run-events.js';

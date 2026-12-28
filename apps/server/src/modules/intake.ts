@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { businessErrorResponse, intakeMetadataSchema, questionAnswerSchema, questionInputSchema, researchInputSchema,
-  type BusinessErrorDetail, type IntakeMetadata, type IntakeReadiness, type QuestionRound, type RequirementState, type ResearchDossier, type ResearchRef } from '@teach-me-coding/contracts';
+  type BusinessErrorDetail, type IntakeMetadata, type IntakeReadiness, type QuestionRound, type RequirementState, type ResearchDossier, type ResearchRef } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from './learning.js';
 
 type Question = QuestionRound['questions'][number];

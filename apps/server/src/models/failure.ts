@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { BusinessErrorDetail } from '@teach-me-coding/contracts';
+import type { BusinessErrorDetail } from '@remind-me-how-to-code/contracts';
 
 const oauthErrorSchema = z.object({ error: z.union([z.string(), z.object({ code: z.string().optional(), type: z.string().optional() })]) });
 const reauthCodes = new Set(['invalid_grant', 'invalid_client', 'refresh_token_expired', 'refresh_token_reused', 'refresh_token_invalidated']);

@@ -5,11 +5,13 @@ import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { loadSkills } from '@earendil-works/pi-coding-agent';
-import type { SkillInstallation, SkillLeaderboard, SkillLeaderboardView, SkillSearch } from '@teach-me-coding/contracts';
+import type { SkillInstallation, SkillLeaderboard, SkillLeaderboardView, SkillSearch } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from '../modules/learning.js';
 import { stopProcessTree } from '../runtime/processes.js';
 
-const metadataFile = '.tmc-install.json';
+const metadataFile = '.rmhtc-install.json';
+// Skills installed before the rename carry this file instead. It is read, never written, and replaced on the next update.
+const legacyMetadataFile = '.tmc-install.json';
 const installationSchema = z.object({
   source: z.string(), skill: z.string(), ref: z.string().nullable(), upstreamHash: z.string().nullable(),
   contentHash: z.string(), cliVersion: z.string(), sourceUrl: z.string().optional(), skillPath: z.string().optional(),
@@ -106,8 +108,11 @@ export class SkillLibrary {
   }
   private readMetadata(folder: string): SkillInstallation | null {
     if (!existsSync(folder) || lstatSync(folder).isSymbolicLink()) return null;
-    try { return installationSchema.parse(JSON.parse(readFileSync(join(folder, metadataFile), 'utf8'))); }
-    catch { return null; }
+    for (const name of [metadataFile, legacyMetadataFile]) {
+      try { return installationSchema.parse(JSON.parse(readFileSync(join(folder, name), 'utf8'))); }
+      catch { /* Try the next name. */ }
+    }
+    return null;
   }
   metadata(filePath: string): SkillInstallation | null {
     const folder = dirname(filePath);
@@ -118,7 +123,7 @@ export class SkillLibrary {
     const result: string[] = [];
     const walk = (path: string) => {
       for (const entry of readdirSync(path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-        if (entry.name === metadataFile) continue;
+        if (entry.name === metadataFile || entry.name === legacyMetadataFile) continue;
         const file = join(path, entry.name);
         if (entry.isSymbolicLink()) throw new BusinessError(409, { code: 'SKILL_SYMLINK_UNSUPPORTED' });
         if (entry.isDirectory()) walk(file);

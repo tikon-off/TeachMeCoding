@@ -10,7 +10,7 @@ const apiKey: Credential = { type: 'api_key', key: 'synthetic-key' };
 const oauth: Credential = { type: 'oauth', access: 'a', refresh: 'r', expires: 0 };
 
 function dir() {
-  return mkdtempSync(join(tmpdir(), 'tmc-credentials-'));
+  return mkdtempSync(join(tmpdir(), 'rmhtc-credentials-'));
 }
 
 test('credentials round-trip through one private file and list hides secrets', async () => {

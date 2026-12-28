@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { McpClient, StdioTransport, StreamableHttpTransport, toLlmContent, type McpTransport } from '@earendil-works/pi-mcp';
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import { mcpConfigurationSchema, mcpServerEntrySchema, type McpConfiguration, type McpSettings, type McpServerConfiguration } from '@teach-me-coding/contracts';
+import { mcpConfigurationSchema, mcpServerEntrySchema, type McpConfiguration, type McpSettings, type McpServerConfiguration } from '@remind-me-how-to-code/contracts';
 import { terminalEnvironment } from '../runtime/terminal-env.js';
 import { BusinessError } from '../modules/learning.js';
 
@@ -46,7 +46,7 @@ export class McpService {
     if (this.closed) return;
     for (const [name, config] of Object.entries(this.configuration.mcpServers)) {
       if (this.connections.has(name)) continue;
-      const client = new McpClient({ name: 'teach-me-coding', version: '1.0.0', requestTimeoutMs: (config.timeout ?? 60) * 1000 });
+      const client = new McpClient({ name: 'remind-me-how-to-code', version: '1.0.0', requestTimeoutMs: (config.timeout ?? 60) * 1000 });
       const connection: Connection = { config, client, tools: [], ready: Promise.resolve(),
         status: { name, state: config.enabled === false ? 'disabled' : 'connecting', error: null, tools: [] } };
       this.connections.set(name, connection);

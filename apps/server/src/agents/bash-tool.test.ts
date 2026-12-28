@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import type { AgentToolResult } from '@earendil-works/pi-agent-core';
-import type { ActionProposal } from '@teach-me-coding/contracts';
+import type { ActionProposal } from '@remind-me-how-to-code/contracts';
 import { Library } from '../modules/library.js';
 import { createAgentBash, readOnlyGitEnvironment, type CommandApproval } from './bash-tool.js';
 import { createReadScope } from './read-scope.js';
@@ -18,13 +18,13 @@ const autonomous = (library: Library, runId: string) => createAgentBash({ librar
 const settled = (state: ActionProposal['state'], result: ActionProposal['result'] = null) => ({ state, result }) as ActionProposal;
 
 test('autonomous Bash preserves errors and cumulative snapshots; truncated output can be read until run cleanup', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-')), library = new Library(root);
-  const run = randomUUID(), secret = process.env.TMC_BASH_TEST_SECRET;
-  process.env.TMC_BASH_TEST_SECRET = 'DO-NOT-INHERIT';
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-')), library = new Library(root);
+  const run = randomUUID(), secret = process.env.RMHTC_BASH_TEST_SECRET;
+  process.env.RMHTC_BASH_TEST_SECRET = 'DO-NOT-INHERIT';
   try {
     assert.deepEqual(library.tools().map((t) => t.name), ['list_library_files']);
     const bash = autonomous(library, run);
-    const cwd = await bash.execute('cwd', { command: 'printf "%s\n" "$PWD" "${TMC_BASH_TEST_SECRET-unset}"' });
+    const cwd = await bash.execute('cwd', { command: 'printf "%s\n" "$PWD" "${RMHTC_BASH_TEST_SECRET-unset}"' });
     assert.ok(text(cwd).endsWith('/library\nunset\n'));
     const failed = await bash.execute('failed', { command: 'printf stdout; printf stderr >&2; exit 7' });
     assert.equal(failed.isError, true); assert.match(text(failed), /stdout/); assert.match(text(failed), /stderr/);
@@ -54,13 +54,13 @@ test('autonomous Bash preserves errors and cumulative snapshots; truncated outpu
     library.release(run); assert.equal(existsSync(path), false);
     assert.deepEqual(readdirSync(join(root, 'bash-output')), []);
   } finally {
-    if (secret === undefined) delete process.env.TMC_BASH_TEST_SECRET; else process.env.TMC_BASH_TEST_SECRET = secret;
+    if (secret === undefined) delete process.env.RMHTC_BASH_TEST_SECRET; else process.env.RMHTC_BASH_TEST_SECRET = secret;
     await library.close(); rmSync(root, { recursive: true, force: true });
   }
 });
 
 test('autonomous Bash supports optional timeout, stopping and shutdown without escaped writes', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-stop-')), library = new Library(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-stop-')), library = new Library(root);
   try {
     const bash = autonomous(library, randomUUID());
     await assert.rejects(bash.execute('timeout', { command: 'printf timeout-ready; sleep 5; touch timeout-escaped', timeout: 0.1 }), /timeout-ready[\s\S]*timed out after 0.1 seconds/);
@@ -85,7 +85,7 @@ test('autonomous Bash supports optional timeout, stopping and shutdown without e
 });
 
 test('autonomous Bash reaps ordinary background jobs and stops runaway output at the disk ceiling', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-limits-')), library = new Library(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-limits-')), library = new Library(root);
   try {
     const bash = autonomous(library, randomUUID());
     await bash.execute('background', { command: '(while [ ! -e release-background ]; do sleep 0.02; done; printf escaped > background-escaped) >/dev/null 2>&1 & printf finished' });
@@ -100,7 +100,7 @@ test('autonomous Bash reaps ordinary background jobs and stops runaway output at
 });
 
 test('only read-only commands run without asking; everything else waits for the learner and obeys the decision', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-approval-')), library = new Library(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-approval-')), library = new Library(root);
   const asked: { command: string; reason: string }[] = []; let answer: ActionProposal = settled('rejected'), auto = false;
   const approval: CommandApproval = { autonomous: () => auto, propose: async (command, reason) => { asked.push({ command, reason }); return answer; } };
   try {
@@ -145,7 +145,7 @@ test('only read-only commands run without asking; everything else waits for the 
 });
 
 test('a run with no conversation can only use read-only commands, and stopping while waiting abandons the question', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-background-')), library = new Library(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-background-')), library = new Library(root);
   try {
     const background = createAgentBash({ library, runId: randomUUID(), cwd: library.directory, approval: { autonomous: () => false } });
     assert.match(text(await background.execute('write', { command: 'touch created' })), /no conversation to ask/);
@@ -161,7 +161,7 @@ test('a run with no conversation can only use read-only commands, and stopping w
 });
 
 test('allowlisted git ignores execution hooks planted in the repository config', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-git-')), library = new Library(root), repo = join(root, 'repo');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-git-')), library = new Library(root), repo = join(root, 'repo');
   const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
   try {
     mkdirSync(repo);
@@ -204,7 +204,7 @@ test('allowlisted git ignores execution hooks planted in the repository config',
 });
 
 test('read-only commands that point outside the project wait for the learner, and git stays inside the project folder', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-scope-')), library = new Library(root), project = join(root, 'project');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-scope-')), library = new Library(root), project = join(root, 'project');
   const asked: string[] = [];
   const approval: CommandApproval = { autonomous: () => false, propose: async (command) => { asked.push(command); return settled('rejected'); } };
   try {
@@ -231,7 +231,7 @@ test('read-only commands that point outside the project wait for the learner, an
 });
 
 test('two plain files named HEAD and commondir cannot make allowlisted git read another repository', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-commondir-')), library = new Library(root), victim = join(root, 'victim'), project = join(root, 'project');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-commondir-')), library = new Library(root), victim = join(root, 'victim'), project = join(root, 'project');
   const run = (cwd: string, env: Record<string, string>, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', ...env } });
   try {
     mkdirSync(victim); mkdirSync(project);

@@ -9,7 +9,7 @@ import { spawn } from 'node-pty';
 import { terminalEnvironment } from '../runtime/terminal-env.js';
 
 test('SQLite persists exact values after close and reopen in disposable storage', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'teach-me-coding-db-'));
+  const directory = await mkdtemp(join(tmpdir(), 'remind-me-how-to-code-db-'));
   let db: Database.Database | undefined;
   try {
     const path = join(directory, 'app.db');
@@ -39,7 +39,7 @@ test('terminal environment excludes credentials and Node injection settings', ()
 
 for (const terminate of [false, true]) {
   test(`PTY ${terminate ? 'forced cleanup' : 'input, output and nonzero exit'} leaves no process`, async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), 'teach-me-coding-pty-'));
+    const directory = await mkdtemp(join(tmpdir(), 'remind-me-how-to-code-pty-'));
     let pty: ReturnType<typeof spawn> | undefined;
     let exited: Promise<{ exitCode: number; signal?: number }> | undefined;
     let hasExited = false;

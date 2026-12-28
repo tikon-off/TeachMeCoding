@@ -3,7 +3,7 @@
 import { Check, CircleDashed, CircleDot, RotateCcw, SkipForward } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AgentDisplayPart } from '@teach-me-coding/contracts'
+import type { AgentDisplayPart } from '@remind-me-how-to-code/contracts'
 import { defaultComponents } from 'streamdown'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import { MessageResponse, type MessageResponseProps } from '@/components/ai-elements/message'

@@ -288,9 +288,9 @@ test('long Markdown questions and omitted grading arrays remain usable after sav
   await expect(page.getByText('Explain how empty input is handled', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Load starter code', exact: true })).toHaveCount(0);
   const readUnit = () => page.evaluate(async () => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
     const query = new URL(location.href).searchParams;
-    return (await fetch(`/api/spaces/${query.get('space')}/units/${query.get('unit')}`, { headers: { 'X-TMC-Token': token } })).json();
+    return (await fetch(`/api/spaces/${query.get('space')}/units/${query.get('unit')}`, { headers: { 'X-RMHTC-Token': token } })).json();
   });
   const unit = await readUnit();
   expect(unit.assessment.q1.length).toBeGreaterThan(200);
@@ -361,8 +361,8 @@ test('reasoning assessment failure retries the same attempt; expired evidence st
   await page.screenshot({ path: `artifacts/teaching-nonexecution-result-${info.project.name}.png`, animations: 'disabled' });
   const changed = await page.evaluate(async () => {
     const id = new URLSearchParams(location.search).get('space');
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const headers = { 'X-TMC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() };
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const headers = { 'X-RMHTC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() };
     const workspace = await (await fetch(`/api/spaces/${id}`, { headers })).json();
     return (await fetch(`/api/spaces/${id}/requirement`, { method: 'POST', headers, body: JSON.stringify({ ...workspace.requirement,
       value: { rows: [...workspace.requirement.value.rows, { question: 'Additional plan?', answer: 'The changed plan' }] } }) })).status;
@@ -393,8 +393,8 @@ test('a lost opening response retries one space, message and automatically start
   await page.reload();
   await expect(page.getByText(opening, { exact: true })).toHaveCount(1);
   const counts = await page.evaluate(async (name) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const headers = { 'X-TMC-Token': token };
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const headers = { 'X-RMHTC-Token': token };
     const spaces = await (await fetch('/api/spaces', { headers })).json();
     const workspace = await (await fetch(`/api/spaces/${new URL(location.href).searchParams.get('space')}`, { headers })).json();
     return { spaces: spaces.filter((space: { name: string }) => space.name === name).length, runs: workspace.runs.length };
@@ -416,9 +416,9 @@ test('unit access follows published courseware and lesson generation reads earli
   await expect(secondRow.getByRole('button', { name: 'Locked', exact: true })).toBeDisabled();
   await expect(secondRow).toContainText('Unlocks when all preceding Lessons are saved; passing Assessments is not required');
   const denied = await page.evaluate(async ({ space, unit }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
     const response = await fetch(`/api/spaces/${space}/units/${unit}/tasks`, { method: 'POST',
-      headers: { 'X-TMC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'X-RMHTC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ kind: 'lesson', revision: 0 }) });
     return { status: response.status, body: await response.json() };
   }, { space: initial.id, unit: second.id });
@@ -454,8 +454,8 @@ test('unit access follows published courseware and lesson generation reads earli
   await secondRow.getByRole('button', { name: 'Enter', exact: true }).click();
   await expect(page.locator('.lesson-prose')).toContainText('Building on the command-line arguments introduced in the previous unit');
   const evidence = await page.evaluate(async ({ space, first, second }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const headers = { 'X-TMC-Token': token };
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const headers = { 'X-RMHTC-Token': token };
     const work = await (await fetch(`/api/spaces/${space}`, { headers })).json();
     const task = work.tasks.find((task: { unitId: string; kind: string }) => task.unitId === second && task.kind === 'lesson');
     return {
@@ -515,9 +515,9 @@ test('empty requirements are editable and late intake cannot replace saved or un
 async function changeTableElsewhere(page: Page, goal: string) {
   const saved = await workspace(page, goal);
   const status = await page.evaluate(async ({ id, requirement }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
     const rows = requirement.value.rows.map((row: { question: string; answer: string }, index: number) => index === 0 ? { ...row, answer: 'Changed in another tab' } : row);
-    const response = await fetch(`/api/spaces/${id}/requirement`, { method: 'POST', headers: { 'X-TMC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    const response = await fetch(`/api/spaces/${id}/requirement`, { method: 'POST', headers: { 'X-RMHTC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ revision: requirement.revision, value: { rows }, confirmed: false }) });
     return response.status;
   }, { id: saved.id, requirement: saved.requirement });
@@ -803,8 +803,8 @@ test('AI Elements renders ordered reasoning, tools and Markdown after stream rep
   await page.getByTestId('tool-call').screenshot({ path: `artifacts/tool-arguments-${info.project.name}.png`, animations: 'disabled' });
   await expect(page.locator('button button')).toHaveCount(0);
   const snapshots = await page.evaluate(async () => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const headers = { 'X-TMC-Token': token }, space = new URL(location.href).searchParams.get('space');
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const headers = { 'X-RMHTC-Token': token }, space = new URL(location.href).searchParams.get('space');
     const work = await (await fetch(`/api/spaces/${space}`, { headers })).json();
     const session = await (await fetch(`/api/spaces/${space}/sessions/${work.sessions[0].id}`, { headers })).text();
     return session;
@@ -823,9 +823,9 @@ test('AI Elements renders ordered reasoning, tools and Markdown after stream rep
   await expect(page.getByLabel('Edit agent_example.py', { exact: true })).toHaveText('print("hello")', { useInnerText: true });
   await expect(page.getByRole('region', { name: 'IDE and terminal', exact: true }).getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
   const code = await page.evaluate(async () => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
     const space = new URL(location.href).searchParams.get('space');
-    const response = await fetch(`/api/spaces/${space}/project/file?path=agent_example.py`, { headers: { 'X-TMC-Token': token } });
+    const response = await fetch(`/api/spaces/${space}/project/file?path=agent_example.py`, { headers: { 'X-RMHTC-Token': token } });
     return response.json();
   });
   expect(code.content).toBe('print("hello")');
@@ -1224,8 +1224,8 @@ test('lesson review gates all sessions, rejects from the applied baseline and ac
   await page.getByRole('button', { name: 'New conversation', exact: true }).click();
   await expect(input).toHaveCount(0); await expect(decision).toHaveAttribute('data-proposal-id', aId!);
   const blocked = await page.evaluate(async ({ space, unit }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const headers = { 'X-TMC-Token': token, 'Content-Type': 'application/json' };
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const headers = { 'X-RMHTC-Token': token, 'Content-Type': 'application/json' };
     const work = await (await fetch(`/api/spaces/${space}`, { headers })).json();
     const attempts = [
       [`/spaces/${space}/sessions/${work.sessions.find((session: { scope: string }) => session.scope === 'route').id}/runs`, { text: 'Make a second round of proposals in a row', quote: null, draftRevision: 0 }],
@@ -1358,9 +1358,9 @@ test('lesson review of independent regeneration keeps the applied document reada
   const work = await workspace(page, goal), unit = work.route.content.stages[0].units[0].id;
   const applied = await readUnit(page, work.id, unit);
   const generated = await page.evaluate(async ({ space, unit }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
     const response = await fetch(`/api/spaces/${space}/units/${unit}/tasks`, { method: 'POST',
-      headers: { 'X-TMC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'X-RMHTC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ kind: 'lesson', revision: 1 }) });
     return { status: response.status, task: await response.json() };
   }, { space: work.id, unit });
@@ -1473,15 +1473,15 @@ test('lesson review of title-only edits remains actionable in a readonly fullscr
 
 async function readUnit(page: Page, space: string, unit: string): Promise<UnitDetail> {
   return page.evaluate(async ({ space, unit }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    return (await fetch(`/api/spaces/${space}/units/${unit}`, { headers: { 'X-TMC-Token': token } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    return (await fetch(`/api/spaces/${space}/units/${unit}`, { headers: { 'X-RMHTC-Token': token } })).json();
   }, { space, unit });
 }
 
 async function workspace(page: Page, name: string) {
   return page.evaluate(async (name) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const headers = { 'X-TMC-Token': token };
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const headers = { 'X-RMHTC-Token': token };
     const spaces = await (await fetch('/api/spaces', { headers })).json();
     const id = spaces.find((space: { name: string }) => space.name === name).id;
     return (await fetch(`/api/spaces/${id}`, { headers })).json();
@@ -1768,8 +1768,8 @@ test('real code assessment shows errors and cancellation, fixes output and keeps
   await page.screenshot({ path: `artifacts/code-verified-${info.project.name}.png` });
   const saved = await workspace(page, name), unit = saved.route.content.stages[0].units[0].id;
   const evidence = await page.evaluate(async ({ space, unit }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    return (await fetch(`/api/spaces/${space}/units/${unit}/executions`, { headers: { 'X-TMC-Token': token } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    return (await fetch(`/api/spaces/${space}/units/${unit}/executions`, { headers: { 'X-RMHTC-Token': token } })).json();
   }, { space: saved.id, unit });
   expect(evidence).toHaveLength(5); // Lost-response retry did not rerun the first program.
   expect(evidence.at(-1).code).toBe(correct);
@@ -1864,8 +1864,8 @@ test('native automatic compaction streams its status, hydrates after reload and 
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
   const before = await workspace(page, goal), runId = before.runs[0].id;
   const snapshot = await page.evaluate(async ({ space, run }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    return (await fetch(`/api/spaces/${space}/runs/${run}`, { headers: { 'X-TMC-Token': token } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    return (await fetch(`/api/spaces/${space}/runs/${run}`, { headers: { 'X-RMHTC-Token': token } })).json();
   }, { space: before.id, run: runId });
   expect(snapshot.state).toBe('succeeded'); expect(snapshot.context.tokens).toBeNull();
   expect(snapshot.context.compaction.reason).toBe('threshold');

@@ -3,7 +3,7 @@ import { isAbsolute, join, resolve, relative, sep } from 'node:path';
 import { homedir } from 'node:os';
 import type Database from 'better-sqlite3';
 import { loadSkills, formatSkillsForPrompt, type Skill, type LoadSkillsResult } from '@earendil-works/pi-coding-agent';
-import { skillConfigurationSchema, skillInstallSchema, skillLeaderboardQuerySchema, skillLocalSchema, skillPathSchema, type SkillConfiguration, type SkillDetails, type SkillSettings } from '@teach-me-coding/contracts';
+import { skillConfigurationSchema, skillInstallSchema, skillLeaderboardQuerySchema, skillLocalSchema, skillPathSchema, type SkillConfiguration, type SkillDetails, type SkillSettings } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from '../modules/learning.js';
 import { hash, xmlText } from '../agents/context.js';
 import { SkillLibrary, searchSkills, skillLeaderboard } from './skill-library.js';

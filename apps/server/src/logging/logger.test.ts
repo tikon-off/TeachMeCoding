@@ -53,8 +53,8 @@ test('the level filters lines and defaults to warn', () => {
   assert.equal(verbose.lines.length, 1);
   assert.equal(parseLogLevel(undefined), 'warn');
   assert.equal(parseLogLevel('info'), 'info');
-  assert.throws(() => parseLogLevel('trace'), /TMC_LOG_LEVEL must be/);
-  for (const inherited of ['toString', 'constructor', 'hasOwnProperty', '__proto__']) assert.throws(() => parseLogLevel(inherited), /TMC_LOG_LEVEL must be/);
+  assert.throws(() => parseLogLevel('trace'), /RMHTC_LOG_LEVEL must be/);
+  for (const inherited of ['toString', 'constructor', 'hasOwnProperty', '__proto__']) assert.throws(() => parseLogLevel(inherited), /RMHTC_LOG_LEVEL must be/);
 });
 
 test('a failing sink never breaks the caller', () => {

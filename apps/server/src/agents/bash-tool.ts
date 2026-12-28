@@ -3,7 +3,7 @@ import { join, parse, resolve } from 'node:path';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { Type } from '@earendil-works/pi-ai';
 import { createBashTool, type BashToolInput } from '@earendil-works/pi-coding-agent';
-import type { ActionProposal } from '@teach-me-coding/contracts';
+import type { ActionProposal } from '@remind-me-how-to-code/contracts';
 import type { Library } from '../modules/library.js';
 import { bashOperations, createBashOperations } from '../runtime/bash.js';
 import { isReadOnlyCommand } from './command-policy.js';

@@ -1,7 +1,7 @@
 import { createAssistantMessageEventStream, createProvider, InMemoryCredentialStore, type Api, type AssistantMessage, type JsonObject, type Message, type Model } from '@earendil-works/pi-ai';
 import { getBuiltinModel } from '@earendil-works/pi-ai/providers/all';
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
-import type { IntakeMetadata, RouteSubmission } from '@teach-me-coding/contracts';
+import type { IntakeMetadata, RouteSubmission } from '@remind-me-how-to-code/contracts';
 import type { ModelSource } from '../models/service.js';
 import { randomUUID } from 'node:crypto';
 import type { Learning } from '../modules/learning.js';

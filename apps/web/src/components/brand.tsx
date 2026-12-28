@@ -35,7 +35,7 @@ export function Brand({ onClick, label }: { onClick?: () => void; label?: string
   const inner = (
     <>
       <BrandMark />
-      <span className="text-sm font-semibold tracking-tight">TeachMeCoding</span>
+      <span className="text-sm font-semibold tracking-tight">Remind Me How To Code</span>
     </>
   )
   if (!onClick) return <div className="flex items-center gap-2">{inner}</div>

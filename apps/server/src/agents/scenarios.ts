@@ -1,5 +1,5 @@
 import { Type } from '@earendil-works/pi-ai';
-import { fileProposalSchema, conclusionSchema, type ActionProposal } from '@teach-me-coding/contracts';
+import { fileProposalSchema, conclusionSchema, type ActionProposal } from '@remind-me-how-to-code/contracts';
 import { BusinessError, type Learning } from '../modules/learning.js';
 import type { Actions } from '../modules/actions.js';
 import type { FrozenContext } from './context.js';

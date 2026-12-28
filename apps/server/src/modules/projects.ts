@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { createEntrySchema, idSchema, renameEntrySchema, saveFileSchema, type ProjectEntry, type ProjectFile } from '@teach-me-coding/contracts';
+import { createEntrySchema, idSchema, renameEntrySchema, saveFileSchema, type ProjectEntry, type ProjectFile } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from './learning.js';
 
+// Atomic writes go through a hidden temporary file. Leftovers from before the rename carry the old prefix and stay hidden too.
+const isWriteTemporary = (name: string) => name.startsWith('.rmhtc-write-') || name.startsWith('.tmc-write-');
 const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const forbidden = () => new BusinessError(422, { code: 'PROJECT_UNSAFE_PATH' });
 const conflict = () => new BusinessError(409, { code: 'PROJECT_FILE_CONFLICT' });
@@ -27,7 +29,7 @@ export class Projects {
   }
   private path(root: string, relative: string, allowMissing = false) {
     const parts = relative.split('/');
-    if (!relative || relative.length > 1000 || /[\\\x00-\x1f\x7f:]/.test(relative) || parts.some((p) => !p || p === '.' || p === '..' || p.startsWith('.tmc-write-'))) throw forbidden();
+    if (!relative || relative.length > 1000 || /[\\\x00-\x1f\x7f:]/.test(relative) || parts.some((p) => !p || p === '.' || p === '..' || isWriteTemporary(p))) throw forbidden();
     let path = root;
     for (let index = 0; index < parts.length; index++) {
       path = join(path, parts[index]!);
@@ -71,7 +73,7 @@ export class Projects {
       }
       const entry: ProjectEntry = { path: relative, kind: 'directory', version: '' };
       if (relative) entries.push(entry);
-      const children = readdirSync(path).sort().filter((name) => !name.startsWith('.tmc-write-'));
+      const children = readdirSync(path).sort().filter((name) => !isWriteTemporary(name));
       const versions = children.map((name) => `${name}:${visit(relative ? `${relative}/${name}` : name, depth + 1)}`);
       entry.version = hash(`${info.dev}:${info.ino}:${info.mtimeNs}:${versions.join('|')}`);
       return entry.version;
@@ -101,7 +103,7 @@ export class Projects {
     if (Buffer.byteLength(v.content) > 1_000_000 || v.content.includes('\0')) throw new BusinessError(413, { code: 'PROJECT_TEXT_REQUIRED' });
     const root = this.root(space), path = this.path(root, v.path);
     if (this.file(path, v.path).version !== v.version) throw conflict();
-    const temporary = join(dirname(path), `.tmc-write-${randomUUID()}`);
+    const temporary = join(dirname(path), `.rmhtc-write-${randomUUID()}`);
     let fd: number | undefined;
     try {
       fd = openSync(temporary, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW, Number(stat(path)!.mode & 0o777n));

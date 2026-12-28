@@ -1,4 +1,4 @@
-import type { RouteContent } from '@teach-me-coding/contracts'
+import type { RouteContent } from '@remind-me-how-to-code/contracts'
 import i18n from '../i18n'
 
 type RouteStage = RouteContent['stages'][number]

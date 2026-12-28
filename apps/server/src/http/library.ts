@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { libraryFileLimit } from '@teach-me-coding/contracts';
+import { libraryFileLimit } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from '../modules/learning.js';
 import type { Library } from '../modules/library.js';
 import { log } from '../logging/logger.js';

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { SkillDetails, SkillUpdate } from '@teach-me-coding/contracts'
+import type { SkillDetails, SkillUpdate } from '@remind-me-how-to-code/contracts'
 import { api } from '@/lib/api'
 import { formatNotice, notice, type UiNotice } from '@/i18n/notice'
 import { Alert, AlertDescription } from '@/components/ui/alert'

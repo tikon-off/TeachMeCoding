@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { removedHostWarning, startupEnvironment } from '@teach-me-coding/contracts/startup';
+import { legacyEnvironmentWarnings, removedHostWarning, startupEnvironment } from '@remind-me-how-to-code/contracts/startup';
 import { listenHost, serverConfig } from './config/server.js';
 import { createApp } from './http/app.js';
 import { createLocalAccess, terminalUpgradeGate } from './http/local-access.js';
@@ -24,7 +24,8 @@ try {
   const environment = startupEnvironment();
   const hostWarning = removedHostWarning();
   if (hostWarning) console.warn(hostWarning);
-  configureLogger(parseLogLevel(environment.TMC_LOG_LEVEL));
+  for (const line of legacyEnvironmentWarnings()) console.warn(line);
+  configureLogger(parseLogLevel(environment.RMHTC_LOG_LEVEL));
   const config = serverConfig(environment);
   const { port } = config;
   const data = openDataDirectory(dataDirectory(environment));
@@ -55,10 +56,10 @@ try {
   const agents = new TeachingRuntime(learning, models, {
     actions, executions, mcp, skills, search, library,
     projectDirectory: (space) => projects.root(space),
-    debugDirectory: environment.TMC_AGENT_DEBUG_SNAPSHOTS === '1' ? join(data.root, 'agent-debug') : undefined,
+    debugDirectory: environment.RMHTC_AGENT_DEBUG_SNAPSHOTS === '1' ? join(data.root, 'agent-debug') : undefined,
   });
   const server = serve({ fetch: createApp(access, learning, projects, agents, models ?? undefined, mcp, skills, search, library).fetch, hostname: listenHost, port }, () => {
-    console.log(`TeachMeCoding listening on http://${listenHost}:${port}`);
+    console.log(`Remind Me How To Code listening on http://${listenHost}:${port}`);
   });
   server.on('upgrade', terminalUpgradeGate(access, terminals, (space) => learning.space(space)));
   const close = () => Promise.all([agents.close(), terminals.close(), actions.close(), executions.close(), mcp?.close(), skills?.close(), search?.close(), library?.close()]).then(() => models?.close());
@@ -70,11 +71,11 @@ try {
   server.on('close', () => { void close().finally(() => data.close()); });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void close().finally(() => server.close()); });
 } catch (error) {
-  if (error instanceof Error && error.message.startsWith('TMC_LOG_LEVEL')) console.error(error.message);
+  if (error instanceof Error && error.message.startsWith('RMHTC_LOG_LEVEL')) console.error(error.message);
   else {
-    console.error('Cannot open local data. Check TMC_DATA_DIR, directory permissions and database version.');
+    console.error('Cannot open local data. Check RMHTC_DATA_DIR, directory permissions and database version.');
     log.error('Startup failed.', error);
-    if (error instanceof Error && (error.message.startsWith('Database ') || error.message.startsWith('Data ') || error.message.startsWith('TMC_DATA_DIR') || error.message.startsWith('TMC_PREVIEW_ORIGIN') || error.message.startsWith('Startup .env'))) console.error(error.message);
+    if (error instanceof Error && (error.message.startsWith('Database ') || error.message.startsWith('Data ') || error.message.startsWith('RMHTC_DATA_DIR') || error.message.startsWith('RMHTC_PREVIEW_ORIGIN') || error.message.startsWith('Startup .env'))) console.error(error.message);
   }
   process.exitCode = 1;
 }

@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { applyAgentEvent, createSessionSchema, routeContentSchema, saveRequirementSchema, type AgentDisplayPart } from '@teach-me-coding/contracts';
+import { applyAgentEvent, createSessionSchema, routeContentSchema, saveRequirementSchema, type AgentDisplayPart } from '@remind-me-how-to-code/contracts';
 import { migrate, migrations, openDatabase } from './database.js';
 import { compactFinishedRuns } from './run-events.js';
 import { Learning } from '../modules/learning.js';
@@ -200,7 +200,7 @@ test('migration 13 preserves every existing row and prevents concurrent route an
 });
 
 test('a database created by v0.2.0 upgrades in place: same replies, merged per-token events, new run columns, timestamped idempotency records', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-upgrade-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-upgrade-'));
   const path = join(root, 'app.db');
   const legacy = new Database(path);
   const [space, intake, route, finished, unfinished, task] = Array.from({ length: 6 }, () => randomUUID()) as [string, string, string, string, string, string];
@@ -264,7 +264,7 @@ test('a database created by v0.2.0 upgrades in place: same replies, merged per-t
 });
 
 test('a stored event that is not an event does not stop the upgrade, and a new database gets no copy', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-upgrade-odd-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-upgrade-odd-'));
   const [space, session, run] = Array.from({ length: 3 }, () => randomUUID()) as [string, string, string];
   try {
     const fresh = openDatabase(join(root, 'fresh.db')); fresh.close();
@@ -297,7 +297,7 @@ function legacyFile(root: string) {
 const withUserVersion = (file: string, version: number) => { const db = new Database(file); migrate(db, migrations.slice(0, version)); db.close(); };
 
 test('a failed copy leaves the database untouched, no copy that could be trusted, and the upgrade does not start', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-copy-fail-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-copy-fail-'));
   try {
     const { path, copy, bytes } = legacyFile(root);
     // A full disk leaves a partial file behind and then fails.
@@ -319,7 +319,7 @@ test('every upgrade attempt writes a fresh copy over whatever is left from an ea
     ['a newer database', (file: string) => withUserVersion(file, migrations.length)],
     ['a valid but older copy', (file: string) => withUserVersion(file, 12)],
   ] as const) {
-    const root = mkdtempSync(join(tmpdir(), 'tmc-copy-fresh-'));
+    const root = mkdtempSync(join(tmpdir(), 'rmhtc-copy-fresh-'));
     try {
       const { path, copy, space } = legacyFile(root);
       make(copy);

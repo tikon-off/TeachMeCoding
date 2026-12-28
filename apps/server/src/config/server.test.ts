@@ -3,44 +3,64 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { removedHostWarning, startupEnvironment } from '@teach-me-coding/contracts/startup';
+import { legacyEnvironmentWarnings, removedHostWarning, startupEnvironment } from '@remind-me-how-to-code/contracts/startup';
 import { listenHost, serverConfig } from './server.js';
 
 test('startup files load only the six startup options, without exporting credentials or choosing the runtime mode', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-startup-config-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-startup-config-'));
   const path = join(root, '.env');
   const before = process.env.PORT;
   try {
     writeFileSync(path, [
-      'TMC_DATA_DIR="/tmp/synthetic data #17"', 'HOST=0.0.0.0', 'PORT=4431 # API', 'TMC_WEB_PORT=5531',
-      'TMC_PREVIEW_ORIGIN=http://127.0.0.1:54492', 'TMC_AGENT_DEBUG_SNAPSHOTS=1', 'TMC_LOG_LEVEL=debug',
+      'RMHTC_DATA_DIR="/tmp/synthetic data #17"', 'HOST=0.0.0.0', 'PORT=4431 # API', 'RMHTC_WEB_PORT=5531',
+      'RMHTC_PREVIEW_ORIGIN=http://127.0.0.1:54492', 'RMHTC_AGENT_DEBUG_SNAPSHOTS=1', 'RMHTC_LOG_LEVEL=debug',
       'NODE_ENV=development', 'OPENROUTER_API_KEY=synthetic-secret', 'OPENROUTER_MODEL=ignored/model',
       'BRAVE_API_KEY=synthetic-search-secret', 'VITE_SECRET=not-public', 'HTTPS_PROXY=http://ignored.test',
     ].join('\n'));
     assert.deepEqual(startupEnvironment({}, path), {
-      TMC_DATA_DIR: '/tmp/synthetic data #17', PORT: '4431', TMC_WEB_PORT: '5531',
-      TMC_PREVIEW_ORIGIN: 'http://127.0.0.1:54492', TMC_AGENT_DEBUG_SNAPSHOTS: '1', TMC_LOG_LEVEL: 'debug',
+      RMHTC_DATA_DIR: '/tmp/synthetic data #17', PORT: '4431', RMHTC_WEB_PORT: '5531',
+      RMHTC_PREVIEW_ORIGIN: 'http://127.0.0.1:54492', RMHTC_AGENT_DEBUG_SNAPSHOTS: '1', RMHTC_LOG_LEVEL: 'debug',
     });
     assert.equal(process.env.PORT, before);
     const environment = {
-      TMC_DATA_DIR: '/tmp/override', HOST: '0.0.0.0', PORT: '4432', TMC_WEB_PORT: '5532',
-      TMC_PREVIEW_ORIGIN: 'http://localhost:54493', TMC_AGENT_DEBUG_SNAPSHOTS: '0', NODE_ENV: 'production',
+      RMHTC_DATA_DIR: '/tmp/override', HOST: '0.0.0.0', PORT: '4432', RMHTC_WEB_PORT: '5532',
+      RMHTC_PREVIEW_ORIGIN: 'http://localhost:54493', RMHTC_AGENT_DEBUG_SNAPSHOTS: '0', NODE_ENV: 'production',
       OPENROUTER_API_KEY: 'synthetic-ambient-secret',
     };
     const original = { ...environment };
     assert.deepEqual(startupEnvironment(environment, path), {
-      TMC_DATA_DIR: '/tmp/override', PORT: '4432', TMC_WEB_PORT: '5532',
-      TMC_PREVIEW_ORIGIN: 'http://localhost:54493', TMC_AGENT_DEBUG_SNAPSHOTS: '0', TMC_LOG_LEVEL: 'debug', NODE_ENV: 'production',
+      RMHTC_DATA_DIR: '/tmp/override', PORT: '4432', RMHTC_WEB_PORT: '5532',
+      RMHTC_PREVIEW_ORIGIN: 'http://localhost:54493', RMHTC_AGENT_DEBUG_SNAPSHOTS: '0', RMHTC_LOG_LEVEL: 'debug', NODE_ENV: 'production',
     });
     assert.deepEqual(environment, original);
     assert.throws(() => serverConfig(startupEnvironment({ PORT: '' }, path)), /PORT must be an integer/);
-    writeFileSync(path, 'TMC_DATA_DIR=${HOME}/data\n');
-    assert.equal(startupEnvironment({}, path).TMC_DATA_DIR, '${HOME}/data');
+    writeFileSync(path, 'RMHTC_DATA_DIR=${HOME}/data\n');
+    assert.equal(startupEnvironment({}, path).RMHTC_DATA_DIR, '${HOME}/data');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the deprecated TMC_* names still work for one release and each use is reported once', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-startup-legacy-'));
+  const path = join(root, '.env');
+  try {
+    writeFileSync(path, 'TMC_LOG_LEVEL=debug\nTMC_WEB_PORT=5531\nRMHTC_WEB_PORT=5532\n');
+    // The old name fills a gap; the new name wins wherever it is set.
+    assert.deepEqual(startupEnvironment({ TMC_DATA_DIR: '/tmp/old', TMC_PREVIEW_ORIGIN: 'http://localhost:1111', RMHTC_PREVIEW_ORIGIN: 'http://localhost:2222' }, path), {
+      RMHTC_DATA_DIR: '/tmp/old', RMHTC_WEB_PORT: '5532', RMHTC_PREVIEW_ORIGIN: 'http://localhost:2222', RMHTC_LOG_LEVEL: 'debug',
+    });
+    assert.deepEqual(legacyEnvironmentWarnings({ TMC_DATA_DIR: '/tmp/old', TMC_PREVIEW_ORIGIN: 'http://localhost:1111', RMHTC_PREVIEW_ORIGIN: 'http://localhost:2222' }, path), [
+      'TMC_DATA_DIR is deprecated and will stop working in the next release; rename it to RMHTC_DATA_DIR.',
+      'TMC_WEB_PORT is ignored because RMHTC_WEB_PORT is set; remove TMC_WEB_PORT.',
+      'TMC_PREVIEW_ORIGIN is ignored because RMHTC_PREVIEW_ORIGIN is set; remove TMC_PREVIEW_ORIGIN.',
+      'TMC_LOG_LEVEL is deprecated and will stop working in the next release; rename it to RMHTC_LOG_LEVEL.',
+    ]);
+    assert.deepEqual(legacyEnvironmentWarnings({}, join(root, 'missing.env')), []);
+    assert.deepEqual(legacyEnvironmentWarnings({ RMHTC_DATA_DIR: '/tmp/new' }, join(root, 'missing.env')), []);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('a startup file is optional, but unreadable files fail without exposing their contents', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-startup-file-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-startup-file-'));
   try {
     assert.deepEqual(startupEnvironment({ PORT: '4311', NODE_ENV: 'development' }, join(root, 'missing.env')), { PORT: '4311', NODE_ENV: 'development' });
     assert.deepEqual(serverConfig(startupEnvironment({}, join(root, 'missing.env'))), { port: 4310, development: false });
@@ -55,22 +75,22 @@ test('the listen address is fixed to loopback and ports are validated', () => {
   assert.deepEqual(serverConfig({ PORT: '4311', NODE_ENV: 'development' }), { port: 4311, development: true });
   for (const PORT of ['', '0', '-1', '65536', '4.2', '0x10', 'invalid']) {
     assert.throws(() => serverConfig({ PORT }), /PORT must be an integer/);
-    assert.throws(() => serverConfig({ TMC_WEB_PORT: PORT }), /TMC_WEB_PORT must be an integer/);
+    assert.throws(() => serverConfig({ RMHTC_WEB_PORT: PORT }), /RMHTC_WEB_PORT must be an integer/);
   }
-  assert.equal(serverConfig({ TMC_WEB_PORT: '15173' }).webPort, 15173);
+  assert.equal(serverConfig({ RMHTC_WEB_PORT: '15173' }).webPort, 15173);
 });
 
 test('preview origins are explicit canonical HTTP loopback origins', () => {
-  assert.equal(serverConfig({ TMC_PREVIEW_ORIGIN: 'http://127.0.0.1:54492/' }).previewOrigin, 'http://127.0.0.1:54492');
-  assert.equal(serverConfig({ TMC_PREVIEW_ORIGIN: 'http://localhost:5174' }).previewOrigin, 'http://localhost:5174');
-  assert.equal(serverConfig({ TMC_PREVIEW_ORIGIN: 'http://localhost:80' }).previewOrigin, 'http://localhost');
-  for (const TMC_PREVIEW_ORIGIN of ['', '*', 'null', 'https://localhost:54492', 'http://evil.test:54492', 'http://192.168.1.2:54492', 'http://127.0.0.1.evil.test:54492', 'http://user@localhost:54492', 'http://localhost:0', 'http://localhost:65536', 'http://localhost:54492/path', 'http://localhost:54492?x=1', 'http://localhost:54492#x', ' http://localhost:54492', 'http://localhost:54492\n', 'http://127.1:54492']) {
-    assert.throws(() => serverConfig({ TMC_PREVIEW_ORIGIN }), /TMC_PREVIEW_ORIGIN/);
+  assert.equal(serverConfig({ RMHTC_PREVIEW_ORIGIN: 'http://127.0.0.1:54492/' }).previewOrigin, 'http://127.0.0.1:54492');
+  assert.equal(serverConfig({ RMHTC_PREVIEW_ORIGIN: 'http://localhost:5174' }).previewOrigin, 'http://localhost:5174');
+  assert.equal(serverConfig({ RMHTC_PREVIEW_ORIGIN: 'http://localhost:80' }).previewOrigin, 'http://localhost');
+  for (const RMHTC_PREVIEW_ORIGIN of ['', '*', 'null', 'https://localhost:54492', 'http://evil.test:54492', 'http://192.168.1.2:54492', 'http://127.0.0.1.evil.test:54492', 'http://user@localhost:54492', 'http://localhost:0', 'http://localhost:65536', 'http://localhost:54492/path', 'http://localhost:54492?x=1', 'http://localhost:54492#x', ' http://localhost:54492', 'http://localhost:54492\n', 'http://127.1:54492']) {
+    assert.throws(() => serverConfig({ RMHTC_PREVIEW_ORIGIN }), /RMHTC_PREVIEW_ORIGIN/);
   }
 });
 
 test('a removed HOST option in .env is reported by the server unless it names loopback, and is never read', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-startup-host-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-startup-host-'));
   const path = join(root, '.env');
   const warn = t.mock.method(console, 'warn', () => {});
   try {

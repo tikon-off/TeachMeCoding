@@ -1,6 +1,6 @@
 export interface HealthResponse {
   status: 'ok';
-  service: 'teach-me-coding';
+  service: 'remind-me-how-to-code';
 }
 
 export * from './workspace.js';

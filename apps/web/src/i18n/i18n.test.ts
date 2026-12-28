@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { businessErrorResponse, type ActionProposal, type CodeExecution } from '@teach-me-coding/contracts'
+import { businessErrorResponse, type ActionProposal, type CodeExecution } from '@remind-me-how-to-code/contracts'
 import i18n from './index'
 import { languagePreference, resolveLanguage } from './locale'
 import { formatNotice, notice, NoticeError } from './notice'

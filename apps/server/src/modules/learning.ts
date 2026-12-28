@@ -4,7 +4,7 @@ import {
   assessmentDraftSchema, assessmentResultSchema, assessmentSpecSchema, conclusionDecisionSchema, conclusionSchema, createSessionSchema, createSpaceSchema,
   applyAgentEvent, applyPromptQueue, businessErrorResponse, idSchema, lessonChangeSchema, lessonMarkdown, lessonSchema, messageInputSchema, rejectLessonProposalSchema, rejectRouteProposalSchema, renameSpaceSchema, researchInputSchema, researchRefSchema, routeContentSchema, saveRequirementSchema, sessionDraftSchema, sessionSettingsSchema, unlockedUnitIds,
   type AgentContext, type AgentDisplayPart, type AgentEventData, type AssessmentRecord, type BusinessErrorDetail, type LearningConclusion, type Lesson, type LessonProposal, type LessonProposalApplication, type Message, type Proposal, type QueuedPrompt, type ResearchRef, type ResearchSaveResult, type RouteContent, type SessionDetail, type SessionSummary, type SpaceSummary, type UnitDetail, type UnitProgress, type Workspace,
-} from '@teach-me-coding/contracts';
+} from '@remind-me-how-to-code/contracts';
 import { Intake } from './intake.js';
 
 export interface LessonReference { unitId: string; revision: number }

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import Database from 'better-sqlite3';
 import type { JsonObject, Message } from '@earendil-works/pi-ai';
-import type { QuestionAnswer, QuestionInput, QuestionRound, ResearchInput, RouteContent } from '@teach-me-coding/contracts';
+import type { QuestionAnswer, QuestionInput, QuestionRound, ResearchInput, RouteContent } from '@remind-me-how-to-code/contracts';
 import { SearchService } from '../extensions/search.js';
 import type { WebFetchOptions } from '../extensions/web-fetch.js';
 import { createApp } from '../http/app.js';
@@ -593,7 +593,7 @@ test('migration converts legacy fields to ordinary rows without changing confirm
 test('manual Markdown saves are protected, atomic and idempotent; stale edits cannot change pinned documents', async () => {
   const { db, learning, spaceId, sessionId, routeSession } = setup();
   const access = createLocalAccess({ port: 14333 }), app = createApp(access, learning);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
   const post = (path: string, input: unknown, extra = {}) => app.request(`/api${path}`, {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': randomUUID(), ...extra }, body: JSON.stringify(input),
   });
@@ -607,7 +607,7 @@ test('manual Markdown saves are protected, atomic and idempotent; stale edits ca
     const content = '\r\n# Manual addition\r\n\r\nKeep the original whitespace and <plain body>.\r\n\r\n```ts\r\n  parse("€→");\r\n```\r\n  ';
     const other = learning.create({ name: 'Manual-edit isolated space', goal: 'Another goal' });
     const input = { content }, before = snapshot(learning);
-    assert.equal((await post(path, input, { 'X-TMC-Token': '' })).status, 401);
+    assert.equal((await post(path, input, { 'X-RMHTC-Token': '' })).status, 401);
     assert.equal((await post(path, input, { Origin: 'http://evil.test' })).status, 403);
     assert.equal((await post(path, input, { 'Idempotency-Key': '' })).status, 400);
     for (const invalid of [{}, { content: ' \t\r\n' }, { content: null }, { content: 3 }, { content, runId: original.runId }]) {

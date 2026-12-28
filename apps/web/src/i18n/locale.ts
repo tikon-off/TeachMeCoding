@@ -1,7 +1,8 @@
 export const supportedLanguages = ['en'] as const
 export type Language = typeof supportedLanguages[number]
 export type LanguagePreference = Language | 'system'
-export const languageStorageKey = 'tmc-language'
+export const languageStorageKey = 'rmhtc-language'
+export const legacyLanguageStorageKey = 'tmc-language'
 
 const isSupported = (value: unknown): value is Language => supportedLanguages.some((language) => language === value)
 

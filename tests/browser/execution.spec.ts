@@ -16,13 +16,13 @@ test('formal IDE auto-connects real PTY, keeps it through refresh/fullscreen and
   await expect(page.getByText('Runs with your local account permissions', { exact: false })).toHaveCount(0);
   await expect(page.locator('.xterm-rows')).toHaveCSS('font-size', '13px');
   await expect(page.locator('.xterm-rows')).toHaveCSS('font-family', /monospace/);
-  await input.pressSequentially("printf 'REAL_OUTPUT_73\\n'; export TMC_RECONNECT=kept"); await input.press('Enter');
+  await input.pressSequentially("printf 'REAL_OUTPUT_73\\n'; export RMHTC_RECONNECT=kept"); await input.press('Enter');
   await expect(page.locator('.xterm-rows')).toContainText('REAL_OUTPUT_73');
   await page.screenshot({ path: `artifacts/terminal-normal-${info.project.name}.png` });
   await page.getByLabel('Local terminal', { exact: true }).locator('..').screenshot({ path: `artifacts/terminal-clean-${info.project.name}.png` });
   await page.getByRole('button', { name: 'Fullscreen IDE', exact: true }).click();
   await expect(page.getByText('Runs with your local account permissions', { exact: false })).toHaveCount(0);
-  await input.pressSequentially('printf "RECONNECTED_%s\\n" "$TMC_RECONNECT"'); await input.press('Enter');
+  await input.pressSequentially('printf "RECONNECTED_%s\\n" "$RMHTC_RECONNECT"'); await input.press('Enter');
   await expect(page.locator('.xterm-rows')).toContainText('RECONNECTED_kept');
   await page.reload();
   await page.getByRole('button', { name: 'IDE and terminal', exact: true }).click();
@@ -95,7 +95,7 @@ test('terminal waits for the latest autosave, discovers external files and never
   expect(readFileSync(join(root, 'run.sh'), 'utf8')).toContain('RECOVERED_57');
   expect(existsSync(join(root, 'must-not-run'))).toBe(false);
   await input.press('Control+c');
-  await send('tmc_nonexistent_toolchain_83');
+  await send('rmhtc_nonexistent_toolchain_83');
   await expect(page.locator('.xterm-rows')).toContainText('command not found');
   await page.getByRole('button', { name: 'Quote terminal output', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove quote', exact: true })).toBeVisible();

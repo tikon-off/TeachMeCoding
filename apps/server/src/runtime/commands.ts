@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import type { CommandResult } from '@teach-me-coding/contracts';
+import type { CommandResult } from '@remind-me-how-to-code/contracts';
 import { bashShell } from './shell.js';
 import { stopProcessTree } from './processes.js';
 

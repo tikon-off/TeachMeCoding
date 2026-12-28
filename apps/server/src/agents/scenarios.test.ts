@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import type { RouteContent } from '@teach-me-coding/contracts';
+import type { RouteContent } from '@remind-me-how-to-code/contracts';
 import { BusinessError, Learning } from '../modules/learning.js';
 import { openDatabase } from '../storage/database.js';
 import { createApp } from '../http/app.js';
@@ -439,7 +439,7 @@ test('pending-proposal HTTP gates preserve intake answers, permit session reads/
       { prompt: 'Which exercise?', multiple: false, options: [{ label: 'Trace', description: 'Follow the state' }, { label: 'Compare', description: 'Compare alternatives' }] },
     ] } }], 'toolUse')) });
   const access = createLocalAccess({ port: 14333 }), app = createApp(access, learning, undefined, runtime), offlineApp = createApp(access, learning);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
   const post = (path: string, body: unknown, key = randomUUID(), server = app) => server.request(`/api${path}`, {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': key }, body: JSON.stringify(body),
   });
@@ -469,7 +469,7 @@ test('pending-proposal HTTP gates preserve intake answers, permit session reads/
     assert.equal((await post(`${decisionPath}/reject`, { feedback: 17 })).status, 400);
     assert.equal((await post(`${decisionPath}/reject`, { feedback: '', unexpected: true })).status, 400);
     assert.equal((await post(`/spaces/${other.space.id}/proposals/${proposal.id}/reject`, {})).status, 404);
-    assert.equal((await app.request(`/api${decisionPath}/reject`, { method: 'POST', headers: { ...headers, 'X-TMC-Token': '' }, body: '{}' })).status, 401);
+    assert.equal((await app.request(`/api${decisionPath}/reject`, { method: 'POST', headers: { ...headers, 'X-RMHTC-Token': '' }, body: '{}' })).status, 401);
     const key = randomUUID(), rejected = await post(`${decisionPath}/reject`, { feedback: '  Offline feedback  ' }, key, offlineApp);
     assert.equal(rejected.status, 200); const receipt = await rejected.json();
     assert.equal(receipt.run, null); assert.deepEqual(receipt.followupError, { code: 'MODEL_UNAVAILABLE' });

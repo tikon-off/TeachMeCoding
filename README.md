@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="apps/web/public/icon.svg" width="80" alt="TeachMeCoding logo" />
+  <img src="apps/web/public/icon.svg" width="80" alt="Remind Me How To Code logo" />
 </p>
 
-<h1 align="center">TeachMeCoding</h1>
+<h1 align="center">Remind Me How To Code</h1>
 
 <p align="center">
   An AI coding tutor that runs locally: turn learning goals into a roadmap and lessons, practice in real projects, and get assessed using real execution results.
@@ -23,9 +23,9 @@
   <a href="SECURITY.md">Security</a>
 </p>
 
-![TeachMeCoding learning roadmap and agent conversation](docs/images/route-agent-en.png)
+![Remind Me How To Code learning roadmap and agent conversation](docs/images/route-agent-en.png)
 
-TeachMeCoding creates a separate learning space for each learning goal. The teaching agent clarifies your needs, plans a learning roadmap, and writes lessons. You practice in the built-in IDE and local terminal, and coding submissions run on your machine before the model evaluates the results. All data is stored locally in SQLite and project directories, and the entire application runs in a single Node process.
+Remind Me How To Code creates a separate learning space for each learning goal. The teaching agent clarifies your needs, plans a learning roadmap, and writes lessons. You practice in the built-in IDE and local terminal, and coding submissions run on your machine before the model evaluates the results. All data is stored locally in SQLite and project directories, and the entire application runs in a single Node process.
 
 > [!WARNING]
 > The agent can read files, run Bash commands, and access the network with the permissions of the system account running the server. It is **not a sandbox**. Run it only in an environment where you trust the model, tools, and reference materials. See [SECURITY.md](SECURITY.md).
@@ -95,12 +95,12 @@ For coding assessments, install any additional language toolchains you need, suc
 
 ### Install and run
 
-Download `teach-me-coding-0.2.0.tar.gz` and `SHA256SUMS` from [GitHub Releases](https://github.com/tikon-off/TeachMeCoding/releases). The same archive works on both supported platforms: it contains prebuilt server and frontend assets, but not Node.js or dependencies. Install the prerequisites above and reopen your terminal so the updated `PATH` takes effect.
+Download `remind-me-how-to-code-0.2.0.tar.gz` and `SHA256SUMS` from [GitHub Releases](https://github.com/tikon-off/remind-me-how-to-code/releases). The same archive works on both supported platforms: it contains prebuilt server and frontend assets, but not Node.js or dependencies. Install the prerequisites above and reopen your terminal so the updated `PATH` takes effect.
 
 ```sh
 npm install --global pnpm@11.1.0
-tar -xzf teach-me-coding-0.2.0.tar.gz
-cd teach-me-coding-0.2.0
+tar -xzf remind-me-how-to-code-0.2.0.tar.gz
+cd remind-me-how-to-code-0.2.0
 pnpm install --frozen-lockfile
 pnpm start
 ```
@@ -110,8 +110,8 @@ Verify the downloaded archive with `shasum -a 256 -c SHA256SUMS` on macOS or `sh
 To build from source instead:
 
 ```sh
-git clone https://github.com/tikon-off/TeachMeCoding.git
-cd TeachMeCoding
+git clone https://github.com/tikon-off/remind-me-how-to-code.git
+cd Remind Me How To Code
 pnpm install --frozen-lockfile
 pnpm build
 pnpm start
@@ -121,7 +121,7 @@ Open <http://127.0.0.1:4310>. For development from a source checkout, use `pnpm 
 
 ### Configure a model
 
-Open **Settings → Model configuration** and choose a provider, model, and sign-in method. Credentials are stored only in the local data directory (default: `~/.teach-me-coding/`) and are never sent back to the browser.
+Open **Settings → Model configuration** and choose a provider, model, and sign-in method. Credentials are stored only in the local data directory (default: `~/.remind-me-how-to-code/`) and are never sent back to the browser.
 
 ## Usage
 
@@ -151,7 +151,7 @@ See the [configuration guide](docs/configuration.md) for all options, the data d
 
 ## Contributing
 
-Bug reports and suggestions are welcome through [Issues](https://github.com/tikon-off/TeachMeCoding/issues). Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
+Bug reports and suggestions are welcome through [Issues](https://github.com/tikon-off/remind-me-how-to-code/issues). Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
 
 ## Acknowledgments
 

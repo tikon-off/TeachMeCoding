@@ -14,9 +14,9 @@ const shot = async (page: Page, info: TestInfo, state: string) => {
 };
 async function business<T>(page: Page, path: string, body?: unknown): Promise<{ status: number; value: T }> {
   return page.evaluate(async ({ path, body }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
     const response = await fetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST',
-      headers: { 'X-TMC-Token': token, ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }) },
+      headers: { 'X-RMHTC-Token': token, ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }) },
       body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: response.status, value: await response.json() };
   }, { path, body });

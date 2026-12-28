@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { Library } from './library.js';
 
 test('startup removes only transient files, never uploaded documents', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-library-transient-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-library-transient-'));
   let library = new Library(root);
   try {
     const saved = await library.upload(randomUUID(), 'permanent.md', new Response('keep this').body, new AbortController().signal);

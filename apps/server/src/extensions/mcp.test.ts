@@ -16,7 +16,7 @@ import { openDatabase } from '../storage/database.js';
 
 const fixture = fileURLToPath(new URL('../../../../tests/fixtures/mcp-server.mjs', import.meta.url));
 const config = { command: process.execPath, args: [fixture] };
-const temporary = () => realpathSync(mkdtempSync(join(tmpdir(), 'tmc-mcp-')));
+const temporary = () => realpathSync(mkdtempSync(join(tmpdir(), 'rmhtc-mcp-')));
 
 test('failed MCP connections expose semantic status without stderr or credentials and reconnect clears the error', async () => {
   const root = temporary();
@@ -104,11 +104,11 @@ test('teaching runtime exposes MCP tools on every turn and records their native 
 
 test('configuration survives reopening, masks secrets, and disabled servers never spawn', async () => {
   const root = temporary(), path = join(root, 'mcp.json');
-  const previousAmbient = process.env.TMC_AMBIENT_SECRET;
-  process.env.TMC_AMBIENT_SECRET = 'ambient-secret-must-not-reach-child';
+  const previousAmbient = process.env.RMHTC_AMBIENT_SECRET;
+  process.env.RMHTC_AMBIENT_SECRET = 'ambient-secret-must-not-reach-child';
   let service = new McpService(path, { cwd: root });
   try {
-    const saved = await service.save({ mcpServers: { local: { ...config, env: { TMC_FIXTURE_TOKEN: 'explicit-env-token' } },
+    const saved = await service.save({ mcpServers: { local: { ...config, env: { RMHTC_FIXTURE_TOKEN: 'explicit-env-token' } },
       disabled: { command: '/does/not/exist', env: { KEY: 'synthetic-private-key' }, enabled: false } } });
     assert.ok(!JSON.stringify(saved).includes('synthetic-private-key'));
     assert.equal(saved.configuration.mcpServers.disabled!.env!.KEY, '••••••••');
@@ -128,7 +128,7 @@ test('configuration survives reopening, masks secrets, and disabled servers neve
     await service.save({ mcpServers: {} });
     assert.deepEqual(await service.tools(), []);
   } finally {
-    if (previousAmbient === undefined) delete process.env.TMC_AMBIENT_SECRET; else process.env.TMC_AMBIENT_SECRET = previousAmbient;
+    if (previousAmbient === undefined) delete process.env.RMHTC_AMBIENT_SECRET; else process.env.RMHTC_AMBIENT_SECRET = previousAmbient;
     await service.close(); rmSync(root, { recursive: true, force: true });
   }
 });
@@ -255,7 +255,7 @@ test('stopping during MCP initialization does not wait for the connection timeou
 test('legacy environment references fail only their server, reject new references and remain removable or repairable', async () => {
   const root = temporary(), path = join(root, 'mcp.json');
   writeFileSync(path, JSON.stringify({ mcpServers: {
-    legacy: { ...config, env: { TMC_FIXTURE_TOKEN: '${SYNTHETIC_TOKEN}' } },
+    legacy: { ...config, env: { RMHTC_FIXTURE_TOKEN: '${SYNTHETIC_TOKEN}' } },
     healthy: config,
     disabled: { url: 'https://example.invalid/mcp', enabled: false, headers: { Authorization: 'Bearer ${HTTP_TOKEN}' } },
   } }));
@@ -275,7 +275,7 @@ test('legacy environment references fail only their server, reject new reference
     }
     assert.equal(readFileSync(path, 'utf8'), before);
     await service.removeServer('disabled');
-    await service.saveServer({ name: 'legacy', configuration: { ...config, env: { TMC_FIXTURE_TOKEN: 'literal-replacement' } } }, 'legacy');
+    await service.saveServer({ name: 'legacy', configuration: { ...config, env: { RMHTC_FIXTURE_TOKEN: 'literal-replacement' } } }, 'legacy');
     const tools = await service.tools(); assert.equal(tools.length, 8);
     const environment = tools.find((tool) => tool.name === mcpToolName('legacy', 'environment'))!;
     const result = await environment.execute('repaired', {});

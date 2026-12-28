@@ -18,8 +18,8 @@ for (const [name, viewport] of [
     await page.goto('/');
     // Seed only this disposable server, without logging in or making model requests.
     const status = await page.evaluate(async () => {
-      const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-      return (await fetch('/api/settings/model', { method: 'POST', headers: { 'X-TMC-Token': token, 'Content-Type': 'application/json' },
+      const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+      return (await fetch('/api/settings/model', { method: 'POST', headers: { 'X-RMHTC-Token': token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ provider: 'openrouter', model: 'stealth/space-bunny-alpha', thinkingLevel: 'low' }) })).status;
     });
     expect(status).toBe(200);
@@ -450,7 +450,7 @@ test('real MCP and Skills settings persist, connect, toggle and fit desktop/mobi
   await dialog.getByLabel('Launch arguments', { exact: true }).fill(resolve('tests/fixtures/mcp-server.mjs'));
   await dialog.getByRole('button', { name: /Advanced configuration/ }).click();
   await dialog.getByRole('button', { name: 'Add environment variable', exact: true }).click();
-  await dialog.getByLabel('Name of environment variable 1', { exact: true }).fill('TMC_FIXTURE_TOKEN');
+  await dialog.getByLabel('Name of environment variable 1', { exact: true }).fill('RMHTC_FIXTURE_TOKEN');
   await dialog.getByLabel('Value of environment variable 1', { exact: true }).fill('synthetic-browser-key');
   await dialog.getByRole('button', { name: 'Add server', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -458,7 +458,7 @@ test('real MCP and Skills settings persist, connect, toggle and fit desktop/mobi
   await settings.getByRole('button', { name: 'Add MCP Server', exact: true }).click();
   await dialog.getByRole('tab', { name: 'JSON', exact: true }).click();
   const config = dialog.getByLabel('Server configuration JSON', { exact: true });
-  await config.fill(JSON.stringify({ mcpServers: { unavailable: { command: '/nonexistent-tmc-fixture-command', timeout: 1 } } }));
+  await config.fill(JSON.stringify({ mcpServers: { unavailable: { command: '/nonexistent-rmhtc-fixture-command', timeout: 1 } } }));
   await dialog.getByRole('button', { name: 'Add server', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(settings.getByText('Connection failed', { exact: true })).toBeVisible();
@@ -495,7 +495,7 @@ test('real MCP and Skills settings persist, connect, toggle and fit desktop/mobi
   await expect(dialog).toHaveCount(0);
   await expect(settings.getByRole('heading', { name: 'arithmetic-renamed', exact: true })).toBeVisible();
   const stored = JSON.parse(readFileSync(join(seed.root, 'mcp.json'), 'utf8'));
-  expect(stored.mcpServers['arithmetic-renamed'].env.TMC_FIXTURE_TOKEN).toBe('synthetic-browser-key');
+  expect(stored.mcpServers['arithmetic-renamed'].env.RMHTC_FIXTURE_TOKEN).toBe('synthetic-browser-key');
   expect(stored.mcpServers.arithmetic).toBeUndefined();
   await settings.getByRole('button', { name: 'Configure arithmetic-renamed', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Reconnect', exact: true }).click();
@@ -580,7 +580,7 @@ for (const system of ['light', 'dark'] as const) {
     await expect(settings.getByRole('button', { name: 'Import local directory', exact: true })).toBeEnabled();
     await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${selected}\\b`));
     expect(await page.evaluate(() => getComputedStyle(document.body).colorScheme)).toBe(selected);
-    expect(await page.evaluate(() => localStorage.getItem('tmc-theme'))).toBe(selected);
+    expect(await page.evaluate(() => localStorage.getItem('rmhtc-theme'))).toBe(selected);
     expect(await page.locator('meta[name="theme-color"]').evaluateAll((metas) => metas.map((meta) => meta.getAttribute('content'))))
       .toEqual(selected === 'dark' ? ['#0a0a0a', '#0a0a0a'] : ['#ffffff', '#ffffff']);
     await page.screenshot({ path: `artifacts/theme-skills-${selected}-${info.project.name}.png`, animations: 'disabled' });
@@ -627,10 +627,26 @@ test('theme preferences synchronize across tabs and clearing storage restores sy
     await other.goto('/diagnostics');
     await page.getByRole('button', { name: 'Switch to dark theme', exact: true }).click();
     await expect(other.locator('html')).toHaveClass(/\bdark\b/);
-    await other.evaluate(() => localStorage.removeItem('tmc-theme'));
+    await other.evaluate(() => localStorage.removeItem('rmhtc-theme'));
     await expect(page.getByRole('button', { name: 'Switch to dark theme', exact: true })).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/\blight\b/);
   } finally { await other.close(); }
+});
+
+test('a theme saved under the old tmc-theme key is moved to rmhtc-theme once', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  // Seed only the first load, so the reload proves the move is permanent.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('tmc-theme', 'dark');
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  expect(await page.evaluate(() => [localStorage.getItem('rmhtc-theme'), localStorage.getItem('tmc-theme')])).toEqual(['dark', null]);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  expect(await page.evaluate(() => [localStorage.getItem('rmhtc-theme'), localStorage.getItem('tmc-theme')])).toEqual(['dark', null]);
 });
 
 test('theme switching still works when browser storage is unavailable', async ({ page }) => {

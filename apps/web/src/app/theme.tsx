@@ -2,14 +2,15 @@ import { createContext, useContext, useEffect, useLayoutEffect, useState, type R
 import { Moon, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { readSavedPreference } from '@/lib/saved-preference'
 
 type Theme = 'light' | 'dark'
-const storageKey = 'tmc-theme'
+const storageKey = 'rmhtc-theme', legacyStorageKey = 'tmc-theme'
 const ThemeContext = createContext<{ theme: Theme; toggle: () => void } | null>(null)
 
 function savedTheme(): Theme | null {
   try {
-    const value = localStorage.getItem(storageKey)
+    const value = readSavedPreference(storageKey, legacyStorageKey)
     return value === 'light' || value === 'dark' ? value : null
   } catch { return null }
 }

@@ -79,8 +79,8 @@ test('search settings persist per-provider secrets and enable state without chan
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
   const model = await page.evaluate(async () => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    return (await (await fetch('/api/settings/model', { headers: { 'X-TMC-Token': token } })).json()).selection;
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    return (await (await fetch('/api/settings/model', { headers: { 'X-RMHTC-Token': token } })).json()).selection;
   });
   const draft = page.getByRole('textbox', { name: 'What would you like to learn?', exact: true });
   await draft.fill('Keep learning input outside search settings');
@@ -156,8 +156,8 @@ test('search settings persist per-provider secrets and enable state without chan
   await save.click(); await expect(panel.getByText('Credentials saved', { exact: true })).toBeVisible();
   expect(JSON.parse(readFileSync(join(seed.root, 'search.json'), 'utf8')).apiKeys.brave).toBe('synthetic-brave-browser-secret');
   expect(await page.evaluate(async () => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    return (await (await fetch('/api/settings/model', { headers: { 'X-TMC-Token': token } })).json()).selection;
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    return (await (await fetch('/api/settings/model', { headers: { 'X-RMHTC-Token': token } })).json()).selection;
   })).toEqual(model);
   const bodies = await Promise.all(responses);
   expect(bodies.length).toBeGreaterThan(0); expect(bodies.every((body) => !body.includes('synthetic-'))).toBe(true);

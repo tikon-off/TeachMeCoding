@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { parsePreviewOrigin } from '@teach-me-coding/contracts';
+import { parsePreviewOrigin } from '@remind-me-how-to-code/contracts';
 import type { Terminals } from '../runtime/terminals.js';
 
 export function createLocalAccess({ port, development = false, webPort = 5173, previewOrigin }: { port: number; development?: boolean; webPort?: number; previewOrigin?: string }) {
@@ -41,10 +41,10 @@ export function localAccessError(
   if (!requireToken && !websocket) return;
 
   const protocols = (headers.get('sec-websocket-protocol') ?? '').split(',').map((value) => value.trim());
-  const tokens = protocols.filter((value) => value.startsWith('tmc-token.'));
+  const tokens = protocols.filter((value) => value.startsWith('rmhtc-token.'));
   const token = websocket
-    ? (protocols.includes('tmc-terminal') && tokens.length === 1 ? tokens[0]!.slice('tmc-token.'.length) : null)
-    : headers.get('x-tmc-token');
+    ? (protocols.includes('rmhtc-terminal') && tokens.length === 1 ? tokens[0]!.slice('rmhtc-token.'.length) : null)
+    : headers.get('x-rmhtc-token');
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return 401;
   if (!timingSafeEqual(Buffer.from(token), Buffer.from(access.token))) return 401;
 }

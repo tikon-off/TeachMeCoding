@@ -93,11 +93,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     note('fixture/request', { method, params: method === 'account/login/start' ? { type: params.type, chatgptAccountId: params.chatgptAccountId } : params });
     switch (method) {
       case 'initialize':
-        assert.deepEqual(params, { clientInfo: { name: 'teachme_hosted_search', title: 'TeachMeCoding', version: '1.0.0' }, capabilities: { experimentalApi: true } });
+        assert.deepEqual(params, { clientInfo: { name: 'rmhtc_hosted_search', title: 'Remind Me How To Code', version: '1.0.0' }, capabilities: { experimentalApi: true } });
         if (mode === 'exit-initialize') return process.exit(17);
         if (mode === 'malformed') return process.stdout.write('{not-json}\n');
         if (mode === 'hang-initialize') return;
-        reply(id, { userAgent: `teachme_hosted_search/${mode === 'old-version' ? '0.159.0' : '0.160.0'} (fixture)`, codexHome: process.env.CODEX_HOME });
+        reply(id, { userAgent: `rmhtc_hosted_search/${mode === 'old-version' ? '0.159.0' : '0.160.0'} (fixture)`, codexHome: process.env.CODEX_HOME });
         break;
       case 'initialized': initialized = true; break;
       case 'config/read': {

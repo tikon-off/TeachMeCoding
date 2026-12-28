@@ -20,10 +20,10 @@ pnpm dev
 
 `pnpm dev` builds `packages/contracts` first, then starts the server and Vite together (frontend <http://127.0.0.1:5173>, API <http://127.0.0.1:4310>).
 
-For development, set `TMC_DATA_DIR` in the project-root `.env` file to keep your everyday learning data separate:
+For development, set `RMHTC_DATA_DIR` in the project-root `.env` file to keep your everyday learning data separate:
 
 ```dotenv
-TMC_DATA_DIR="/absolute/path/to/teach-me-coding-dev"
+RMHTC_DATA_DIR="/absolute/path/to/remind-me-how-to-code-dev"
 ```
 
 Replace the example with an absolute path. See [Configuration](configuration.md) for all startup options.
@@ -112,7 +112,7 @@ The following checks call real Providers and **incur charges**. They run only wh
 - `pnpm test:provider`: Sends two short requests to verify streaming responses and cancellation.
 - `pnpm exec tsx tests/teaching-provider-smoke.ts`: Uses a temporary database and synthetic files to exercise the full teaching flow (requirements → roadmap → lesson → tutoring → question generation → evaluation), without executing submitted code.
 
-Both use the model configuration saved in `TMC_DATA_DIR` (default: `~/.teach-me-coding/`). Stop any application instance using that data directory before running them. Model outputs are not guaranteed to be identical across runs.
+Both use the model configuration saved in `RMHTC_DATA_DIR` (default: `~/.remind-me-how-to-code/`). Stop any application instance using that data directory before running them. Model outputs are not guaranteed to be identical across runs.
 
 ## Dependency patches
 

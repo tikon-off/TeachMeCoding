@@ -1,4 +1,4 @@
-import { lessonMarkdown, type Lesson, type LessonProposal, type Proposal, type UnitDetail, type Workspace } from '@teach-me-coding/contracts'
+import { lessonMarkdown, type Lesson, type LessonProposal, type Proposal, type UnitDetail, type Workspace } from '@remind-me-how-to-code/contracts'
 import type { LessonBlock } from './types'
 
 export function lessonView(lesson: Lesson) {

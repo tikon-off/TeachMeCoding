@@ -13,7 +13,7 @@ import { terminalEnvironment } from '../apps/server/dist/runtime/terminal-env.js
 
 const entry = fileURLToPath(new URL('../apps/server/dist/index.js', import.meta.url));
 function launch(root, port, cwd) {
-  const child = spawn(process.execPath, [entry], { cwd, env: { ...terminalEnvironment(process.env), PORT: String(port), TMC_DATA_DIR: root }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [entry], { cwd, env: { ...terminalEnvironment(process.env), PORT: String(port), RMHTC_DATA_DIR: root }, stdio: ['ignore', 'pipe', 'pipe'] });
   let logs = '';
   child.stdout.on('data', (chunk) => { logs += chunk; }); child.stderr.on('data', (chunk) => { logs += chunk; });
   const exited = once(child, 'exit');
@@ -28,13 +28,13 @@ function launch(root, port, cwd) {
 }
 
 test('real process restart and crash recovery preserve business data, idempotency and files; duplicate startup is refused', { timeout: 15000 }, async () => {
-  const cwd = await mkdtemp(join(tmpdir(), 'tmc-restart-')); const root = join(cwd, 'data');
+  const cwd = await mkdtemp(join(tmpdir(), 'rmhtc-restart-')); const root = join(cwd, 'data');
   const children = [];
   const base = 'http://127.0.0.1:14340';
   let token = '';
-  const auth = async () => { token = (await (await fetch(`${base}/api/access`, { headers: { 'X-TMC-Client': 'browser' } })).json()).token; };
+  const auth = async () => { token = (await (await fetch(`${base}/api/access`, { headers: { 'X-RMHTC-Client': 'browser' } })).json()).token; };
   const call = async (path, input, key = randomUUID()) => {
-    const response = await fetch(`${base}/api${path}`, { method: input === undefined ? 'GET' : 'POST', headers: { 'X-TMC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: input === undefined ? undefined : JSON.stringify(input) });
+    const response = await fetch(`${base}/api${path}`, { method: input === undefined ? 'GET' : 'POST', headers: { 'X-RMHTC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: input === undefined ? undefined : JSON.stringify(input) });
     assert.equal(response.status, 200, await response.clone().text()); return response.json();
   };
   try {
@@ -78,7 +78,7 @@ test('real process restart and crash recovery preserve business data, idempotenc
 
     const second = launch(root, 14340, cwd); children.push(second); await second.ready(); await auth();
     assert.notEqual(token, oldToken);
-    assert.equal((await fetch(`${base}/api/spaces`, { headers: { 'X-TMC-Token': oldToken } })).status, 401);
+    assert.equal((await fetch(`${base}/api/spaces`, { headers: { 'X-RMHTC-Token': oldToken } })).status, 401);
     assert.deepEqual(await call(`/spaces/${space.id}/sessions/${session}`), expectedSession);
     assert.deepEqual(await call(`/spaces/${space.id}/units/${unit}`), expectedUnit);
     assert.deepEqual(await call(`/spaces/${space.id}/units/${secondUnit}`), expectedOtherUnit);
@@ -111,7 +111,7 @@ test('real process restart and crash recovery preserve business data, idempotenc
 
 test('startup reports migration and newer-version failures without replacing existing databases', { timeout: 15000 }, async () => {
   for (const version of [0, 999]) {
-    const root = await mkdtemp(join(tmpdir(), 'tmc-startup-failure-'));
+    const root = await mkdtemp(join(tmpdir(), 'rmhtc-startup-failure-'));
     const path = join(root, 'app.db');
     const db = openDatabase(path);
     new Learning(db).create({ name: 'Preserve this space', goal: 'Never silently reset data' });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import type { JsonObject } from '@earendil-works/pi-ai';
-import { lessonMarkdown } from '@teach-me-coding/contracts';
+import { lessonMarkdown } from '@remind-me-how-to-code/contracts';
 import { openDatabase } from '../storage/database.js';
 import { Learning } from '../modules/learning.js';
 import { Assessments } from '../modules/assessments.js';

@@ -372,8 +372,8 @@ test('inline route review keeps learned history, blocks every composer, and appl
   await expect(otherTab.getByTestId('route-decision')).toHaveCount(0);
   await expect(otherTab.locator('[data-slot="card-title"]').filter({ hasText: 'Word counter: input and error handling' })).toBeVisible();
   const state = await page.evaluate(async (space) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const headers = { 'X-TMC-Token': token };
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const headers = { 'X-RMHTC-Token': token };
     const workspace = await (await fetch(`/api/spaces/${space}`, { headers })).json() as Workspace;
     const units = await Promise.all(workspace.route.content!.stages.flatMap((stage) => stage.units).map(async (unit) =>
       (await fetch(`/api/spaces/${space}/units/${unit.id}`, { headers })).json() as Promise<UnitDetail>));
@@ -641,8 +641,8 @@ test('stored Markdown sections and assessment prompts render headings, tables an
   await page.screenshot({ path: `artifacts/markdown-lesson-dark-${info.project.name}.png`, animations: 'disabled' });
   // Render-only compatibility must not modify the source heading or lose code when copied into the IDE.
   expect((await page.evaluate(async ({ space, unit }) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    return (await fetch(`/api/spaces/${space}/units/${unit}`, { headers: { 'X-TMC-Token': token } })).json();
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    return (await fetch(`/api/spaces/${space}/units/${unit}`, { headers: { 'X-RMHTC-Token': token } })).json();
   }, { space: data.spaceId, unit })).lesson.blocks[0].text).toBe(rawHeading);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await article.getByRole('button', { name: 'Copy', exact: true }).first().click();
@@ -896,8 +896,8 @@ test('a late requirement save does not close or discard a newer edit', async ({ 
 
 test('composer edits never save drafts or restore legacy draft bodies; sending still uses the saved revision', async ({ page, request }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const { token } = await (await request.get('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-  const headers = { 'X-TMC-Token': token };
+  const { token } = await (await request.get('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+  const headers = { 'X-RMHTC-Token': token };
   const created = await request.post('/api/spaces', { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data: { name: 'temporary input check', goal: 'Verify the difference between temporary input and a sent message' } });
   expect(created.ok()).toBe(true);
   const space = await created.json() as Workspace;

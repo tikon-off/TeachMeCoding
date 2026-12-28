@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
-import { createSpaceSchema, researchRefSchema } from '@teach-me-coding/contracts';
+import { createSpaceSchema, researchRefSchema } from '@remind-me-how-to-code/contracts';
 import { z } from 'zod';
 import { BusinessError, type Learning } from '../modules/learning.js';
 import type { Projects } from '../modules/projects.js';

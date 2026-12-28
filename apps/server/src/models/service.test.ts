@@ -181,7 +181,7 @@ test('settings enumerates pi-ai providers and catalog models without leaking sec
 });
 
 test('model requests and native sessions use only the app file; logout and reopening never resurrect ambient keys', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-model-auth-')), path = join(root, 'credentials.json');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-model-auth-')), path = join(root, 'credentials.json');
   const db = openDatabase(':memory:'), credentials = new FileCredentialStore(path), models = new ModelService(db, { credentials });
   const previous = { OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY };
   process.env.OPENROUTER_API_KEY = 'synthetic-ambient-key'; process.env.ANTHROPIC_API_KEY = 'synthetic-unrelated-key';
@@ -251,7 +251,7 @@ test('provider transports cannot supplement saved config with ambient endpoints 
 });
 
 test('native OAuth refresh writes back to the same private credential file', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-oauth-refresh-')), path = join(root, 'credentials.json');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-oauth-refresh-')), path = join(root, 'credentials.json');
   const db = openDatabase(':memory:'), credentials = new FileCredentialStore(path), models = new ModelService(db, { credentials });
   const original = { type: 'oauth' as const, access: 'synthetic-expired-access', refresh: 'synthetic-old-refresh', expires: 0 };
   const renewed = { ...original, access: 'synthetic-renewed-access', refresh: 'synthetic-new-refresh', expires: Date.now() + 3_600_000 };

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { CatalogSkill, SkillLeaderboard, SkillLeaderboardView, SkillSearch } from '@teach-me-coding/contracts'
+import type { CatalogSkill, SkillLeaderboard, SkillLeaderboardView, SkillSearch } from '@remind-me-how-to-code/contracts'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/i18n/format'
 import { formatNotice, notice, type UiNotice } from '@/i18n/notice'

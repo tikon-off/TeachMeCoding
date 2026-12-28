@@ -21,7 +21,7 @@ async function fixture() {
   const models = new ModelService(db);
   await models.select({ ...stealth, thinkingLevel: 'high' });
   const app = createApp(access, undefined, undefined, undefined, models);
-  const headers = { host: 'localhost:4310', 'x-tmc-token': access.token, 'content-type': 'application/json' };
+  const headers = { host: 'localhost:4310', 'x-rmhtc-token': access.token, 'content-type': 'application/json' };
   return { app, headers, db, models };
 }
 async function getLogin(app: ReturnType<typeof createApp>, headers: Record<string, string>, id: string) {
@@ -100,12 +100,12 @@ test('login endpoints drive a complete prompt/answer flow and reject bad input',
 });
 
 test('MCP and Skills work without a model, retain access protection and reject invalid config', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-settings-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-settings-')), db = openDatabase(':memory:');
   const access = createLocalAccess({ port: 4310 });
   const mcp = new McpService(join(root, 'mcp.json'), { cwd: root });
   const skills = new SkillService(db, root);
   const app = createApp(access, undefined, undefined, undefined, undefined, mcp, skills);
-  const headers = { host: 'localhost:4310', 'x-tmc-token': access.token, 'content-type': 'application/json' };
+  const headers = { host: 'localhost:4310', 'x-rmhtc-token': access.token, 'content-type': 'application/json' };
   try {
     assert.equal((await app.request('/api/settings/mcp', { headers: { host: 'localhost:4310' } })).status, 401);
     assert.equal((await app.request('/api/settings/skills', { headers: { ...headers, origin: 'http://evil.invalid' } })).status, 403);
@@ -128,11 +128,11 @@ test('MCP and Skills work without a model, retain access protection and reject i
 });
 
 test('single-server MCP endpoints validate names, protect mutations and preserve unrelated entries', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-mcp-api-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-mcp-api-'));
   const access = createLocalAccess({ port: 4310 });
   const mcp = new McpService(join(root, 'mcp.json'), { cwd: root });
   const app = createApp(access, undefined, undefined, undefined, undefined, mcp);
-  const headers = { host: 'localhost:4310', 'x-tmc-token': access.token, 'content-type': 'application/json' };
+  const headers = { host: 'localhost:4310', 'x-rmhtc-token': access.token, 'content-type': 'application/json' };
   const body = JSON.stringify({ name: 'first', configuration: { command: '/not-started', enabled: false } });
   const post = (path: string, body = '{}') => app.request(`/api/settings/mcp${path}`, { method: 'POST', headers, body });
   try {
@@ -153,12 +153,12 @@ test('single-server MCP endpoints validate names, protect mutations and preserve
 });
 
 test('Skills library endpoints protect installation and file access, and complete the managed/reference lifecycle', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skill-api-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-api-')), db = openDatabase(':memory:');
   const access = createLocalAccess({ port: 4310 }), skills = new SkillService(db, join(root, 'app'));
   const source = join(root, 'source', 'explaining-types'); mkdirSync(source, { recursive: true });
   writeFileSync(join(source, 'SKILL.md'), '---\nname: explaining-types\ndescription: Explain type errors when reviewing learner code.\n---\nShow one concrete type error.');
   const app = createApp(access, undefined, undefined, undefined, undefined, undefined, skills);
-  const headers = { host: 'localhost:4310', 'x-tmc-token': access.token, 'content-type': 'application/json' };
+  const headers = { host: 'localhost:4310', 'x-rmhtc-token': access.token, 'content-type': 'application/json' };
   const post = (path: string, input: unknown) => app.request(`/api/settings/skills/${path}`, { method: 'POST', headers, body: JSON.stringify(input) });
   try {
     for (const path of ['install', 'local', 'check', 'update', 'remove']) {
@@ -204,7 +204,7 @@ test('Skills library endpoints protect installation and file access, and complet
 });
 
 test('search settings and diagnostics work without a model, protect every route and never return credentials', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-search-api-')), access = createLocalAccess({ port: 4310 });
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-search-api-')), access = createLocalAccess({ port: 4310 });
   let requests = 0, failed = false;
   const search = new SearchService(join(root, 'search.json'), { fetch: async (_url, options) => {
     requests++; assert.equal(new Headers(options?.headers).get('Authorization'), 'Bearer synthetic-search-secret');
@@ -214,7 +214,7 @@ test('search settings and diagnostics work without a model, protect every route 
     ] });
   } });
   const app = createApp(access, undefined, undefined, undefined, undefined, undefined, undefined, search);
-  const headers = { host: 'localhost:4310', 'x-tmc-token': access.token, 'content-type': 'application/json' };
+  const headers = { host: 'localhost:4310', 'x-rmhtc-token': access.token, 'content-type': 'application/json' };
   const post = (path: string, input: unknown) => app.request(`/api/settings/search${path}`, { method: 'POST', headers, body: JSON.stringify(input) });
   try {
     for (const [path, method] of [['', 'GET'], ['', 'POST'], ['/test', 'POST']] as const) {

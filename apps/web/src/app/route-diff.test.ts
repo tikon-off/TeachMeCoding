@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { RouteContent } from '@teach-me-coding/contracts'
+import type { RouteContent } from '@remind-me-how-to-code/contracts'
 import { diffRoute, routeDiffSummary } from './route-diff'
 import i18n from '../i18n'
 

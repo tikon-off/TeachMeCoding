@@ -1,11 +1,11 @@
 import { defineConfig, type Plugin } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
-import { parsePreviewOrigin, previewFrameAncestors } from '@teach-me-coding/contracts';
-import { startupEnvironment } from '@teach-me-coding/contracts/startup';
+import { parsePreviewOrigin, previewFrameAncestors } from '@remind-me-how-to-code/contracts';
+import { startupEnvironment } from '@remind-me-how-to-code/contracts/startup';
 
 const environment = startupEnvironment();
-const previewOrigin = parsePreviewOrigin(environment.TMC_PREVIEW_ORIGIN);
+const previewOrigin = parsePreviewOrigin(environment.RMHTC_PREVIEW_ORIGIN);
 
 // Vite denies an existing .env through server.fs.deny, but a missing one falls through to the SPA
 // fallback and answers 200 with the app shell. Refuse every dotfile or dot-directory path inside the
@@ -14,7 +14,7 @@ const previewOrigin = parsePreviewOrigin(environment.TMC_PREVIEW_ORIGIN);
 const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
 function denyDotfiles(): Plugin {
   return {
-    name: 'tmc-deny-dotfiles',
+    name: 'rmhtc-deny-dotfiles',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         let pathname: string;
@@ -35,7 +35,7 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     host: '127.0.0.1',
-    port: Number(environment.TMC_WEB_PORT ?? 5173),
+    port: Number(environment.RMHTC_WEB_PORT ?? 5173),
     strictPort: true,
     cors: false,
     headers: {

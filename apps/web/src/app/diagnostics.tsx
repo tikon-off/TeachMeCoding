@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TerminalSquare } from 'lucide-react';
-import type { HealthResponse } from '@teach-me-coding/contracts';
+import type { HealthResponse } from '@remind-me-how-to-code/contracts';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ThemeToggle } from './theme';
 import { useTranslation } from 'react-i18next';
@@ -23,7 +23,7 @@ export function Diagnostics() {
     <Card>
       <CardHeader>
         <p className="flex items-center gap-2 text-muted-foreground"><TerminalSquare aria-hidden className="size-4" />{t('diagnostics.environment')}</p>
-        <CardTitle><h1 className="text-3xl font-semibold">TeachMeCoding</h1></CardTitle>
+        <CardTitle><h1 className="text-3xl font-semibold">Remind Me How To Code</h1></CardTitle>
         <CardAction><ThemeToggle /></CardAction>
       </CardHeader>
       <CardContent className="space-y-5 leading-relaxed">

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { searchModelSchema, searchProviderSchema, searchRegionSchema, searchSettingsUpdateSchema, webSearchInputSchema,
-  type SearchProvider, type SearchSettings, type WebSearchResponse } from '@teach-me-coding/contracts';
+  type SearchProvider, type SearchSettings, type WebSearchResponse } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from '../modules/learning.js';
 import { HttpSearchError, runHttpSearch, searchModelDefaults } from './search-http.js';
 import { runCodexSearch, type CodexAuthSource, type CodexSearchLaunchOptions } from './codex-search.js';

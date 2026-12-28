@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { assessmentResultSchema, assessmentSpecSchema, generationInputSchema, type AssessmentSpec, type CodeExecution } from '@teach-me-coding/contracts';
+import { assessmentResultSchema, assessmentSpecSchema, generationInputSchema, type AssessmentSpec, type CodeExecution } from '@remind-me-how-to-code/contracts';
 import { BusinessError, type Learning } from './learning.js';
 import { hash } from '../agents/context.js';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyAgentEvent, type AgentDisplayPart, type AgentEventData } from '@teach-me-coding/contracts';
+import { applyAgentEvent, type AgentDisplayPart, type AgentEventData } from '@remind-me-how-to-code/contracts';
 import { Learning } from '../modules/learning.js';
 import { openDatabase } from './database.js';
 import { coalesceDelta, compactFinishedRuns, compactRunEvents, runFamilies } from './run-events.js';

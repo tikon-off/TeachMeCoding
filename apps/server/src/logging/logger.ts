@@ -11,7 +11,7 @@ const maxCauses = 3;
 export function parseLogLevel(value: string | undefined): LogLevel {
   if (value === undefined) return 'warn';
   if (Object.hasOwn(severity, value)) return value as LogLevel;
-  throw new Error('TMC_LOG_LEVEL must be error, warn, info or debug.');
+  throw new Error('RMHTC_LOG_LEVEL must be error, warn, info or debug.');
 }
 
 function safeName(value: unknown): string {

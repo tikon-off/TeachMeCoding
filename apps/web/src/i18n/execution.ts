@@ -1,4 +1,4 @@
-import { executionObservation, type AssessmentRecord, type CodeExecution } from '@teach-me-coding/contracts'
+import { executionObservation, type AssessmentRecord, type CodeExecution } from '@remind-me-how-to-code/contracts'
 import i18n from './index'
 
 /** Result facts select host copy; an authored needs-work summary remains content. */

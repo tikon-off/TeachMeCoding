@@ -101,7 +101,7 @@ export function AppShell() {
   const learningScroll = useRef({ x: 0, y: 0 })
   // Library and settings are pages with their own paths, so browser Back closes them.
   const enter = (path: string, state: object) => history.pushState(state, '', `${path}${location.search}`)
-  const leave = (key: 'tmcLibrary' | 'tmcSettings') => {
+  const leave = (key: 'rmhtcLibrary' | 'rmhtcSettings') => {
     if (history.state?.[key]) history.back()
     else {
       history.replaceState(null, '', `/${location.search}`)
@@ -139,10 +139,10 @@ export function AppShell() {
       window.scrollTo({ left: learningScroll.current.x, top: learningScroll.current.y, behavior: 'instant' })
     })
   }
-  const openLibrary = () => { enter('/library', { tmcLibrary: true }); showLibrary() }
-  const closeLibrary = () => leave('tmcLibrary')
-  const openSettings = () => { enter('/settings', { tmcSettings: true }); showSettings() }
-  const closeSettings = () => leave('tmcSettings')
+  const openLibrary = () => { enter('/library', { rmhtcLibrary: true }); showLibrary() }
+  const closeLibrary = () => leave('rmhtcLibrary')
+  const openSettings = () => { enter('/settings', { rmhtcSettings: true }); showSettings() }
+  const closeSettings = () => leave('rmhtcSettings')
   useEffect(() => {
     const navigate = () => {
       const library = location.pathname === '/library', settings = location.pathname === '/settings'

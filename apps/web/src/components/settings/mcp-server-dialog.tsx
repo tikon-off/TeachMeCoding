@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronRight, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { mcpConfigurationSchema, mcpServerEntrySchema, type McpServerConfiguration, type McpServerEntry } from '@teach-me-coding/contracts'
+import { mcpConfigurationSchema, mcpServerEntrySchema, type McpServerConfiguration, type McpServerEntry } from '@remind-me-how-to-code/contracts'
 import { formatNumber } from '@/i18n/format'
 import { formatNotice, notice, type UiNotice } from '@/i18n/notice'
 import { Alert, AlertDescription } from '@/components/ui/alert'

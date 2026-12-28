@@ -6,9 +6,9 @@ import { createLocalAccess } from './local-access.js';
 test('health has a shared public shape; unknown API paths never return SPA HTML', async () => {
   const access = createLocalAccess({ port: 4310 });
   const app = createApp(access);
-  const headers = { host: 'localhost:4310', 'x-tmc-token': access.token };
+  const headers = { host: 'localhost:4310', 'x-rmhtc-token': access.token };
   const health = await app.request('/api/health', { headers });
-  assert.deepEqual(await health.json(), { status: 'ok', service: 'teach-me-coding' });
+  assert.deepEqual(await health.json(), { status: 'ok', service: 'remind-me-how-to-code' });
   for (const path of ['/api', '/api/no-such-endpoint']) {
     const response = await app.request(path, { headers });
     assert.equal(response.status, 404);
@@ -19,7 +19,7 @@ test('health has a shared public shape; unknown API paths never return SPA HTML'
 
 test('token bootstrap requires a local custom-header request and protected checks have no side effects', async () => {
   const app = createApp(createLocalAccess({ port: 4310 }));
-  const headers = { host: 'localhost:4310', 'x-tmc-client': 'browser' };
+  const headers = { host: 'localhost:4310', 'x-rmhtc-client': 'browser' };
   const noClient = await app.request('/api/access', { headers: { host: 'localhost:4310' } });
   assert.equal(noClient.status, 403);
   assert.deepEqual(await noClient.json(), { code: 'LOCAL_CLIENT_REQUIRED' });
@@ -35,10 +35,10 @@ test('token bootstrap requires a local custom-header request and protected check
   const noToken = await app.request('/api/access/check', { method: 'POST', headers });
   assert.equal(noToken.status, 401);
   assert.deepEqual(await noToken.json(), { code: 'REQUEST_TOKEN_REQUIRED' });
-  const checked = await app.request('/api/access/check', { method: 'POST', headers: { ...headers, 'x-tmc-token': token } });
+  const checked = await app.request('/api/access/check', { method: 'POST', headers: { ...headers, 'x-rmhtc-token': token } });
   assert.deepEqual(await checked.json(), { ok: true });
   const preflight = await app.request('/api/access', { method: 'OPTIONS', headers: {
-    ...headers, origin: 'http://evil.test', 'access-control-request-headers': 'x-tmc-client',
+    ...headers, origin: 'http://evil.test', 'access-control-request-headers': 'x-rmhtc-client',
   } });
   assert.equal(preflight.status, 403);
   assert.equal(preflight.headers.get('access-control-allow-origin'), null);
@@ -66,12 +66,12 @@ test('preview enables trusted frame documents and module origins without opening
   assert.equal((await app.request('/', { headers: framed })).status, 200);
   assert.equal((await normal.request('/', { headers: framed })).status, 403);
   for (const path of ['/api/health', '/api/access', '/api/access/check']) {
-    assert.equal((await app.request(path, { headers: { ...framed, 'x-tmc-client': 'browser', 'x-tmc-token': access.token } })).status, 403);
+    assert.equal((await app.request(path, { headers: { ...framed, 'x-rmhtc-client': 'browser', 'x-rmhtc-token': access.token } })).status, 403);
   }
-  const bootstrap = await app.request('/api/access', { headers: { ...headers, origin: previewOrigin, 'x-tmc-client': 'browser' } });
+  const bootstrap = await app.request('/api/access', { headers: { ...headers, origin: previewOrigin, 'x-rmhtc-client': 'browser' } });
   assert.equal(bootstrap.status, 200);
   const { token } = await bootstrap.json();
-  assert.equal((await app.request('/api/access/check', { method: 'POST', headers: { ...headers, origin: previewOrigin, 'x-tmc-token': token } })).status, 200);
+  assert.equal((await app.request('/api/access/check', { method: 'POST', headers: { ...headers, origin: previewOrigin, 'x-rmhtc-token': token } })).status, 200);
   assert.equal((await app.request('/api/access/check', { method: 'POST', headers: { ...headers, origin: previewOrigin } })).status, 401);
-  assert.equal((await app.request('/api/access', { headers: { ...headers, origin: 'http://evil.test', 'x-tmc-client': 'browser' } })).status, 403);
+  assert.equal((await app.request('/api/access', { headers: { ...headers, origin: 'http://evil.test', 'x-rmhtc-client': 'browser' } })).status, 403);
 });

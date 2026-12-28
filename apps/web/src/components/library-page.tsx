@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Download, Ellipsis, FileText, FolderOpen, Library, RotateCw, Search, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { LibraryDocument, LibraryState } from '@teach-me-coding/contracts'
+import type { LibraryDocument, LibraryState } from '@remind-me-how-to-code/contracts'
 import { api, downloadLibraryFile, uploadLibraryFile } from '@/lib/api'
 import { formatDate, formatNumber } from '@/i18n/format'
 import { formatNotice, notice, type UiNotice } from '@/i18n/notice'

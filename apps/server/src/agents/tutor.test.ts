@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { homedir, tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { Type, validateToolArguments, type JsonObject, type ToolCall } from '@earendil-works/pi-ai';
-import { applyAgentEvent, type AgentDisplayPart } from '@teach-me-coding/contracts';
+import { applyAgentEvent, type AgentDisplayPart } from '@remind-me-how-to-code/contracts';
 import { Learning } from '../modules/learning.js';
 import { openDatabase } from '../storage/database.js';
 import { McpService } from '../extensions/mcp.js';
@@ -60,7 +60,7 @@ test('a large lesson tool call reaches the final reply and commits the complete 
 test('tool errors reach the model and remain visible without discarding a valid lesson in either call order', async () => {
   for (const error of ['validation', 'execution', 'result', 'fetch', 'replacement'] as const) {
     for (const order of ['before', 'after'] as const) {
-      const root = mkdtempSync(join(tmpdir(), 'tmc-tool-error-'));
+      const root = mkdtempSync(join(tmpdir(), 'rmhtc-tool-error-'));
       const db = openDatabase(':memory:'), l = new Learning(db), { space, units } = populated(l), unit = units[0]!.id;
       const lesson = { title: 'Handling errors', content: '## Reading files\n\nKeep the useful result and explain a failed lookup.\n' };
       const mcp = new McpService(join(root, 'mcp.json'), { cwd: root });
@@ -452,7 +452,7 @@ async function executeDiskTool(cwd: string, name: string, args: JsonObject, sign
 }
 
 test('OS reads inside the project use bounded pages and versions; parent, absolute, home and symlink escapes are refused', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-read-')), cwd = join(root, 'project'); mkdirSync(cwd);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-read-')), cwd = join(root, 'project'); mkdirSync(cwd);
   const outside = join(root, '.env'), file = join(cwd, '.env'); writeFileSync(outside, 'SYNTHETIC-OUTSIDE'); writeFileSync(file, 'SYNTHETIC-SOURCE-BODY\nsecond line');
   symlinkSync(file, join(cwd, 'link')); symlinkSync(outside, join(cwd, 'escape'));
   const get = (path: string, offset = 0, limit = 4096) => executeDiskTool(cwd, 'read', { path, offset, limit });
@@ -469,7 +469,7 @@ test('OS reads inside the project use bounded pages and versions; parent, absolu
 });
 
 test('OS UTF-8 byte pages reassemble raw text, align back inside characters and preserve binary ranges and hashes', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-byte-pages-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-byte-pages-'));
   const text = '  A€B🙂\r\n→😀éé\t tail\n', raw = Buffer.from(text);
   writeFileSync(join(root, 'mixed.txt'), raw);
   const digest = (bytes: Buffer) => createHash('sha256').update(bytes.toString('base64')).digest('hex');
@@ -526,7 +526,7 @@ test('OS UTF-8 byte pages reassemble raw text, align back inside characters and 
 });
 
 test('OS searches validate literal patterns, grep files and directories safely, and report UTF-8 partial byte ranges', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-grep-')), directory = join(root, 'files'); mkdirSync(directory);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-grep-')), directory = join(root, 'files'); mkdirSync(directory);
   const content = `${'x'.repeat(249)}🙂 needle\n  spaced line\n`;
   writeFileSync(join(directory, '[a].txt'), content);
   writeFileSync(join(directory, 'other.txt'), 'single space\n');
@@ -567,7 +567,7 @@ test('OS searches validate literal patterns, grep files and directories safely, 
 });
 
 test('OS match-count pagination distinguishes full pages from exhausted, sparse, scan-limited and depth-limited searches', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-search-pages-')), pages = join(root, 'pages'); mkdirSync(pages);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-search-pages-')), pages = join(root, 'pages'); mkdirSync(pages);
   for (let i = 0; i < 71; i++) writeFileSync(join(pages, `${i < 67 ? 'hit' : 'miss'}-${i}.txt`), i < 67 && i % 2 === 0 ? 'needle' : 'other');
   try {
     for (const [name, pattern, total] of [['ls', undefined, 71], ['find', 'hit-', 67], ['grep', 'needle', 34]] as const) {
@@ -617,7 +617,7 @@ test('OS match-count pagination distinguishes full pages from exhausted, sparse,
 });
 
 test('automatic source body is not copied to native history or manifests but provenance and protocol pairs persist', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-retention-')); writeFileSync(join(root, 'sample.py'), 'SYNTHETIC-SOURCE-BODY');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-retention-')); writeFileSync(join(root, 'sample.py'), 'SYNTHETIC-SOURCE-BODY');
   const db = openDatabase(':memory:'), l = new Learning(db), { space, units } = populated(l);
   const s = l.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'read' }); let observed = false;
   const runtime = new TeachingRuntime(l, syntheticSource, { projectDirectory: () => root, stream: (_m, context) => {

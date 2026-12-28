@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Message } from '@earendil-works/pi-ai';
-import type { ActionProposal } from '@teach-me-coding/contracts';
+import type { ActionProposal } from '@remind-me-how-to-code/contracts';
 import { Actions } from '../modules/actions.js';
 import { Library } from '../modules/library.js';
 import { Learning } from '../modules/learning.js';
@@ -22,7 +22,7 @@ const until = async <T>(check: () => T | undefined | false, what: string): Promi
 
 /** One conversation whose scripted model asks to run the given shell calls one after another. */
 function setup(calls: (index: number, learning: Learning, session: string, space: string) => Record<string, unknown> | undefined) {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-approval-run-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-approval-run-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects), library = new Library(root);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Commands' }).id;
@@ -146,7 +146,7 @@ test('stopping the run while a command waits cancels the proposal and runs nothi
 });
 
 test('a command that nobody answers expires instead of waiting forever', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-expiry-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-bash-expiry-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Expiry' }).id;

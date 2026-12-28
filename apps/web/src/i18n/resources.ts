@@ -1,4 +1,4 @@
-import type { BusinessErrorCode } from '@teach-me-coding/contracts'
+import type { BusinessErrorCode } from '@remind-me-how-to-code/contracts'
 import commonEn from './locales/en/common.json'
 import homeEn from './locales/en/home.json'
 import settingsEn from './locales/en/settings.json'

@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next'
-import type { BusinessErrorResponse } from '@teach-me-coding/contracts'
+import type { BusinessErrorResponse } from '@remind-me-how-to-code/contracts'
 import i18n from './index'
 import { resources, type TranslationNamespace } from './resources'
 

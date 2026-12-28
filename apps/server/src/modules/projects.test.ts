@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { Projects } from './projects.js';
 
 test('real nested files, collisions, external changes, renames and failed saves never silently overwrite data', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-files-')); const space = randomUUID(); const p = new Projects(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-files-')); const space = randomUUID(); const p = new Projects(root);
   const disk = join(root, 'projects', space);
   try {
     for (const path of ['src', 'src/nested', 'examples']) p.create(space, { path, kind: 'directory' });
@@ -36,8 +36,19 @@ test('real nested files, collisions, external changes, renames and failed saves 
   } finally { chmodSync(join(disk, 'source/nested'), 0o700); rmSync(root, { recursive: true, force: true }); }
 });
 
+test('leftover temporary write files stay hidden under both the current and the pre-rename prefix', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-hidden-')); const space = randomUUID(); const p = new Projects(root);
+  try {
+    p.create(space, { path: 'main.rs', kind: 'file' });
+    const disk = join(root, 'projects', space);
+    writeFileSync(join(disk, '.rmhtc-write-interrupted'), 'partial'); writeFileSync(join(disk, '.tmc-write-interrupted'), 'partial');
+    assert.deepEqual(p.tree(space).map((entry) => entry.path), ['main.rs']);
+    for (const name of ['.rmhtc-write-interrupted', '.tmc-write-interrupted']) assert.throws(() => p.read(space, name), { message: 'PROJECT_UNSAFE_PATH' });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('existing and missing paths reject traversal, symlinks, project-root links and hardlinks', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-boundary-')); const space = randomUUID(); const p = new Projects(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-boundary-')); const space = randomUUID(); const p = new Projects(root);
   try {
     p.create(space, { path: 'safe', kind: 'directory' });
     for (const path of ['../outside', '/etc/passwd', 'safe/../../outside', 'C:\\outside', 'safe//a', 'safe/./a', 'safe/../a', 'safe\0/a']) {

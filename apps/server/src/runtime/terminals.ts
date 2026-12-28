@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn, type IPty } from 'node-pty';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
-import type { TerminalEvent } from '@teach-me-coding/contracts';
+import type { TerminalEvent } from '@remind-me-how-to-code/contracts';
 import { bashShell } from './shell.js';
 import { stopProcessTree } from './processes.js';
 
@@ -16,7 +16,7 @@ type Session = { id: string; pty: IPty; output: string; exit: { exitCode: number
 const outputLimit = 256 * 1024;
 
 export class Terminals {
-  readonly sockets = new WebSocketServer({ noServer: true, maxPayload: 70_000, handleProtocols: () => 'tmc-terminal' });
+  readonly sockets = new WebSocketServer({ noServer: true, maxPayload: 70_000, handleProtocols: () => 'rmhtc-terminal' });
   private sessions = new Map<string, Session>();
   private clients = new Map<string, Set<WebSocket>>();
   private closing = false;

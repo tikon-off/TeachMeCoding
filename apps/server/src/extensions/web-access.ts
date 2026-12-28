@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { searchResultKinds, type ActionProposal, type QuestionRound } from '@teach-me-coding/contracts';
+import { searchResultKinds, type ActionProposal, type QuestionRound } from '@remind-me-how-to-code/contracts';
 import { answerMessage } from '../modules/intake.js';
 
 /**

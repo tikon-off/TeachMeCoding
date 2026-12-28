@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { AgentEventData } from '@teach-me-coding/contracts';
+import type { AgentEventData } from '@remind-me-how-to-code/contracts';
 import { log } from '../logging/logger.js';
 
 /** The two parallel table families that hold a run: conversation runs and standalone tasks. */

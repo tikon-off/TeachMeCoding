@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import type { AuthCheck, AuthResult, CredentialStore, Models } from '@earendil-works/pi-ai';
-import type { WebSearchResult } from '@teach-me-coding/contracts';
+import type { WebSearchResult } from '@remind-me-how-to-code/contracts';
 
 export interface CodexAuthSource {
   checkAuth(signal?: AbortSignal): Promise<AuthCheck | undefined>;
@@ -412,7 +412,7 @@ export async function runCodexSearch(query: string, count: number, auth: CodexAu
   try {
     const initial = await resolveTokens(auth, signal);
     privateTokens.add(initial.accessToken);
-    root = await mkdtemp(join(tmpdir(), 'teachme-codex-search-'));
+    root = await mkdtemp(join(tmpdir(), 'rmhtc-codex-search-'));
     // Canonicalize macOS /var -> /private/var before comparing native responses.
     root = await realpath(root);
     const home = join(root, 'codex-home'), cwd = join(root, 'workspace');
@@ -450,9 +450,9 @@ export async function runCodexSearch(query: string, count: number, auth: CodexAu
       } finally { refreshing = false; }
     };
     const initialized = object(await rpc.request('initialize', {
-      clientInfo: { name: 'teachme_hosted_search', title: 'TeachMeCoding', version: '1.0.0' }, capabilities: { experimentalApi: true },
+      clientInfo: { name: 'rmhtc_hosted_search', title: 'Remind Me How To Code', version: '1.0.0' }, capabilities: { experimentalApi: true },
     }, signal));
-    const version = /^teachme_hosted_search\/(\d+\.\d+\.\d+)(?:\s|$)/.exec(string(initialized.userAgent))?.[1];
+    const version = /^rmhtc_hosted_search\/(\d+\.\d+\.\d+)(?:\s|$)/.exec(string(initialized.userAgent))?.[1];
     if (!version || !compatible(version) || initialized.codexHome !== home) throw new Error('Unsupported Codex search protocol.');
     await rpc.notify('initialized', signal);
     attestConfig(await rpc.request('config/read', { cwd, includeLayers: true }, signal));

@@ -20,8 +20,8 @@ async function openUnitAgent(page: Page, goal: string) {
 /** HTTP status of the marker file in the space's project folder: 404 until the command has run. */
 async function markerStatus(page: Page, goal: string) {
   return page.evaluate(async (name) => {
-    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const headers = { 'X-TMC-Token': token };
+    const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const headers = { 'X-RMHTC-Token': token };
     const spaces = await (await fetch('/api/spaces', { headers })).json();
     const id = spaces.find((space: { name: string }) => space.name === name).id;
     return (await fetch(`/api/spaces/${id}/project/file?path=approval-marker.txt`, { headers })).status;

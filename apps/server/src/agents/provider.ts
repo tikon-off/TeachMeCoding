@@ -1,5 +1,5 @@
 import { Agent, type StreamFn } from '@earendil-works/pi-agent-core';
-import type { ModelSelection } from '@teach-me-coding/contracts';
+import type { ModelSelection } from '@remind-me-how-to-code/contracts';
 import type { ModelSource } from '../models/service.js';
 import { providerStream } from './model.js';
 

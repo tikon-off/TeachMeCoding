@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Agent, type AgentTool, type StreamFn } from '@earendil-works/pi-agent-core';
 import { type AssistantMessage, type RetryPolicy, type UserMessage } from '@earendil-works/pi-ai';
 import { AgentSession, convertToLlm, createExtensionRuntime, SettingsManager, type CompactionSettings, type ResourceLoader } from '@earendil-works/pi-coding-agent';
-import { assessmentResultSchema, assessmentSpecSchema, businessErrorResponse, createSpaceSchema, generationInputSchema, idSchema, messageInputSchema, questionAnswerSchema, rejectLessonProposalSchema, rejectRouteProposalSchema, saveRequirementSchema, type AgentContext, type AgentEventData, type AgentRun, type BusinessErrorDetail, type ProposalRejection, type QueuedPrompt, type RunEvents, type RunSubmission } from '@teach-me-coding/contracts';
+import { assessmentResultSchema, assessmentSpecSchema, businessErrorResponse, createSpaceSchema, generationInputSchema, idSchema, messageInputSchema, questionAnswerSchema, rejectLessonProposalSchema, rejectRouteProposalSchema, saveRequirementSchema, type AgentContext, type AgentEventData, type AgentRun, type BusinessErrorDetail, type ProposalRejection, type QueuedPrompt, type RunEvents, type RunSubmission } from '@remind-me-how-to-code/contracts';
 import { BusinessError, Learning } from '../modules/learning.js';
 import type { ModelSource } from '../models/service.js';
 import { classifyModelFailure } from '../models/failure.js';

@@ -3,7 +3,7 @@ export function parsePreviewOrigin(value: string | undefined): string | undefine
   if (value === undefined) return undefined;
   const match = /^http:\/\/(127\.0\.0\.1|localhost)(?::([1-9]\d{0,4}))?\/?$/.exec(value);
   if (value.trim() !== value || !match || (match[2] !== undefined && Number(match[2]) > 65535)) {
-    throw new Error('TMC_PREVIEW_ORIGIN must be an HTTP origin on 127.0.0.1 or localhost, with a valid port and no path.');
+    throw new Error('RMHTC_PREVIEW_ORIGIN must be an HTTP origin on 127.0.0.1 or localhost, with a valid port and no path.');
   }
   return new URL(value).origin;
 }

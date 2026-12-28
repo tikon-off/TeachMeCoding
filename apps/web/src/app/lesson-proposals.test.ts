@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Lesson, LessonProposal, UnitDetail } from '@teach-me-coding/contracts'
+import type { Lesson, LessonProposal, UnitDetail } from '@remind-me-how-to-code/contracts'
 import { assessmentNeedsRefresh, lessonProposalStale, lessonView, mergeProposals, mergeUnitDetail, pendingDecision } from './lesson-proposals'
 
 test('lesson display preserves the lesson title and all legacy fields without changing a route title', () => {

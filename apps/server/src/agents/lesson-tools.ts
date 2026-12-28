@@ -1,6 +1,6 @@
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import { idSchema, lessonChangeSchema, lessonMarkdown } from '@teach-me-coding/contracts';
+import { idSchema, lessonChangeSchema, lessonMarkdown } from '@remind-me-how-to-code/contracts';
 import { BusinessError, type Learning } from '../modules/learning.js';
 import { hash, type FrozenContext } from './context.js';
 

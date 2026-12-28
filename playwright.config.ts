@@ -8,7 +8,7 @@ export default defineConfig({
   webServer: [
     { command: 'pnpm exec tsx tests/serve-browser.ts production', url: 'http://127.0.0.1:14320/api/health', reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 } },
     { command: 'pnpm exec tsx tests/serve-browser.ts development', url: 'http://127.0.0.1:14321/api/health', reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 } },
-    { command: 'pnpm --filter @teach-me-coding/web dev', url: 'http://127.0.0.1:15173', env: { PORT: '14321', TMC_WEB_PORT: '15173' }, reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 } },
+    { command: 'pnpm --filter @remind-me-how-to-code/web dev', url: 'http://127.0.0.1:15173', env: { PORT: '14321', RMHTC_WEB_PORT: '15173' }, reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 } },
   ],
   projects: [
     { name: 'production', use: { baseURL: 'http://127.0.0.1:14320' } },

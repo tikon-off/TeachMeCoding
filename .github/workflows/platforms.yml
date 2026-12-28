@@ -123,6 +123,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum --check SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" teach-me-coding-*.tar.gz SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" remind-me-how-to-code-*.tar.gz SHA256SUMS \
             --verify-tag --title "$GITHUB_REF_NAME" \
             --notes "Release version ${GITHUB_REF_NAME#v}." --latest

@@ -1,6 +1,6 @@
 import { Type } from '@earendil-works/pi-ai';
 import { questionInputSchema, requirementSchema, researchInputSchema,
-  type QuestionRound, type ResearchInput } from '@teach-me-coding/contracts';
+  type QuestionRound, type ResearchInput } from '@remind-me-how-to-code/contracts';
 import { BusinessError, type Learning } from '../modules/learning.js';
 import type { FrozenContext } from './context.js';
 import type { ScenarioRun } from './runtime.js';

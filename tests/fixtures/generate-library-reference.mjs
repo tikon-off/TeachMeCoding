@@ -13,7 +13,7 @@ import { writeFileSync } from 'node:fs';
 
 const SYMBOLS = 'Accents and symbols: café naïve Größe señor € → 🙂';
 const TITLE = 'Metadata only: wrong count 99';
-const CREATOR = 'TeachMeCoding synthetic fixture';
+const CREATOR = 'Remind Me How To Code synthetic fixture';
 const out = (name) => new URL(name, import.meta.url);
 
 // ---------- DOCX (a ZIP of stored, uncompressed entries) ----------

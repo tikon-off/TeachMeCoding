@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { previewFrameAncestors, type HealthResponse } from '@teach-me-coding/contracts';
+import { previewFrameAncestors, type HealthResponse } from '@remind-me-how-to-code/contracts';
 import { localAccessError, type LocalAccess } from './local-access.js';
 import { settingsApi } from './settings.js';
 import { workspaceApi } from './workspaces.js';
@@ -42,12 +42,12 @@ export function createApp(access: LocalAccess, learning?: Learning, projects?: P
     await next();
   });
   app.get('/api/health', (c) => c.json({
-    status: 'ok', service: 'teach-me-coding',
+    status: 'ok', service: 'remind-me-how-to-code',
   } satisfies HealthResponse));
   app.get('/api/access', (c) => {
     // A cross-origin browser cannot add this header without a CORS preflight,
     // which is denied. Same-origin fetches need not carry an Origin header.
-    if (c.req.header('X-TMC-Client') !== 'browser') return c.json({ code: 'LOCAL_CLIENT_REQUIRED' }, 403);
+    if (c.req.header('X-RMHTC-Client') !== 'browser') return c.json({ code: 'LOCAL_CLIENT_REQUIRED' }, 403);
     return c.json({ token: access.token });
   });
   app.post('/api/access/check', (c) => c.json({ ok: true }));

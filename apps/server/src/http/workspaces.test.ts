@@ -19,7 +19,7 @@ test('conversation approval settings are isolated, revisioned and idempotent wit
   const access = createLocalAccess({ port: 14333 }), app = createApp(access, learning);
   const space = learning.create({ name: 'Preferences', goal: 'Learn' }), other = learning.create({ name: 'Other', goal: 'Learn' });
   const session = space.sessions[0]!.id, path = `/api/spaces/${space.id}/sessions/${session}/settings`;
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
   const post = (body: unknown, key = randomUUID(), url = path) => app.request(url, {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': key }, body: JSON.stringify(body),
   });
@@ -62,12 +62,12 @@ test('conversation approval settings are isolated, revisioned and idempotent wit
 test('all business reads and mutations use local protection, validation and idempotency', async () => {
   const db = openDatabase(':memory:'); const l = new Learning(db);
   const access = createLocalAccess({ port: 14333 }); const app = createApp(access, l);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Idempotency-Key': randomUUID(), 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Idempotency-Key': randomUUID(), 'Content-Type': 'application/json' };
   const post = (path: string, body: unknown, extra = {}) => app.request(`http://127.0.0.1:14333/api${path}`, { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
   try {
     assert.equal((await app.request('/api/spaces', { headers: { Host: headers.Host } })).status, 401);
     assert.equal((await post('/spaces', { name: 'A', goal: 'Learn' }, { Origin: 'http://evil.test' })).status, 403);
-    assert.equal((await post('/spaces', { name: 'A', goal: 'Learn' }, { 'X-TMC-Token': '' })).status, 401);
+    assert.equal((await post('/spaces', { name: 'A', goal: 'Learn' }, { 'X-RMHTC-Token': '' })).status, 401);
     assert.equal((await post('/spaces', { name: 'A', goal: 'Learn', piState: {} })).status, 400);
     assert.equal(l.list().length, 0);
     const first = await post('/spaces', { name: 'A', goal: 'Learn' });
@@ -91,7 +91,7 @@ test('all business reads and mutations use local protection, validation and idem
 test('space names validate consistently with creation and reject stale edits without changing other data', async () => {
   const db = openDatabase(':memory:'); const l = new Learning(db);
   const access = createLocalAccess({ port: 14333 }); const app = createApp(access, l);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
   const post = (path: string, body: unknown, extra = {}) => app.request(`/api${path}`, {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': randomUUID(), ...extra }, body: JSON.stringify(body),
   });
@@ -107,7 +107,7 @@ test('space names validate consistently with creation and reject stale edits wit
     for (const invalid of [{ name: 'Renamed' }, { previousName: space.name }, { ...input, previousName: null }, { ...input, piState: {} }]) {
       assert.equal((await post(path, invalid)).status, 400);
     }
-    assert.equal((await post(path, input, { 'X-TMC-Token': '' })).status, 401);
+    assert.equal((await post(path, input, { 'X-RMHTC-Token': '' })).status, 401);
     assert.equal((await post(path, input, { 'Idempotency-Key': '' })).status, 400);
     assert.equal((await post('/spaces/not-a-uuid/name', input)).status, 400);
     assert.equal((await post(`/spaces/${randomUUID()}/name`, input)).status, 404);
@@ -134,12 +134,12 @@ test('space names validate consistently with creation and reject stale edits wit
 });
 
 test('space rename and idempotent responses persist after reopening without replaying older edits', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-name-api-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-name-api-'));
   const databasePath = join(root, 'app.db');
   let db = openDatabase(databasePath);
   let l = new Learning(db);
   const access = createLocalAccess({ port: 14333 }); let app = createApp(access, l);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
   const post = (path: string, body: unknown, key: string) => app.request(`/api${path}`, {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': key }, body: JSON.stringify(body),
   });
@@ -178,7 +178,7 @@ test('space rename and idempotent responses persist after reopening without repl
 test('saving drafts cannot unlock an unstarted unit through its own learning activity', async () => {
   const db = openDatabase(':memory:'); const l = new Learning(db);
   const access = createLocalAccess({ port: 14333 }); const app = createApp(access, l);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
   const post = (path: string, body: unknown) => app.request(`/api${path}`, {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': randomUUID() }, body: JSON.stringify(body),
   });
@@ -207,15 +207,15 @@ test('saving drafts cannot unlock an unstarted unit through its own learning act
 });
 
 test('project HTTP operations enforce protection and do not store source in SQLite', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-project-api-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-project-api-'));
   const db = openDatabase(':memory:'); const l = new Learning(db);
   const access = createLocalAccess({ port: 14333 }); const app = createApp(access, l, new Projects(root));
   const space = l.create({ name: 'Files', goal: 'Learn' });
   const base = `/api/spaces/${space.id}/project`;
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
   const create = { method: 'POST', headers, body: JSON.stringify({ path: 'main.rs', kind: 'file' }) };
   try {
-    assert.equal((await app.request(`${base}/create`, { ...create, headers: { ...headers, 'X-TMC-Token': '' } })).status, 401);
+    assert.equal((await app.request(`${base}/create`, { ...create, headers: { ...headers, 'X-RMHTC-Token': '' } })).status, 401);
     assert.equal((await app.request(`/api/spaces/${randomUUID()}/project/create`, create)).status, 404);
     assert.equal((await app.request(`${base}/create`, create)).status, 200);
     const file = await (await app.request(`${base}/file?path=main.rs`, { headers })).json();
@@ -238,7 +238,7 @@ test('project HTTP operations enforce protection and do not store source in SQLi
 
 test('workspace errors preserve status and safe semantics without serializing private error properties', async (t) => {
   const db = openDatabase(':memory:'), learning = new Learning(db), access = createLocalAccess({ port: 14333 });
-  const app = createApp(access, learning), headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token };
+  const app = createApp(access, learning), headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token };
   try {
     for (const [error, status, body] of [
       [new BusinessError(409, { code: 'CONTENT_CHANGED' }), 409, { code: 'CONTENT_CHANGED' }],
@@ -272,7 +272,7 @@ test('rejected Agent starts expose current model semantics without changing save
     const db = openDatabase(':memory:'), learning = new Learning(db), runtime = new TeachingRuntime(learning, source);
     const { space, units } = populated(learning), access = createLocalAccess({ port: 14333 });
     const app = createApp(access, learning, undefined, runtime);
-    const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+    const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
     try {
       for (const [path, input] of [
         [`sessions/${space.sessions[0]!.id}/runs`, { text: 'Keep this question', quote: null, draftRevision: 0 }],
@@ -290,7 +290,7 @@ test('rejected Agent starts expose current model semantics without changing save
 });
 
 test('rejected local execution and approval return translatable guards without running or changing history', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-current-errors-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-current-errors-')), db = openDatabase(':memory:');
   const learning = new Learning(db), projects = new Projects(root), actions = new Actions(learning, projects), executions = new Executions(learning);
   const runtime = new TeachingRuntime(learning, null, { actions, executions });
   const { space, units } = populated(learning), session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Local guards' });
@@ -300,7 +300,7 @@ test('rejected local execution and approval return translatable guards without r
   actions.save(space.id, proposal);
   const before = learning.space(space.id), access = createLocalAccess({ port: 14333 });
   const app = createApp(access, learning, projects, runtime);
-  const headers = { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Content-Type': 'application/json' };
+  const headers = { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Content-Type': 'application/json' };
   try {
     for (const [path, input, body] of [
       [`units/${units[0]!.id}/executions`, { specRevision: 1, code: 'throw new Error("must not run")' },

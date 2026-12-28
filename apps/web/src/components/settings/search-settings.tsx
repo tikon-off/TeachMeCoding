@@ -1,7 +1,7 @@
 import { ExternalLink, LogIn, LogOut } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { LoginSession, SearchProvider, SearchSettings, WebSearchResponse } from '@teach-me-coding/contracts'
+import type { LoginSession, SearchProvider, SearchSettings, WebSearchResponse } from '@remind-me-how-to-code/contracts'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/i18n/format'
 import { formatNotice, notice, type UiNotice } from '@/i18n/notice'

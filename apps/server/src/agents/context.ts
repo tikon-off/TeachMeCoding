@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Message, Tool } from '@earendil-works/pi-ai';
-import type { ActionProposal, AssessmentRecord, AssessmentSpec, LearningConclusion, LessonProposal, ModelSelection, Proposal, QuestionRound, Quote, RequirementState, ResearchDossier, RouteContent, UnitDetail, UnitProgress, Workspace } from '@teach-me-coding/contracts';
+import type { ActionProposal, AssessmentRecord, AssessmentSpec, LearningConclusion, LessonProposal, ModelSelection, Proposal, QuestionRound, Quote, RequirementState, ResearchDossier, RouteContent, UnitDetail, UnitProgress, Workspace } from '@remind-me-how-to-code/contracts';
 import type { FixedAssessment } from '../modules/assessments.js';
 import type { LessonReference } from '../modules/learning.js';
 

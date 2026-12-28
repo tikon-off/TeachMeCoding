@@ -10,7 +10,7 @@ test('only loopback authorities are admitted, even when the machine has network 
   for (const access of [createLocalAccess({ port: 4310 }), createLocalAccess({ port: 4310, development: true, webPort: 15173 })]) {
     assert.deepEqual([...access.hosts].every((host) => /^(127\.0\.0\.1|localhost):\d+$/.test(host)), true);
     for (const host of ['192.0.2.23:4310', '198.51.100.27:4310', '192.0.2.23:15173']) {
-      const headers = new Headers({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'x-tmc-token': access.token });
+      const headers = new Headers({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'x-rmhtc-token': access.token });
       assert.equal(localAccessError(headers, access, { requireToken: true }), 403);
     }
   }
@@ -42,20 +42,20 @@ test('sensitive HTTP operations reject absent, malformed, wrong and old-instance
   const access = createLocalAccess({ port: 4310 });
   const headers = new Headers({ host: 'localhost:4310' });
   for (const token of ['', 'x', '0'.repeat(64), createLocalAccess({ port: 4310 }).token]) {
-    headers.set('x-tmc-token', token);
+    headers.set('x-rmhtc-token', token);
     assert.equal(localAccessError(headers, access, { requireToken: true }), 401);
   }
-  headers.set('x-tmc-token', access.token);
+  headers.set('x-rmhtc-token', access.token);
   assert.equal(localAccessError(headers, access, { requireToken: true }), undefined);
 });
 
 test('terminal upgrades require an Origin and a protocol token, never a query/header shortcut', () => {
   const access = createLocalAccess({ port: 4310 });
-  const headers = new Headers({ host: 'localhost:4310', 'x-tmc-token': access.token });
+  const headers = new Headers({ host: 'localhost:4310', 'x-rmhtc-token': access.token });
   assert.equal(localAccessError(headers, access, { websocket: true }), 403);
   headers.set('origin', 'http://localhost:4310');
   assert.equal(localAccessError(headers, access, { websocket: true }), 401);
-  headers.set('sec-websocket-protocol', `tmc-terminal, tmc-token.${access.token}`);
+  headers.set('sec-websocket-protocol', `rmhtc-terminal, rmhtc-token.${access.token}`);
   assert.equal(localAccessError(headers, access, { websocket: true }), undefined);
   headers.set('origin', 'http://evil.test');
   assert.equal(localAccessError(headers, access, { websocket: true }), 403);
@@ -68,7 +68,7 @@ test('preview grants one origin while preserving Host, Origin and token boundari
   assert.equal(localAccessError(headers, createLocalAccess({ port: 4310 })), 403);
   assert.equal(localAccessError(headers, access), undefined);
   assert.equal(localAccessError(headers, access, { requireToken: true }), 401);
-  headers.set('x-tmc-token', access.token);
+  headers.set('x-rmhtc-token', access.token);
   assert.equal(localAccessError(headers, access, { requireToken: true }), undefined);
   headers.set('host', '127.0.0.1:54492');
   assert.equal(localAccessError(headers, access, { requireToken: true }), undefined);
@@ -88,11 +88,11 @@ test('preview grants one origin while preserving Host, Origin and token boundari
   }
   headers.set('sec-fetch-site', 'same-origin');
   assert.equal(localAccessError(headers, access, { websocket: true }), 401);
-  headers.set('sec-websocket-protocol', `tmc-terminal, tmc-token.${access.token}`);
+  headers.set('sec-websocket-protocol', `rmhtc-terminal, rmhtc-token.${access.token}`);
   assert.equal(localAccessError(headers, access, { websocket: true }), undefined);
   headers.delete('origin');
   assert.equal(localAccessError(headers, access, { websocket: true }), 403);
-  assert.throws(() => createLocalAccess({ port: 4310, previewOrigin: 'http://evil.test' }), /TMC_PREVIEW_ORIGIN/);
+  assert.throws(() => createLocalAccess({ port: 4310, previewOrigin: 'http://evil.test' }), /RMHTC_PREVIEW_ORIGIN/);
 });
 
 test('preview frame navigation exception never admits API, token or Origin shortcuts', () => {

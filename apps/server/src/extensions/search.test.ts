@@ -6,7 +6,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, w
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { SearchProvider } from '@teach-me-coding/contracts';
+import type { SearchProvider } from '@remind-me-how-to-code/contracts';
 import { SearchService } from './search.js';
 import type { CodexAuthSource } from './codex-search.js';
 import { TeachingRuntime } from '../agents/runtime.js';
@@ -15,7 +15,7 @@ import { BusinessError, Learning } from '../modules/learning.js';
 import { openDatabase } from '../storage/database.js';
 
 function fixture(request: typeof fetch = async () => { throw new Error('Unexpected network request'); }) {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-search-')), path = join(root, 'search.json');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-search-')), path = join(root, 'search.json');
   const service = new SearchService(path, { fetch: request });
   return { service, root, path, close() { service.close(); rmSync(root, { recursive: true, force: true }); } };
 }
@@ -122,7 +122,7 @@ test('provider model/region options persist independently and tools freeze their
 });
 
 test('Codex readiness follows login, executes a private hosted worker, and the master switch interrupts it', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-codex-service-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-codex-service-'));
   let loggedIn = false, mode = 'early', privateRoot = '', entered!: () => void;
   const children: ChildProcessWithoutNullStreams[] = [];
   const payload = Buffer.from(JSON.stringify({ 'https://api.openai.com/auth': { chatgpt_account_id: 'account-one' } })).toString('base64url');

@@ -1,6 +1,6 @@
 # Configuration
 
-TeachMeCoding has two types of configuration:
+Remind Me How To Code has two types of configuration:
 
 - **Startup options**: ports, listen address, data directory, and more. Set these through environment variables or a `.env` file in the project root. Changes require a restart.
 - **Application settings**: models, search, MCP, and Skills. Manage these on the application's **Settings** page. They are saved in the data directory and apply to Agent runs started afterward.
@@ -13,15 +13,15 @@ Precedence is **startup environment > root `.env` > defaults**. Copy [`.env.exam
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `TMC_DATA_DIR` | `~/.teach-me-coding/` | Data directory; must be an absolute path |
+| `RMHTC_DATA_DIR` | `~/.remind-me-how-to-code/` | Data directory; must be an absolute path |
 | `PORT` | `4310` | API port; also serves the interface in production mode |
-| `TMC_WEB_PORT` | `5173` | Frontend port in development mode |
-| `TMC_PREVIEW_ORIGIN` | Not set | Editor preview origin allowed to embed the interface; see [Embedded editor previews](#embedded-editor-previews) |
-| `TMC_AGENT_DEBUG_SNAPSHOTS` | `0` | Set to `1` to write complete model requests to `agent-debug/` in the data directory |
-| `TMC_LOG_LEVEL` | `warn` | Diagnostic log level on stderr: `error`, `warn`, `info` or `debug`; see [Diagnostic logging](#diagnostic-logging) |
+| `RMHTC_WEB_PORT` | `5173` | Frontend port in development mode |
+| `RMHTC_PREVIEW_ORIGIN` | Not set | Editor preview origin allowed to embed the interface; see [Embedded editor previews](#embedded-editor-previews) |
+| `RMHTC_AGENT_DEBUG_SNAPSHOTS` | `0` | Set to `1` to write complete model requests to `agent-debug/` in the data directory |
+| `RMHTC_LOG_LEVEL` | `warn` | Diagnostic log level on stderr: `error`, `warn`, `info` or `debug`; see [Diagnostic logging](#diagnostic-logging) |
 
 - Only the six entries in the table above are read. Other keys are ignored and are not injected into the process environment.
-- Values in `.env` are read literally; `~`, `${VAR}`, and commands are not expanded. Quote paths containing spaces, for example, `TMC_DATA_DIR="/Users/me/TMC Data"`.
+- Values in `.env` are read literally; `~`, `${VAR}`, and commands are not expanded. Quote paths containing spaces, for example, `RMHTC_DATA_DIR="/Users/me/Learning Data"`.
 - Explicitly set empty values also take effect; the server refuses to start if a port, the data directory, or the preview origin is empty.
 - The startup command determines the mode: `pnpm dev` uses development mode, and `pnpm start` uses production mode.
 - Inline environment examples below use Bash syntax.
@@ -32,7 +32,7 @@ Precedence is **startup environment > root `.env` > defaults**. Copy [`.env.exam
 
 ### Diagnostic logging
 
-The server writes diagnostic lines to stderr. `TMC_LOG_LEVEL` selects the detail: `error`, `warn` (default), `info` or `debug`. At `warn` you see unexpected server errors and features that failed to start, such as an unreadable MCP or Skills configuration. The API still returns the same error codes as before; the log adds what the response hides.
+The server writes diagnostic lines to stderr. `RMHTC_LOG_LEVEL` selects the detail: `error`, `warn` (default), `info` or `debug`. At `warn` you see unexpected server errors and features that failed to start, such as an unreadable MCP or Skills configuration. The API still returns the same error codes as before; the log adds what the response hides.
 
 For an unexpected error the log records only its name, its code and its stack frames. It never records the error message, request content, model or search responses, API keys or other credentials. When you report a problem, attach the relevant lines.
 
@@ -47,7 +47,7 @@ In **Settings → Model configuration**, choose a provider, model, reasoning eff
 
 ## Data directory
 
-The default is `~/.teach-me-coding/`. Keep learning data outside the source checkout.
+The default is `~/.remind-me-how-to-code/`. Keep learning data outside the source checkout.
 
 | Path | Contents |
 | --- | --- |
@@ -62,7 +62,7 @@ The default is `~/.teach-me-coding/`. Keep learning data outside the source chec
 | `app.lock` | Instance lock |
 
 - New data directories request POSIX mode `0700`. Avoid shared or other-user-readable directories and protect backups the same way.
-- Only one instance can use a data directory at a time, including development and production instances. Do not delete `app.lock` to start a second instance; to run instances in parallel, set a different `TMC_DATA_DIR` for the other instance.
+- Only one instance can use a data directory at a time, including development and production instances. Do not delete `app.lock` to start a second instance; to run instances in parallel, set a different `RMHTC_DATA_DIR` for the other instance.
 - An empty directory is initialized automatically on first startup, and the database is migrated by version after upgrades. If migration fails, the database version is newer than the current application, or the database cannot be opened, the server exits with an error message. It does not delete and recreate the data.
 - When the server restarts, unfinished Agent runs, commands, and code executions are marked as interrupted and are not replayed automatically.
 
@@ -70,7 +70,7 @@ The default is `~/.teach-me-coding/`. Keep learning data outside the source chec
 
 1. Shut down the server normally.
 2. Copy the entire data directory, including any `-wal` and `-shm` files SQLite may have created.
-3. To restore, stop the server, then point `TMC_DATA_DIR` to the backup copy or replace the original directory with the backup.
+3. To restore, stop the server, then point `RMHTC_DATA_DIR` to the backup copy or replace the original directory with the backup.
 
 Do not copy only `app.db` while the server is running, and do not edit the database files directly.
 
@@ -88,10 +88,10 @@ Use the same port on both sides, because the server only accepts `127.0.0.1` and
 
 ## Embedded editor previews
 
-Editors such as Devin Desktop proxy preview pages through another local port. The default access protections reject this origin and prevent the page from being embedded in an iframe. To use an embedded preview, set `TMC_PREVIEW_ORIGIN` to the actual preview address provided by the editor, then restart the server:
+Editors such as Devin Desktop proxy preview pages through another local port. The default access protections reject this origin and prevent the page from being embedded in an iframe. To use an embedded preview, set `RMHTC_PREVIEW_ORIGIN` to the actual preview address provided by the editor, then restart the server:
 
 ```sh
-TMC_PREVIEW_ORIGIN=http://127.0.0.1:54492 pnpm dev   # Replace the port with the one actually used by the editor
+RMHTC_PREVIEW_ORIGIN=http://127.0.0.1:54492 pnpm dev   # Replace the port with the one actually used by the editor
 ```
 
 - Only one exact local HTTP origin is accepted (`127.0.0.1` or `localhost`, with an optional port). Other hosts, paths, and wildcards are not accepted; `localhost` and `127.0.0.1` are not interchangeable.

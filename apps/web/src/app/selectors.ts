@@ -1,4 +1,4 @@
-import { unlockedUnitIds } from '@teach-me-coding/contracts'
+import { unlockedUnitIds } from '@remind-me-how-to-code/contracts'
 import { currentLocale, formatRelativeTime } from '@/i18n/format'
 import type { CodeFile, Message, Session, Space, SpaceView, Unit } from './types'
 

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Route, X } from 'lucide-react'
-import type { Proposal } from '@teach-me-coding/contracts'
+import type { Proposal } from '@remind-me-how-to-code/contracts'
 import { useApp, useSpace } from '@/app/context'
 import { diffRoute, routeDiffSummary } from '@/app/route-diff'
 import { Badge } from '@/components/ui/badge'

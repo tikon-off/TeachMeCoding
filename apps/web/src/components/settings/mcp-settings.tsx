@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, MoreHorizontal, Pencil, Plug, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { McpServerEntry, McpSettings } from '@teach-me-coding/contracts'
+import type { McpServerEntry, McpSettings } from '@remind-me-how-to-code/contracts'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { formatNumber } from '@/i18n/format'

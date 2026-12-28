@@ -5,7 +5,7 @@ import { getSupportedThinkingLevels, InMemoryCredentialStore, type Api, type Aut
   type CredentialStore, type Model, type MutableModels } from '@earendil-works/pi-ai';
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { loginAnswerSchema, loginStartSchema, modelSelectionSchema, type LoginEvent, type LoginSession, type ModelSelection,
-  type BusinessErrorDetail, type ModelSettings, type ModelSummary, type ProviderSummary } from '@teach-me-coding/contracts';
+  type BusinessErrorDetail, type ModelSettings, type ModelSummary, type ProviderSummary } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from '../modules/learning.js';
 import { storedAuthContext, storedModels } from './auth.js';
 import { classifyModelFailure } from './failure.js';

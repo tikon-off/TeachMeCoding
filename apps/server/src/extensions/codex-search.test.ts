@@ -309,7 +309,7 @@ test('invalid input and pre-cancellation do not resolve auth or launch a process
 });
 
 test('packaged 0.160.0 binary attests initialize, unauthenticated model/list and restricted thread/start without turn/start', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'tmc-codex-protocol-'))), home = join(root, 'home'), cwd = join(root, 'workspace');
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'rmhtc-codex-protocol-'))), home = join(root, 'home'), cwd = join(root, 'workspace');
   await Promise.all([mkdir(home, { mode: 0o700 }), mkdir(cwd, { mode: 0o700 })]);
   const child = spawn(process.execPath, [createRequire(import.meta.url).resolve('@openai/codex/bin/codex.js'), 'app-server', '--listen', 'stdio://',
     ...Object.entries(required).flatMap(([name, value]) => ['-c', `${name}=${JSON.stringify(value)}`])],
@@ -338,8 +338,8 @@ test('packaged 0.160.0 binary attests initialize, unauthenticated model/list and
   };
   const deadline = setTimeout(terminate, 8000);
   try {
-    const init = await request('initialize', { clientInfo: { name: 'teachme_hosted_search', title: 'TeachMeCoding', version: '1.0.0' }, capabilities: { experimentalApi: true } });
-    assert.match(init.userAgent, /^teachme_hosted_search\/0\.160\.0 /); assert.equal(init.serverVersion, undefined); assert.equal(init.codexHome, home);
+    const init = await request('initialize', { clientInfo: { name: 'rmhtc_hosted_search', title: 'Remind Me How To Code', version: '1.0.0' }, capabilities: { experimentalApi: true } });
+    assert.match(init.userAgent, /^rmhtc_hosted_search\/0\.160\.0 /); assert.equal(init.serverVersion, undefined); assert.equal(init.codexHome, home);
     child.stdin.write('{"method":"initialized"}\n');
     const config = (await request('config/read', { cwd, includeLayers: true })).config;
     for (const [path, expected] of Object.entries(required)) {

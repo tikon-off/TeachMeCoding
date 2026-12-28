@@ -1,7 +1,7 @@
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { startupEnvironment } from '@teach-me-coding/contracts/startup';
+import { startupEnvironment } from '@remind-me-how-to-code/contracts/startup';
 import { dataDirectory } from '../storage/data-directory.js';
 import { FileCredentialStore } from '../models/credentials.js';
 import { ModelService } from '../models/service.js';

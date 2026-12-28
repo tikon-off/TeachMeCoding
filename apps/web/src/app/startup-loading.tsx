@@ -11,7 +11,7 @@ export function StartupLoading() {
       <div className="code-loading-content">
         <div className="code-loading-brand">
           <BrandMark className="code-loading-mark" />
-          <span>TeachMeCoding</span>
+          <span>Remind Me How To Code</span>
         </div>
         <div className="code-loading-status">
           <p role="status">{t('status.loading')}</p>

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { createAssistantMessageEventStream, Type } from '@earendil-works/pi-ai';
 import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import { applyAgentEvent, type AgentDisplayPart, type AgentEventData } from '@teach-me-coding/contracts';
+import { applyAgentEvent, type AgentDisplayPart, type AgentEventData } from '@remind-me-how-to-code/contracts';
 import { Learning } from '../modules/learning.js';
 import { Library } from '../modules/library.js';
 import { openDatabase } from '../storage/database.js';
@@ -25,7 +25,7 @@ import { TeachingRuntime } from './runtime.js';
 import { configureLogger } from '../logging/logger.js';
 import { holdLogs } from '../logging/test-support.js';
 import { providerStream } from './model.js';
-import type { ModelSelection } from '@teach-me-coding/contracts';
+import type { ModelSelection } from '@remind-me-how-to-code/contracts';
 import type { ModelSource } from '../models/service.js';
 import { reply, response, syntheticSource, teachingModel } from './test-support.js';
 
@@ -175,7 +175,7 @@ test('cancel before commit wins even if transport finishes; pending shutdown nev
 });
 
 test('a missing Skill fails asynchronously and retains its semantic error through events, session hydration and restart', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skill-failure-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-failure-'));
   let data = openDataDirectory(root), learning = new Learning(data.db);
   const space = learning.create({ name: 'Missing Skill', goal: 'Test a missing Skill' }), session = space.sessions[0]!.id;
   const skills = new SkillService(data.db, root);
@@ -271,7 +271,7 @@ test('protected SSE reconnect reads missing events and disconnect does not stop 
   } });
   const access = createLocalAccess(serverConfig({ NODE_ENV: 'production', PORT: '14320' }));
   const app = createApp(access, learning, undefined, runtime);
-  const headers = { Host: '127.0.0.1:14320', 'X-TMC-Token': access.token };
+  const headers = { Host: '127.0.0.1:14320', 'X-RMHTC-Token': access.token };
   try {
     const { run } = runtime.submit(a.id, sa, randomUUID(), message('stream'));
     for (let i = 0; i < 100 && !complete; i++) await new Promise((r) => setTimeout(r, 1));
@@ -293,7 +293,7 @@ test('protected SSE reconnect reads missing events and disconnect does not stop 
 });
 
 test('startup appends an interrupted event once and does not replay a pending request', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-agent-restart-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-agent-restart-'));
   let data = openDataDirectory(root);
   try {
     const learning = new Learning(data.db), a = learning.create({ name: 'recovery', goal: 'only test' });
@@ -893,7 +893,7 @@ test('tool name conflicts fail before requesting a model, executing tools or com
 });
 
 test('each request records the same run tool inventory while provider selection happens only once', async () => {
-  const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), 'tmc-tool-inventory-'));
+  const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), 'rmhtc-tool-inventory-'));
   const mcp = new McpService(join(root, 'mcp.json'), { cwd: root });
   const search = new SearchService(join(root, 'search.json'));
   const skills = new SkillService(db, root), skill = join(skills.directory, 'inventory-fixture');
@@ -957,7 +957,7 @@ test('each request records the same run tool inventory while provider selection 
 });
 
 test('stopping during search tool selection rejects late tools without a model request or commit', async () => {
-  const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), 'tmc-tool-selection-'));
+  const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), 'rmhtc-tool-selection-'));
   const search = new SearchService(join(root, 'search.json'));
   let enter!: () => void, release!: () => void, requests = 0, commits = 0;
   const entered = new Promise<void>((resolve) => { enter = resolve; });
@@ -977,7 +977,7 @@ test('stopping during search tool selection rejects late tools without a model r
 });
 
 test('a bare teaching Agent discovers global references and reads Pi Bash continuation without persisting bodies', async () => {
-  const { db, learning, a, sa, b, sb } = setup(), root = mkdtempSync(join(tmpdir(), 'tmc-library-agent-'));
+  const { db, learning, a, sa, b, sb } = setup(), root = mkdtempSync(join(tmpdir(), 'rmhtc-library-agent-'));
   const library = new Library(root);
   // Command approval has its own tests; here the conversations run commands autonomously.
   for (const [space, session] of [[a.id, sa], [b.id, sb]] as const) learning.saveSessionSettings(space, session, { revision: 0, yolo: false, autonomousCommands: true });
@@ -1035,7 +1035,7 @@ for (const sample of [
   { name: 'image-only PDF without OCR', fixture: 'library-scanned.pdf', missingParser: false, paragraphs: [] },
   { name: 'PDF with a missing parser', fixture: 'library-reference.pdf', missingParser: true, paragraphs: [] },
 ]) test(`uploaded documents reach the teaching Agent through native tools: ${sample.name}`, async () => {
-  const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), "tmc-library docs-'"));
+  const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), "rmhtc-library docs-'"));
   const library = new Library(root);
   // Extracted text goes to the run's scratch folder: the only place outside the project the Agent is told to write and may read back.
   const outputPath = () => join(root, 'bash-output', readdirSync(join(root, 'bash-output')).find((name) => name.startsWith('run-'))!, 'extracted text.txt');
@@ -1087,7 +1087,7 @@ PY` : `pdftotext -enc UTF-8 -nopgbrk ${source} ${quote(outputPath())}`;
     const app = createApp(access, learning, undefined, runtime, undefined, undefined, undefined, undefined, library);
     const bytes = readFileSync(new URL(`../../../../tests/fixtures/${sample.fixture}`, import.meta.url));
     const uploaded = await app.request(`/api/library/files?name=${encodeURIComponent(filename)}`, {
-      method: 'POST', headers: { Host: '127.0.0.1:14333', 'X-TMC-Token': access.token, 'Idempotency-Key': randomUUID() },
+      method: 'POST', headers: { Host: '127.0.0.1:14333', 'X-RMHTC-Token': access.token, 'Idempotency-Key': randomUUID() },
       body: Uint8Array.from(bytes).buffer,
     });
     assert.equal(uploaded.status, 201);
@@ -1150,7 +1150,7 @@ test('native default compaction uses the strict reserve boundary, counts summary
 });
 
 test('successive native compactions survive restart without resurrecting raw history or stale teaching baselines', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-session-compaction-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-session-compaction-'));
   let data = openDataDirectory(root), learning = new Learning(data.db);
   const space = learning.create({ name: 'Persistent compaction', goal: 'Learning continuity' }), session = space.sessions[0]!.id;
   const model = { ...teachingModel, contextWindow: 65_536 };

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import { idSchema, routeContentSchema, routeSubmissionSchema, type RouteContent, type UnitProgress } from '@teach-me-coding/contracts';
+import { idSchema, routeContentSchema, routeSubmissionSchema, type RouteContent, type UnitProgress } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from '../modules/learning.js';
 
 const stageSchema = routeContentSchema.shape.stages.element;

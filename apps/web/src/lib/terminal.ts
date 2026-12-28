@@ -1,4 +1,4 @@
-import type { TerminalEvent } from '@teach-me-coding/contracts'
+import type { TerminalEvent } from '@remind-me-how-to-code/contracts'
 import { access } from './api'
 import { notice, type UiNotice } from '@/i18n/notice'
 
@@ -33,7 +33,7 @@ export class LocalTerminal {
       if (this.disposed || generation !== this.generation) return
       const url = new URL(`/api/terminal/socket?space=${this.space}`, location.href)
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-      const socket = new WebSocket(url, ['tmc-terminal', `tmc-token.${token}`])
+      const socket = new WebSocket(url, ['rmhtc-terminal', `rmhtc-token.${token}`])
       const timeout = setTimeout(() => socket.close(), 8000)
       this.socket = socket
       socket.onmessage = ({ data }) => {

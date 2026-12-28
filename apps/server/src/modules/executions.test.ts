@@ -10,12 +10,12 @@ import { Assessments } from './assessments.js';
 import { Executions } from './executions.js';
 import { approveLesson, populated, reply, response, syntheticSource } from '../agents/test-support.js';
 import { TeachingRuntime } from '../agents/runtime.js';
-import { executionObservation, type CodePlan } from '@teach-me-coding/contracts';
+import { executionObservation, type CodePlan } from '@remind-me-how-to-code/contracts';
 
 const grade = { result: 'pass', summary: 'Everything meets the requirements this time', mastered: ['Summation'], concerns: [], evidence: ['The answer uses accumulation'], toVerify: [] };
 const defaultPlan: CodePlan = { language: 'javascript', cases: [{ args: ['3', '8'], expected: '11' }, { args: [], expected: '0' }] };
 function fixture(plan = defaultPlan, limits = { milliseconds: 3000, outputBytes: 4096 }) {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-code-test-')), data = openDataDirectory(root), l = new Learning(data.db);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-code-test-')), data = openDataDirectory(root), l = new Learning(data.db);
   const { space, units } = populated(l), unit = units[0]!.id, a = new Assessments(l), executions = new Executions(l, limits);
   l.saveLesson(space.id, unit, { title: 'Summation', content: 'Public material' });
   a.saveSpec(space.id, unit, { public: { q1: 'Explain summation', q2: 'Output the sum of the arguments', q2Kind: 'code', starter: '', execution: plan },
@@ -113,7 +113,7 @@ test('wrong output, syntax failure, missing tools, timeout and output limit cann
   }
   const f = fixture(), path = process.env.PATH;
   try {
-    process.env.PATH = '/tmc-no-toolchain';
+    process.env.PATH = '/rmhtc-no-toolchain';
     const code = 'console.log(11)', fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: 'Explanation', q2: code });
     const e = f.executions.create(f.space, f.unit, { specRevision: 1, code }, fixed.submission.id);
     fixed.submission.evidence = { kind: 'local', execution: await f.executions.run(f.space, e.id) };
@@ -157,7 +157,7 @@ test('each case uses original source, quoted args stay data, and temporary direc
     const e = f.executions.create(f.space, f.unit, { specRevision: 1, code });
     const completed = await f.executions.run(f.space, e.id);
     assert.deepEqual(completed.results.map((r) => r.matches), [true, true, true, true]);
-    for (const r of completed.results) { assert.ok(r.result.stderr?.includes('tmc-code-')); assert.equal(existsSync(r.result.stderr!.trim()), false); }
+    for (const r of completed.results) { assert.ok(r.result.stderr?.includes('rmhtc-code-')); assert.equal(existsSync(r.result.stderr!.trim()), false); }
     assert.notEqual(completed.results[0]!.result.stderr, completed.results[1]!.result.stderr);
     assert.deepEqual(await f.executions.run(f.space, e.id), completed);
     assert.throws(() => f.executions.create(f.space, f.unit, { specRevision: 2, code }), { message: 'ASSESSMENT_VERSION_CHANGED' });

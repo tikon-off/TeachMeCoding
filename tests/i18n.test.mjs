@@ -59,7 +59,7 @@ test('bundled catalogs match English keys, interpolation and locale-specific plu
 
 // Brand names, language autonyms, key names, encodings, and protocol examples
 // intentionally keep their spelling. This is not a sentence-level allowlist.
-const technical = new Set(['TeachMeCoding', 'Agent', 'CRLF', 'YOLO', 'Enter', 'Shift', 'IDE', '· UTF-8', 'npx', 'https://example.com/mcp']);
+const technical = new Set(['Remind Me How To Code', 'Agent', 'CRLF', 'YOLO', 'Enter', 'Shift', 'IDE', '· UTF-8', 'npx', 'https://example.com/mcp']);
 const retired = new Set(['actionReceipt', 'executionFeedback', 'errorDetail', 'issueDetail', 'followupErrorDetail']);
 
 function sourceViolations(file, source) {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { actionDecisionSchema, commandProposalSchema, fetchProposalSchema, fileProposalSchema, idSchema, type ActionProposal, type CommandResult } from '@teach-me-coding/contracts';
+import { actionDecisionSchema, commandProposalSchema, fetchProposalSchema, fileProposalSchema, idSchema, type ActionProposal, type CommandResult } from '@remind-me-how-to-code/contracts';
 import { hash } from '../agents/context.js';
 import { BusinessError, type Learning } from './learning.js';
 import type { Projects } from './projects.js';

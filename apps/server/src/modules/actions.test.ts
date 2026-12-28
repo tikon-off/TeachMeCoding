@@ -14,7 +14,7 @@ import { agentCommandLimits, executionLimits, runCommand } from '../runtime/comm
 
 test('YOLO serializes successful file approvals, preserves edits and never executes failed or stopped turns', async () => {
   for (const mode of ['enabled', 'disabled', 'failed', 'stopped', 'stale'] as const) {
-    const root = mkdtempSync(join(tmpdir(), 'tmc-yolo-actions-')), data = openDataDirectory(root);
+    const root = mkdtempSync(join(tmpdir(), 'rmhtc-yolo-actions-')), data = openDataDirectory(root);
     const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
     const { space, units } = populated(learning);
     const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'YOLO' }).id;
@@ -85,7 +85,7 @@ test('YOLO serializes successful file approvals, preserves edits and never execu
 });
 
 test('immutable proposals require confirmation, fence stale files, and never replay competing decisions', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-actions-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-actions-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Actions' }).id;
@@ -165,7 +165,7 @@ test('immutable proposals require confirmation, fence stale files, and never rep
 });
 
 test('Pi proposes without side effects, discards failed turns and gets original-session action evidence', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-proposal-pi-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-proposal-pi-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Actions' }).id;
@@ -190,14 +190,14 @@ test('Pi proposes without side effects, discards failed turns and gets original-
 });
 
 test('finite local commands report failure, absence, limits and cancellation and clean owned processes', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-commands-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-commands-'));
   const controller = new AbortController();
   const previous = process.env.OPENROUTER_API_KEY;
   process.env.OPENROUTER_API_KEY = 'SYNTHETIC-CREDENTIAL';
   try {
     const result = await runCommand('printf "OUT:%s" "${OPENROUTER_API_KEY-unset}"; printf ERR >&2; exit 9', root, controller.signal);
     assert.equal(result.status, 'failed'); assert.equal(result.exitCode, 9); assert.match(result.output, /OUT:unset/); assert.match(result.output, /ERR/);
-    assert.equal((await runCommand('tmc_missing_tool_abcdef', root, controller.signal)).status, 'unavailable');
+    assert.equal((await runCommand('rmhtc_missing_tool_abcdef', root, controller.signal)).status, 'unavailable');
     writeFileSync(join(root, 'tree.cjs'), `
 const fs = require('node:fs'), { spawn } = require('node:child_process');
 fs.writeFileSync('parent', String(process.pid));
@@ -222,7 +222,7 @@ setInterval(()=>{},1000);
 });
 
 test('agent file proposals never reach a .git directory, in any letter case or spelling', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-actions-git-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-actions-git-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Git' }).id;
@@ -248,7 +248,7 @@ test('agent file proposals never reach a .git directory, in any letter case or s
 test('approved agent commands get their own limits: a long log keeps its tail instead of killing the command', async () => {
   assert.equal(agentCommandLimits.milliseconds, 600_000); assert.equal(agentCommandLimits.outputBytes, 256 * 1024);
   assert.deepEqual(executionLimits, { milliseconds: 30_000, outputBytes: 256 * 1024 }, 'assessment limits are unchanged');
-  const dir = mkdtempSync(join(tmpdir(), 'tmc-tail-')), signal = new AbortController().signal;
+  const dir = mkdtempSync(join(tmpdir(), 'rmhtc-tail-')), signal = new AbortController().signal;
   try {
     const big = await runCommand(`head -c 600000 /dev/zero | tr '\\0' x; printf END`, dir, signal, { milliseconds: 20_000, outputBytes: 1000, overflow: 'tail' });
     assert.equal(big.status, 'succeeded'); assert.equal(big.truncated, true);
@@ -262,7 +262,7 @@ test('approved agent commands get their own limits: a long log keeps its tail in
     assert.equal((await runCommand('while :; do printf 1234567890; done', dir, signal, { milliseconds: 5000, outputBytes: 50 })).status, 'output-limit');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 
-  const root = mkdtempSync(join(tmpdir(), 'tmc-approved-limits-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-approved-limits-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Limits' }).id, run = randomUUID();
@@ -283,7 +283,7 @@ test('approved agent commands get their own limits: a long log keeps its tail in
 });
 
 test('what the learner approves is what runs: control, invisible and bidirectional characters are refused, multi-line and empty reasons are fine', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-visible-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-visible-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Visible' }).id;
@@ -302,7 +302,7 @@ test('what the learner approves is what runs: control, invisible and bidirection
 });
 
 test('Stop or Cancel releases the action slot at once, even for a command that never ends', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-slot-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-slot-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Slot' }).id, run = randomUUID();

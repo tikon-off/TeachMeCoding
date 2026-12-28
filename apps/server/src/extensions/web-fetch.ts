@@ -22,7 +22,7 @@ const inputSchema = z.object({
 const maxBytes = 750_000, timeoutMs = 30_000, maxRedirects = 3;
 const redirects = new Set([301, 302, 303, 307, 308]);
 const headers = { Accept: 'text/markdown, text/html;q=0.9, text/plain;q=0.8, application/json;q=0.7',
-  'User-Agent': 'TeachMeCoding/1.0 (web_fetch)' };
+  'User-Agent': 'RemindMeHowToCode/1.0 (web_fetch)' };
 type HttpResponse = Pick<Response, 'status' | 'ok'> & { headers: Pick<Headers, 'get'>; body: {
   getReader(): Pick<ReadableStreamDefaultReader<Uint8Array>, 'read' | 'cancel' | 'releaseLock'>;
   cancel(): Promise<void>;

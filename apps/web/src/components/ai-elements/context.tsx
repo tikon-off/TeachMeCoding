@@ -4,7 +4,7 @@
 // Adapted to Base UI, Pi-reported token usage and unknown context occupancy.
 
 import { Popover } from "@base-ui/react/popover";
-import type { AgentContext } from "@teach-me-coding/contracts";
+import type { AgentContext } from "@remind-me-how-to-code/contracts";
 import { createContext, useContext, useMemo, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";

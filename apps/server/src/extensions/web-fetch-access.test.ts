@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Message } from '@earendil-works/pi-ai';
-import type { ActionProposal } from '@teach-me-coding/contracts';
+import type { ActionProposal } from '@remind-me-how-to-code/contracts';
 import { Actions } from '../modules/actions.js';
 import { Learning } from '../modules/learning.js';
 import { Projects } from '../modules/projects.js';
@@ -158,7 +158,7 @@ const toolText = (m: Message) => m.role === 'toolResult' ? m.content.map((p) => 
 
 /** One unit conversation whose scripted model fetches the given addresses one after another. */
 function setup(urls: string[], options: { search?: Pick<SearchService, 'tools'> & { close?: () => void }; first?: string } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-fetch-approval-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-fetch-approval-')), data = openDataDirectory(root);
   const learning = new Learning(data.db), projects = new Projects(root), actions = new Actions(learning, projects), library = new Library(root);
   const { space, units } = populated(learning);
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Fetch' }).id;
@@ -256,7 +256,7 @@ test('the model cannot allow a site through the tool arguments or by having fetc
 });
 
 test('a web_search result opens only as the exact page the search returned; another path, query or fragment-less variant on its site asks', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-fetch-search-'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-fetch-search-'));
   const search = new SearchService(join(root, 'search.json'), { fetch: async () => Response.json({ results: [
     { title: 'Result', url: 'https://found.example/doc', content: 'snippet' }] }) });
   search.save({ enabled: true, provider: 'tavily', apiKey: 'synthetic-search-secret' });
@@ -298,7 +298,7 @@ test('a result from an index search opens as the exact page; a result written by
 });
 
 test('text the model wrote into an intake question never counts as typed by the learner; what the learner wrote in an answer does', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-fetch-intake-')), data = openDataDirectory(root);
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-fetch-intake-')), data = openDataDirectory(root);
   const learning = new Learning(data.db);
   try {
     const space = learning.create({ name: 'Rust', goal: 'Learn Rust' });

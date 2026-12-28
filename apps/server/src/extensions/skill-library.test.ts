@@ -59,7 +59,7 @@ test('leaderboards retain upstream ranks and view metrics, identify domain sourc
 });
 
 test('publisher acquisition requires the copied bundle, matching provenance and a verified CLI folder digest', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-publisher-')), library = new SkillLibrary(join(root, 'app/skills'), join(root, 'app'));
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-publisher-')), library = new SkillLibrary(join(root, 'app/skills'), join(root, 'app'));
   const project = join(root, 'acquire'), folder = makeSkill(join(project, '.pi/skills'));
   const body = readFileSync(join(folder, 'SKILL.md'));
   // Expected bytes are derived from the fixture, not the validation implementation.
@@ -87,7 +87,7 @@ test('publisher acquisition requires the copied bundle, matching provenance and 
 });
 
 test('pinned public CLI installs the complete bundle, enables subsequent snapshots and safely manages updates', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skill-library-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-library-')), db = openDatabase(':memory:');
   const source = makeSkill(join(root, 'source')), skills = new SkillService(db, join(root, 'app'));
   try {
     const before = skills.snapshot('Explain a loop');
@@ -132,7 +132,7 @@ test('pinned public CLI installs the complete bundle, enables subsequent snapsho
 });
 
 test('local references can be individually removed and restored without deleting siblings or original files', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-local-skills-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-local-skills-')), db = openDatabase(':memory:');
   const source = join(root, 'external'); makeSkill(source); makeSkill(source, 'explaining-types');
   const skills = new SkillService(db, join(root, 'app'));
   try {
@@ -160,7 +160,7 @@ test('local references can be individually removed and restored without deleting
 });
 
 test('a local reference added during acquisition is not shadowed by the downloaded skill', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skill-collision-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-collision-')), db = openDatabase(':memory:');
   const source = makeSkill(join(root, 'source')), skills = new SkillService(db, join(root, 'app'));
   try {
     const acquisition = skills.install({ source });
@@ -174,7 +174,7 @@ test('a local reference added during acquisition is not shadowed by the download
 });
 
 test('ambiguous, missing and invalid CLI acquisitions leave no installed files', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skill-failures-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-failures-')), db = openDatabase(':memory:');
   const source = join(root, 'source'); makeSkill(source); makeSkill(source, 'explaining-types');
   const skills = new SkillService(db, join(root, 'app'));
   try {
@@ -190,8 +190,24 @@ test('ambiguous, missing and invalid CLI acquisitions leave no installed files',
   } finally { await skills.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a skill installed before the rename keeps its saved installation record', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-legacy-')), db = openDatabase(':memory:');
+  const source = makeSkill(join(root, 'source')), skills = new SkillService(db, join(root, 'app'));
+  try {
+    const item = (await skills.install({ source })).skills[0]!;
+    const folder = dirname(item.filePath);
+    assert.equal(existsSync(join(folder, '.rmhtc-install.json')), true);
+    // Simulate an installation made before the rename: same record, old file name.
+    renameSync(join(folder, '.rmhtc-install.json'), join(folder, '.tmc-install.json'));
+    const library = new SkillLibrary(skills.directory, join(root, 'app'));
+    assert.deepEqual(library.metadata(item.filePath), item.installation);
+    assert.equal(library.contentHash(folder), item.installation!.contentHash, 'the old record file must not count as skill content');
+    assert.deepEqual(library.files(folder).sort(), ['SKILL.md', 'reference/examples.md', 'scripts/example.sh']);
+  } finally { await skills.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('interrupted replacement restores the previous managed bundle on restart', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skill-recovery-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-recovery-')), db = openDatabase(':memory:');
   const source = makeSkill(join(root, 'source')), skills = new SkillService(db, join(root, 'app'));
   try {
     const item = (await skills.install({ source })).skills[0]!;
@@ -213,7 +229,7 @@ test('interrupted replacement restores the previous managed bundle on restart', 
 });
 
 test('acquisition does not inherit service credentials or global agent paths, and shutdown cleans its child', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skill-worker-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-worker-')), db = openDatabase(':memory:');
   const skills = new SkillService(db, join(root, 'app')), bin = join(root, 'bin'), dump = join(root, 'worker-env.json');
   mkdirSync(bin);
   writeFileSync(join(bin, 'git'), `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(dump)}, JSON.stringify(process.env));\nprocess.exit(1);\n`, { mode: 0o755 });

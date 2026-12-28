@@ -13,7 +13,7 @@ if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== `v$
 }
 const directory = `${name}-${version}`, filename = `${directory}.tar.gz`;
 const output = join(root, 'artifacts/release');
-const temporary = mkdtempSync(join(tmpdir(), 'tmc-release-'));
+const temporary = mkdtempSync(join(tmpdir(), 'rmhtc-release-'));
 try {
   const bundle = join(temporary, directory);
   // Copy only distributable files; never include local data, .env, or native

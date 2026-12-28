@@ -1,6 +1,6 @@
 // Micro-benchmark for the run persistence path. Not part of the test suite and never run in CI.
-//   pnpm --filter @teach-me-coding/server bench                  (defaults: 5000 deltas, 3 runs, all at once)
-//   pnpm --filter @teach-me-coding/server bench -- --pace=2      (one delta every 2 ms, closer to a real provider)
+//   pnpm --filter @remind-me-how-to-code/server bench                  (defaults: 5000 deltas, 3 runs, all at once)
+//   pnpm --filter @remind-me-how-to-code/server bench -- --pace=2      (one delta every 2 ms, closer to a real provider)
 // It streams synthetic text deltas through the real TeachingRuntime into a file-backed
 // SQLite database and prints wall time, event-loop stalls, stored rows and database size,
 // before and after the startup compaction of finished runs.
@@ -19,7 +19,7 @@ const arg = (name: string, fallback: number) => Number(process.argv.find((a) => 
 const deltas = arg('deltas', 5000), runs = arg('runs', 3), pace = arg('pace', 0);
 const word = 'token ';
 
-const dir = mkdtempSync(join(tmpdir(), 'tmc-bench-'));
+const dir = mkdtempSync(join(tmpdir(), 'rmhtc-bench-'));
 const file = join(dir, 'app.db');
 const db = openDatabase(file);
 const learning = new Learning(db);

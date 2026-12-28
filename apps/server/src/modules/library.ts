@@ -6,7 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import { idSchema, libraryDocumentSchema, libraryFileLimit, libraryNameSchema, type LibraryDocument, type LibraryState } from '@teach-me-coding/contracts';
+import { idSchema, libraryDocumentSchema, libraryFileLimit, libraryNameSchema, type LibraryDocument, type LibraryState } from '@remind-me-how-to-code/contracts';
 import { BusinessError } from './learning.js';
 
 const unsafe = () => new BusinessError(422, { code: 'LIBRARY_UNSAFE_PATH' });

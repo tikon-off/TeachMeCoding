@@ -14,7 +14,7 @@ import { terminalEnvironment } from '../apps/server/dist/runtime/terminal-env.js
 const { WebSocket } = createRequire(new URL('../apps/server/package.json', import.meta.url))('ws');
 
 test('project startup files work from unrelated directories, agree with Vite, and never supply model credentials', { timeout: 15000 }, async () => {
-  const root = await mkdtemp(join(tmpdir(), 'tmc-startup-file-'));
+  const root = await mkdtemp(join(tmpdir(), 'rmhtc-startup-file-'));
   const checkout = join(root, 'checkout'), cwd = join(root, 'unrelated'), data = join(root, 'configured data #31');
   const env = { ...terminalEnvironment(process.env), NODE_ENV: 'production', PORT: '14313', OPENROUTER_API_KEY: 'synthetic-ambient-secret' };
   let child, exited, logs = '';
@@ -29,27 +29,27 @@ test('project startup files work from unrelated directories, agree with Vite, an
     // Only our workspace packages are copied; third-party dependencies stay installed in the real checkout.
     for (const app of ['server', 'web']) {
       const modules = join(checkout, 'apps', app, 'node_modules');
-      await mkdir(join(modules, '@teach-me-coding'), { recursive: true });
-      await symlink(join(checkout, 'packages/contracts'), join(modules, '@teach-me-coding/contracts'), 'dir');
+      await mkdir(join(modules, '@remind-me-how-to-code'), { recursive: true });
+      await symlink(join(checkout, 'packages/contracts'), join(modules, '@remind-me-how-to-code/contracts'), 'dir');
       const installed = new URL(`../apps/${app}/node_modules/`, import.meta.url);
       for (const name of await readdir(installed)) {
-        if (name !== '@teach-me-coding') await symlink(fileURLToPath(new URL(name, installed)), join(modules, name), 'dir');
+        if (name !== '@remind-me-how-to-code') await symlink(fileURLToPath(new URL(name, installed)), join(modules, name), 'dir');
       }
     }
     await symlink(fileURLToPath(new URL('../packages/contracts/node_modules', import.meta.url)), join(checkout, 'packages/contracts/node_modules'), 'dir');
     await symlink(fileURLToPath(new URL('../apps/web/dist', import.meta.url)), join(checkout, 'apps/web/dist'), 'dir');
     await writeFile(join(checkout, '.env'), [
-      `TMC_DATA_DIR=${JSON.stringify(data)}`, 'PORT=14312', 'TMC_WEB_PORT=15312',
-      'TMC_PREVIEW_ORIGIN=http://127.0.0.1:15412', 'TMC_AGENT_DEBUG_SNAPSHOTS=0', 'NODE_ENV=development',
+      `RMHTC_DATA_DIR=${JSON.stringify(data)}`, 'PORT=14312', 'RMHTC_WEB_PORT=15312',
+      'RMHTC_PREVIEW_ORIGIN=http://127.0.0.1:15412', 'RMHTC_AGENT_DEBUG_SNAPSHOTS=0', 'NODE_ENV=development',
       'OPENROUTER_API_KEY=synthetic-file-secret', 'OPENROUTER_MODEL=stealth/space-bunny-alpha',
       'BRAVE_API_KEY=synthetic-search-secret', 'VITE_PRIVATE_TOKEN=synthetic-browser-secret',
     ].join('\n'));
-    await writeFile(join(cwd, '.env'), 'PORT=0\nTMC_DATA_DIR=./wrong-directory\n');
+    await writeFile(join(cwd, '.env'), 'PORT=0\nRMHTC_DATA_DIR=./wrong-directory\n');
     for (const path of ['packages/contracts/src/startup.ts', 'packages/contracts/dist/startup.js']) {
       const script = `const {startupEnvironment}=await import(${JSON.stringify(pathToFileURL(join(checkout, path)).href)}); console.log(JSON.stringify(startupEnvironment()));`;
       assert.deepEqual(JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd, env, encoding: 'utf8' })), {
-        TMC_DATA_DIR: data, PORT: '14313', TMC_WEB_PORT: '15312',
-        TMC_PREVIEW_ORIGIN: 'http://127.0.0.1:15412', TMC_AGENT_DEBUG_SNAPSHOTS: '0', NODE_ENV: 'production',
+        RMHTC_DATA_DIR: data, PORT: '14313', RMHTC_WEB_PORT: '15312',
+        RMHTC_PREVIEW_ORIGIN: 'http://127.0.0.1:15412', RMHTC_AGENT_DEBUG_SNAPSHOTS: '0', NODE_ENV: 'production',
       });
     }
     const vite = `const {default:config}=await import(${JSON.stringify(pathToFileURL(join(checkout, 'apps/web/vite.config.ts')).href)}); console.log(JSON.stringify(config.server));`;
@@ -68,8 +68,8 @@ test('project startup files work from unrelated directories, agree with Vite, an
     assert.equal(health.status, 200);
     assert.ok(health.headers.get('content-security-policy').includes('http://127.0.0.1:15412'));
     assert.equal((await fetch(`${base}/api/health`, { headers: { Origin: 'http://127.0.0.1:15312' } })).status, 403);
-    const { token } = await (await fetch(`${base}/api/access`, { headers: { 'X-TMC-Client': 'browser' } })).json();
-    const response = await fetch(`${base}/api/settings/model`, { headers: { 'X-TMC-Token': token } });
+    const { token } = await (await fetch(`${base}/api/access`, { headers: { 'X-RMHTC-Client': 'browser' } })).json();
+    const response = await fetch(`${base}/api/settings/model`, { headers: { 'X-RMHTC-Token': token } });
     const settings = await response.json();
     assert.equal(response.status, 200);
     assert.equal(settings.selection, null);
@@ -86,7 +86,7 @@ test('project startup files work from unrelated directories, agree with Vite, an
 });
 
 test('compiled teaching prompt assets load without a source-tree cwd', async () => {
-  const cwd = await mkdtemp(join(tmpdir(), 'tmc-prompt-assets-'));
+  const cwd = await mkdtemp(join(tmpdir(), 'rmhtc-prompt-assets-'));
   try {
     const url = new URL('../apps/server/dist/agents/context.js', import.meta.url).href;
     const scenarios = ['intake', 'roadmap', 'tutor', 'lesson', 'assessment', 'evaluation'];
@@ -123,7 +123,7 @@ for (const { legacyHost, previewOrigin, release } of [
   { previewOrigin: 'http://127.0.0.1:15372' },
   { release: true },
 ]) test(`production loopback${legacyHost ? ` with ignored HOST=${legacyHost}` : ''}${previewOrigin ? ' with preview' : ''}${release ? ' release archive' : ''} startup, static routing, HTTP and upgrade boundaries from an unrelated cwd`, { timeout: release ? 180000 : 15000 }, async () => {
-  const cwd = await mkdtemp(join(tmpdir(), 'teach-me-coding-start-'));
+  const cwd = await mkdtemp(join(tmpdir(), 'remind-me-how-to-code-start-'));
   const syntheticSecret = 'server-only-credential-sentinel';
   let entry = fileURLToPath(new URL('../scripts/server.mjs', import.meta.url));
   if (release) {
@@ -150,7 +150,7 @@ for (const { legacyHost, previewOrigin, release } of [
     } catch (error) { await rm(cwd, { recursive: true, force: true }); throw error; }
   }
   const child = spawn(process.execPath, [entry, 'production'], {
-    cwd, env: { ...terminalEnvironment(process.env), ...(legacyHost ? { HOST: legacyHost } : {}), PORT: '14310', TMC_DATA_DIR: join(cwd, 'data'), OPENROUTER_API_KEY: syntheticSecret, OPENROUTER_MODEL: 'stealth/space-bunny-alpha', ...(previewOrigin ? { TMC_PREVIEW_ORIGIN: previewOrigin } : {}) }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd, env: { ...terminalEnvironment(process.env), ...(legacyHost ? { HOST: legacyHost } : {}), PORT: '14310', RMHTC_DATA_DIR: join(cwd, 'data'), OPENROUTER_API_KEY: syntheticSecret, OPENROUTER_MODEL: 'stealth/space-bunny-alpha', ...(previewOrigin ? { RMHTC_PREVIEW_ORIGIN: previewOrigin } : {}) }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   const exited = once(child, 'exit');
   let logs = '';
@@ -166,7 +166,7 @@ for (const { legacyHost, previewOrigin, release } of [
     const base = 'http://127.0.0.1:14310';
     const origin = previewOrigin ?? base;
     const health = await fetch(`${base}/api/health`);
-    assert.deepEqual(await health.json(), { status: 'ok', service: 'teach-me-coding' });
+    assert.deepEqual(await health.json(), { status: 'ok', service: 'remind-me-how-to-code' });
     if (previewOrigin) {
       assert.equal(health.headers.get('x-frame-options'), null);
       assert.ok(health.headers.get('content-security-policy').includes(`frame-ancestors 'self' ${previewOrigin} vscode-webview: vscode-file://vscode-app`));
@@ -178,7 +178,7 @@ for (const { legacyHost, previewOrigin, release } of [
     // The server is bound to loopback only: no other local address answers, whatever HOST says.
     if (lan) await assert.rejects(fetch(`http://${lan}:14310/api/health`), 'a network interface address must not reach the server');
     const html = await (await fetch(`${base}/`)).text();
-    assert.match(html, /TeachMeCoding/);
+    assert.match(html, /Remind Me How To Code/);
     const asset = html.match(/src="([^"]+\.js)"/)[1];
     const js = await fetch(`${base}${asset}`, { headers: { Origin: origin } });
     assert.equal(js.status, 200);
@@ -186,10 +186,10 @@ for (const { legacyHost, previewOrigin, release } of [
     assert.equal((await fetch(`${base}${asset}`, { headers: { Origin: 'http://127.0.0.1:15373' } })).status, 403);
     assert.equal(await (await fetch(`${base}/learning/example`)).text(), html);
     assert.equal((await fetch(`${base}/assets/missing.js`)).status, 404);
-    const bootstrap = await rawRequest('/api/access', { 'X-TMC-Client': 'browser' });
+    const bootstrap = await rawRequest('/api/access', { 'X-RMHTC-Client': 'browser' });
     assert.equal(bootstrap.status, 200);
     const { token } = JSON.parse(bootstrap.body);
-    const headers = { 'X-TMC-Token': token, Origin: origin };
+    const headers = { 'X-RMHTC-Token': token, Origin: origin };
     assert.equal((await rawRequest('/api/missing', headers)).status, 404);
     assert.equal((await rawRequest('/api/missing')).status, 401);
     const settings = await rawRequest('/api/settings/model', headers);
@@ -205,7 +205,7 @@ for (const { legacyHost, previewOrigin, release } of [
     assert.deepEqual(JSON.parse(checked.body), { ok: true });
     assert.equal(checked.headers['access-control-allow-origin'], undefined);
     for (const [changed, expected] of [
-      [{ 'X-TMC-Token': '' }, 401], [{ 'X-TMC-Token': 'f'.repeat(64) }, 401],
+      [{ 'X-RMHTC-Token': '' }, 401], [{ 'X-RMHTC-Token': 'f'.repeat(64) }, 401],
       [{ Origin: 'http://evil.test' }, 403], [{ Origin: 'null' }, 403],
       [{ Origin: 'http://localhost:5173' }, 403], [{ Host: 'evil.test:14310' }, 403],
     ]) {
@@ -217,24 +217,24 @@ for (const { legacyHost, previewOrigin, release } of [
     const upgrade = {
       Connection: 'Upgrade', Upgrade: 'websocket', Origin: origin,
       'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==', 'Sec-WebSocket-Version': '13',
-      'Sec-WebSocket-Protocol': `tmc-terminal, tmc-token.${token}`,
+      'Sec-WebSocket-Protocol': `rmhtc-terminal, rmhtc-token.${token}`,
     };
     assert.equal((await rawRequest('/api/terminal/socket', upgrade)).status, 400);
     for (const [changed, expected] of [
-      [{ 'Sec-WebSocket-Protocol': 'tmc-terminal' }, 401],
-      [{ 'Sec-WebSocket-Protocol': `tmc-terminal, tmc-token.${'0'.repeat(64)}` }, 401],
+      [{ 'Sec-WebSocket-Protocol': 'rmhtc-terminal' }, 401],
+      [{ 'Sec-WebSocket-Protocol': `rmhtc-terminal, rmhtc-token.${'0'.repeat(64)}` }, 401],
       [{ Origin: '' }, 403], [{ Origin: 'http://evil.test' }, 403], [{ Host: 'evil.test:14310' }, 403],
     ]) {
       assert.equal((await rawRequest('/api/terminal/socket', { ...upgrade, ...changed })).status, expected);
     }
-    assert.equal((await rawRequest(`/api/terminal/socket?token=${token}`, { ...upgrade, 'Sec-WebSocket-Protocol': 'tmc-terminal' })).status, 401);
+    assert.equal((await rawRequest(`/api/terminal/socket?token=${token}`, { ...upgrade, 'Sec-WebSocket-Protocol': 'rmhtc-terminal' })).status, 401);
     for (const path of ['/.env', '/@fs/../../.env', '/apps/server/src/config/model.ts']) {
       assert.equal((await rawRequest(path)).status, 404);
     }
     const created = await fetch(`${base}/api/spaces`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ name: 'Disposable terminal', goal: 'Synthetic local execution' }) });
     const space = await created.json();
     assert.equal(created.status, 200);
-    const socket = new WebSocket(`ws://127.0.0.1:14310/api/terminal/socket?space=${space.id}`, ['tmc-terminal', `tmc-token.${token}`], { origin });
+    const socket = new WebSocket(`ws://127.0.0.1:14310/api/terminal/socket?space=${space.id}`, ['rmhtc-terminal', `rmhtc-token.${token}`], { origin });
     await new Promise((resolve, reject) => {
       let output = '';
       socket.on('error', reject);

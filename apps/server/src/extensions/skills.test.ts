@@ -13,7 +13,7 @@ import { TeachingRuntime } from '../agents/runtime.js';
 import { response, reply, syntheticSource } from '../agents/test-support.js';
 
 test('Pi Skills use progressive XML metadata, explicit invocation and persisted enablement', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skills-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skills-')), db = openDatabase(':memory:');
   try {
     const skills = new SkillService(db, root);
     const make = (name: string, manual = false, directory = skills.directory, body = 'Use the secret fixture instruction.') => {
@@ -48,7 +48,7 @@ test('Pi Skills use progressive XML metadata, explicit invocation and persisted 
 });
 
 test('the real teaching loop lists Skills, can read their body and preserves original scene tools', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'tmc-skill-loop-')), db = openDatabase(':memory:');
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-loop-')), db = openDatabase(':memory:');
   const learning = new Learning(db), skills = new SkillService(db, root);
   const path = join(skills.directory, 'reviewing-loops'); mkdirSync(path);
   writeFileSync(join(path, 'SKILL.md'), '---\nname: reviewing-loops\ndescription: Explain loops when the learner asks about them.\n---\nExplain the counter before the condition.');

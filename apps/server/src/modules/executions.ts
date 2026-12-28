@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { codeCommands, codeFile, codeRunInputSchema, idSchema, type CodeExecution } from '@teach-me-coding/contracts';
+import { codeCommands, codeFile, codeRunInputSchema, idSchema, type CodeExecution } from '@remind-me-how-to-code/contracts';
 import { hash } from '../agents/context.js';
 import { executionLimits, runCommand } from '../runtime/commands.js';
 import { BusinessError, type Learning } from './learning.js';
@@ -51,7 +51,7 @@ export class Executions {
             e.results.push({ command, expected: e.plan.cases[i]!.expected, matches: false, result: { status: blocked, output: '', exitCode: null, signal: null } });
             break;
           }
-          directory = mkdtempSync(join(tmpdir(), 'tmc-code-'));
+          directory = mkdtempSync(join(tmpdir(), 'rmhtc-code-'));
           writeFileSync(join(directory, codeFile(e.plan)), e.code, { mode: 0o600 });
           const result = await runCommand(command, directory, controller.signal, { milliseconds: Math.max(1, deadline - Date.now()), outputBytes: remaining });
           remaining = Math.max(0, remaining - Buffer.byteLength(result.output));

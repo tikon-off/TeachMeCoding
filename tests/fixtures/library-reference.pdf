@@ -28,7 +28,7 @@ endcmap CMapName currentdict /CMap defineresource pop end end
 endstream
 endobj
 5 0 obj
-<< /Title (Metadata only: wrong count 99) /Creator (TeachMeCoding synthetic fixture) >>
+<< /Title (Metadata only: wrong count 99) /Creator (Remind Me How To Code synthetic fixture) >>
 endobj
 6 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
@@ -64,12 +64,12 @@ xref
 0000000121 00000 n 
 0000000307 00000 n 
 0000000704 00000 n 
-0000000807 00000 n 
-0000000933 00000 n 
-0000001255 00000 n 
-0000001381 00000 n 
+0000000815 00000 n 
+0000000941 00000 n 
+0000001263 00000 n 
+0000001389 00000 n 
 trailer
 << /Size 10 /Root 1 0 R /Info 5 0 R >>
 startxref
-1621
+1629
 %%EOF

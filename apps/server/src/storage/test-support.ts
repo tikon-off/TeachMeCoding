@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { AgentContext, AgentEventData } from '@teach-me-coding/contracts';
+import type { AgentContext, AgentEventData } from '@remind-me-how-to-code/contracts';
 
 /** A reply the way a streaming run records it: milestones around many one-token fragments. */
 export function streamedReply(run: string, tokens = 40, state: 'succeeded' | 'running' = 'succeeded'): AgentEventData[] {

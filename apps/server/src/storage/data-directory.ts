@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -9,9 +9,42 @@ import { compactFinishedRuns } from './run-events.js';
 // A saved response only matters to a client retrying the same request; a week is far longer than any retry.
 const requestRetentionMs = 7 * 24 * 60 * 60 * 1000;
 
-export function dataDirectory(environment: NodeJS.ProcessEnv = process.env) {
-  const root = environment.TMC_DATA_DIR ?? join(homedir(), '.teach-me-coding');
-  if (!isAbsolute(root)) throw new Error('TMC_DATA_DIR must be an absolute path. Keep learning data outside the source checkout.');
+const inUse = 'Data directory is already in use. Stop the other instance or choose another RMHTC_DATA_DIR.';
+
+// Before the rename the default folder was ~/.teach-me-coding. Remove this and legacyDataDirectory in the release after
+// the deprecated TMC_* variables are removed.
+function legacyDataDirectory(oldPath: string, newPath: string, warn: (line: string) => void): string {
+  if (lstatSync(oldPath, { throwIfNoEntry: false }) === undefined) return newPath;
+  if (lstatSync(newPath, { throwIfNoEntry: false }) !== undefined) {
+    warn(`Both ${newPath} and ${oldPath} exist. Using ${newPath}; ${oldPath} is left untouched and can be removed once you no longer need it.`);
+    return newPath;
+  }
+  // Take the instance lock of the old folder so a running instance is never moved from under itself. The lock
+  // belongs to the file, not the path, so it stays held across the rename.
+  const lockInfo = lstatSync(join(oldPath, 'app.lock'), { throwIfNoEntry: false });
+  if (lockInfo && !lockInfo.isFile()) return oldPath; // opening it reports the unusual file
+  let lock: Database.Database;
+  try { lock = new Database(join(oldPath, 'app.lock'), { timeout: 0 }); }
+  catch (error) { return keepOld(oldPath, newPath, warn, error); }
+  try {
+    try { lock.exec('BEGIN EXCLUSIVE'); } catch { throw new Error(inUse); }
+    try { renameSync(oldPath, newPath); }
+    catch (error) { return keepOld(oldPath, newPath, warn, error); }
+    warn(`Moved the data directory from ${oldPath} to ${newPath}.`);
+    return newPath;
+  } finally { lock.close(); }
+}
+
+function keepOld(oldPath: string, newPath: string, warn: (line: string) => void, error: unknown): string {
+  warn(`Could not move ${oldPath} to ${newPath} (${error instanceof Error ? error.message : String(error)}). Continuing with ${oldPath}.`);
+  return oldPath;
+}
+
+export function dataDirectory(environment: NodeJS.ProcessEnv = process.env, options: { home?: string; warn?: (line: string) => void } = {}) {
+  const configured = environment.RMHTC_DATA_DIR;
+  const home = options.home ?? homedir();
+  const root = configured ?? legacyDataDirectory(join(home, '.teach-me-coding'), join(home, '.remind-me-how-to-code'), options.warn ?? console.warn);
+  if (!isAbsolute(root)) throw new Error('RMHTC_DATA_DIR must be an absolute path. Keep learning data outside the source checkout.');
   return root;
 }
 
@@ -26,7 +59,7 @@ export function openDataDirectory(directory: string) {
   // It covers migrations and the full lifetime, not just individual app.db writes.
   const lock = new Database(join(root, 'app.lock'), { timeout: 0 });
   try { lock.exec('BEGIN EXCLUSIVE'); }
-  catch { lock.close(); throw new Error('Data directory is already in use. Stop the other instance or choose another TMC_DATA_DIR.'); }
+  catch { lock.close(); throw new Error(inUse); }
   try {
     const db = openDatabase(join(root, 'app.db'));
     try {

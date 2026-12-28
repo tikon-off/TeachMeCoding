@@ -10,7 +10,7 @@ import { openDatabase } from '../apps/server/src/storage/database.js';
 import { Learning } from '../apps/server/src/modules/learning.js';
 
 const saved = await openSavedModel();
-const root = mkdtempSync(join(tmpdir(), 'tmc-real-teaching-'));
+const root = mkdtempSync(join(tmpdir(), 'rmhtc-real-teaching-'));
 const db = openDatabase(join(root, 'app.db')), learning = new Learning(db);
 const { models, selection } = saved;
 const runtime = new TeachingRuntime(learning, models, { projectDirectory: () => root });

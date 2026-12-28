@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import i18n from './index'
-import { languagePreference, languageStorageKey, resolveLanguage, type Language, type LanguagePreference } from './locale'
+import { readSavedPreference } from '@/lib/saved-preference'
+import { languagePreference, languageStorageKey, legacyLanguageStorageKey, resolveLanguage, type Language, type LanguagePreference } from './locale'
 
 function savedPreference(): LanguagePreference {
-  try { return languagePreference(localStorage.getItem(languageStorageKey)) }
+  try { return languagePreference(readSavedPreference(languageStorageKey, legacyLanguageStorageKey)) }
   catch { return 'system' }
 }
 
