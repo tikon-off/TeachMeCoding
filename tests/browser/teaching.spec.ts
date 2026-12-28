@@ -768,53 +768,51 @@ test('AI Elements renders ordered reasoning, tools and Markdown after stream rep
   expect(errors).toEqual([]);
 });
 
-for (const language of ['en'] as const) {
-  test(`prompts queue FIFO during a run and resume their separate replies after reload (${language})`, async ({ page }, info) => {
-    test.setTimeout(45000);
-    const labels = { reply: 'Reply to Agent', region: 'Queued messages', enqueue: 'Add to queue', stop: 'Stop', context: 'View context usage', input: 'Input (excluding cache)', output: 'Output' };
-    const goal = `slow queue ${language} ${info.project.name}`;
-    await page.emulateMedia({ colorScheme: 'light' });
-    await create(page, goal);
-    const input = page.getByLabel(labels.reply, { exact: true });
-    const queue = page.getByRole('region', { name: labels.region, exact: true });
-    await input.fill('slow follow-up: explain the input first');
-    await input.press('Enter');
-    await expect(queue.getByRole('listitem')).toHaveCount(1);
-    await expect(queue.getByRole('status')).toHaveText('Queued · 1');
-    await expect(input).toHaveValue('');
-    await input.fill('Follow-up: then compare boundaries');
-    await page.getByRole('button', { name: labels.enqueue, exact: true }).click();
-    await expect(queue.getByRole('listitem')).toHaveCount(2);
-    await expect(queue.getByRole('status')).toHaveText('Queued · 2');
-    await input.fill('The next message still being edited');
-    await expect(page.getByRole('button', { name: labels.stop, exact: true })).toBeEnabled();
-    await page.screenshot({ path: `artifacts/prompt-queue-running-${language}-${info.project.name}.png`, animations: 'disabled' });
-    await page.reload();
-    await expect(input).toHaveValue('');
-    await expect(queue).toContainText('Follow-up: then compare boundaries');
-    await expect(page.locator('.is-user').filter({ hasText: 'slow follow-up: explain the input first' })).toHaveCount(1, { timeout: 15000 });
-    await expect(queue).not.toContainText('slow follow-up: explain the input first');
-    await expect(page.getByRole('button', { name: labels.stop, exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: labels.stop, exact: true })).toHaveCount(0, { timeout: 20000 });
-    await expect(queue).toHaveCount(0);
-    await expect(page.locator('.is-user').filter({ hasText: 'Follow-up: then compare boundaries' })).toHaveCount(1);
+test('prompts queue FIFO during a run and resume their separate replies after reload', async ({ page }, info) => {
+  test.setTimeout(45000);
+  const labels = { reply: 'Reply to Agent', region: 'Queued messages', enqueue: 'Add to queue', stop: 'Stop', context: 'View context usage', input: 'Input (excluding cache)', output: 'Output' };
+  const goal = `slow queue ${info.project.name}`;
+  await page.emulateMedia({ colorScheme: 'light' });
+  await create(page, goal);
+  const input = page.getByLabel(labels.reply, { exact: true });
+  const queue = page.getByRole('region', { name: labels.region, exact: true });
+  await input.fill('slow follow-up: explain the input first');
+  await input.press('Enter');
+  await expect(queue.getByRole('listitem')).toHaveCount(1);
+  await expect(queue.getByRole('status')).toHaveText('Queued · 1');
+  await expect(input).toHaveValue('');
+  await input.fill('Follow-up: then compare boundaries');
+  await page.getByRole('button', { name: labels.enqueue, exact: true }).click();
+  await expect(queue.getByRole('listitem')).toHaveCount(2);
+  await expect(queue.getByRole('status')).toHaveText('Queued · 2');
+  await input.fill('The next message still being edited');
+  await expect(page.getByRole('button', { name: labels.stop, exact: true })).toBeEnabled();
+  await page.screenshot({ path: `artifacts/prompt-queue-running-${info.project.name}.png`, animations: 'disabled' });
+  await page.reload();
+  await expect(input).toHaveValue('');
+  await expect(queue).toContainText('Follow-up: then compare boundaries');
+  await expect(page.locator('.is-user').filter({ hasText: 'slow follow-up: explain the input first' })).toHaveCount(1, { timeout: 15000 });
+  await expect(queue).not.toContainText('slow follow-up: explain the input first');
+  await expect(page.getByRole('button', { name: labels.stop, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: labels.stop, exact: true })).toHaveCount(0, { timeout: 20000 });
+  await expect(queue).toHaveCount(0);
+  await expect(page.locator('.is-user').filter({ hasText: 'Follow-up: then compare boundaries' })).toHaveCount(1);
+  await expect(page.locator('.is-assistant')).toHaveCount(3);
+  expect((await workspace(page, goal)).runs).toHaveLength(1);
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
     await expect(page.locator('.is-assistant')).toHaveCount(3);
-    expect((await workspace(page, goal)).runs).toHaveLength(1);
-    for (const reload of [false, true]) {
-      if (reload) await page.reload();
-      await expect(page.locator('.is-assistant')).toHaveCount(3);
-      await expect(queue).toHaveCount(0);
-      await page.getByRole('button', { name: labels.context, exact: true }).click();
-      const context = page.locator('[data-slot="context-content"]');
-      // Four provider requests report 11 input and 7 output tokens apiece.
-      await expect(context.getByText(labels.input, { exact: true }).locator('..')).toContainText('44');
-      await expect(context.getByText(labels.output, { exact: true }).locator('..')).toContainText('28');
-      await page.keyboard.press('Escape');
-      await page.mouse.move(0, 0);
-    }
-    await page.screenshot({ path: `artifacts/prompt-queue-idle-${language}-${info.project.name}.png`, animations: 'disabled' });
-  });
-}
+    await expect(queue).toHaveCount(0);
+    await page.getByRole('button', { name: labels.context, exact: true }).click();
+    const context = page.locator('[data-slot="context-content"]');
+    // Four provider requests report 11 input and 7 output tokens apiece.
+    await expect(context.getByText(labels.input, { exact: true }).locator('..')).toContainText('44');
+    await expect(context.getByText(labels.output, { exact: true }).locator('..')).toContainText('28');
+    await page.keyboard.press('Escape');
+    await page.mouse.move(0, 0);
+  }
+  await page.screenshot({ path: `artifacts/prompt-queue-idle-${info.project.name}.png`, animations: 'disabled' });
+});
 
 test('tutor queues survive stop and withdrawal restores the reference without overwriting newer input', async ({ page }, info) => {
   test.setTimeout(45000);
