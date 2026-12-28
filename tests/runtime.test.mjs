@@ -96,8 +96,8 @@ test('compiled teaching prompt assets load without a source-tree cwd', async () 
     for (const [index, xml] of prompts.entries()) {
       assert.match(xml, /<teaching schemaVersion="1">/);
       assert.ok(xml.includes(`<scenario>${scenarios[index]}</scenario>`));
-      assert.match(xml, /所有面向用户的内容都必须使用用户当前沟通所用的语言/);
-      assert.doesNotMatch(xml, /中文课件|用简短自然的中文/);
+      assert.match(xml, /Write all user-facing content in the language the learner uses in their message/);
+      assert.doesNotMatch(xml, /Chinese|[\u3400-\u9fff]/);
       assert.ok(!xml.includes('undefined'));
     }
   } finally { await rm(cwd, { recursive: true, force: true }); }
