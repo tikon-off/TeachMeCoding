@@ -29,7 +29,7 @@ import { PromptInput, PromptInputFooter, PromptInputHeader, PromptInputSubmit, P
 import { Suggestion } from '@/components/ai-elements/suggestion'
 import { RunContent } from './run-content'
 import { RunContext } from './run-context'
-import { YoloSwitch } from './yolo-switch'
+import { AutonomousSwitch, YoloSwitch } from './yolo-switch'
 import { PromptQueue } from './prompt-queue'
 import { RouteProposalDecision } from './route-proposal-decision'
 import { LessonProposalDecision } from './lesson-proposal-decision'
@@ -266,6 +266,7 @@ function Composer() {
           />
           <PromptInputFooter>
             <YoloSwitch />
+            <AutonomousSwitch />
             {sessionScope(space) === 'route' && persistence.routeAdjustmentRun && <span className="text-xs text-muted-foreground">{t('agent.adjusting')}</span>}
             <RunContext runId={session?.messages.findLast((m) => m.role === 'agent')?.runId ?? session?.messages.findLast((m) => m.role === 'agent')?.id} />
             {replying && <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" onClick={stopReply} aria-label={t('controls.stop')}><Square /></Button>}

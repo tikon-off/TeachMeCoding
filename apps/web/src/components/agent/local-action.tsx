@@ -124,6 +124,7 @@ export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
   }[p.state]
   return <section className="min-w-0 space-y-3 py-1" aria-label={title} data-testid="local-action">
     <h3 className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4 text-muted-foreground" aria-hidden />{title}</h3>
+    {p.action.kind === 'command' && p.action.reason !== p.action.command && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{p.action.reason}</p>}
     {p.action.kind === 'file' ? <FileChange action={p.action} /> : <Command command={p.action.command} />}
     <div className="flex flex-wrap items-center gap-2">
       {p.state === 'pending' ? <>

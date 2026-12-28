@@ -66,7 +66,7 @@ export interface AppModel {
     busy: boolean
     error: NoticeValue
     retry: Action
-    setYolo: (enabled: boolean, sessionId?: string) => void
+    setSessionSetting: (setting: 'yolo' | 'autonomousCommands', enabled: boolean, sessionId?: string) => void
     dequeuePrompt: (id: string) => Promise<boolean>
     requirementConfirmed: boolean
     planning: { run?: WorkStatus; error: NoticeValue | null }
