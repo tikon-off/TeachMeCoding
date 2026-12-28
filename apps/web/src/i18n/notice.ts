@@ -21,6 +21,11 @@ export class NoticeError extends Error {
   override get message() { return formatNotice(this.notice) }
 }
 
+/** A write built on an out-of-date revision. Repeating the same request can never succeed, so it must not be offered as a retry. */
+export function isStaleWrite(value: unknown): boolean {
+  return value instanceof NoticeError && 'code' in value.notice && value.notice.code === 'CONTENT_CHANGED'
+}
+
 /** Translate at render time, never when an error first enters transient state. */
 export function formatNotice(value: unknown): string {
   if (value === null || value === undefined) return ''

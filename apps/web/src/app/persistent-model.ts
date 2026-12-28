@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { notice, NoticeError, type NoticeValue, type UiNotice } from '@/i18n/notice'
+import { isStaleWrite, notice, NoticeError, type NoticeValue, type UiNotice } from '@/i18n/notice'
 import { applyAgentEvent, applyPromptQueue, type AgentDisplayPart } from '@teach-me-coding/contracts'
 import type { ActionProposal, AgentRun, AssessmentDraft as SavedAssessmentDraft, CodeExecution, LearningConclusion, LessonProposalApplication, ProjectEntry, ProjectFile, ProposalRejection, QuestionAnswer, QuestionRound, RequirementState, ResearchDossier, ResearchRef, ResearchSaveResult, RunEvent, RunEvents, RunSubmission, SessionDetail, SpaceSummary, UnitDetail, WorkStatus, Workspace } from '@teach-me-coding/contracts'
 import { access, api, streamRun, ApiError } from '@/lib/api'
@@ -629,7 +629,12 @@ export function usePersistentModel(): AppModel {
     const { intake, ...value } = draft
     let saved: RequirementState | undefined, applied = false
     return run(`requirement:${id}`, async () => {
-      saved ??= await api<RequirementState>(`/spaces/${id}/requirement`, { revision, value, confirmed, ...(intake !== undefined ? { intake } : {}) })
+      try { saved ??= await api<RequirementState>(`/spaces/${id}/requirement`, { revision, value, confirmed, ...(intake !== undefined ? { intake } : {}) }) }
+      catch (error) {
+        // The table changed under this edit. Bring the page up to date so pressing Save again writes against the current revision.
+        if (isStaleWrite(error)) await refreshBusiness(id).catch(() => {})
+        throw error
+      }
       const requirement = saved
       if (!applied) {
         invalidateBusiness(id)

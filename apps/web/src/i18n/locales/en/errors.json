@@ -18,6 +18,7 @@
   "LIBRARY_FILE_NOT_FOUND": "The reference file does not exist. Refresh the list.",
   "LIBRARY_UPLOAD_CONFLICT": "This upload request was used for a different file. Select the file again.",
   "CONTENT_CHANGED": "The content has changed. Read it again before saving; this change was not written.",
+  "INTAKE_DRAFT_DISCARDED": "The Agent’s draft was discarded because you edited the requirements table while it was working. Your edits are kept.",
   "LEARNING_RECORD_NOT_FOUND": "The associated space, unit, or record does not exist.",
   "IDEMPOTENCY_KEY_REUSED": "The idempotency key was used for a different request.",
   "UNIT_NOT_IN_ROUTE": "The unit is not in the current learning roadmap.",

@@ -2,7 +2,7 @@
 
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatNotice } from '@/i18n/notice'
+import { formatNotice, isStaleWrite } from '@/i18n/notice'
 import { AnimatePresence, MotionConfig, useReducedMotion } from 'motion/react'
 import { usePanelRef } from 'react-resizable-panels'
 import { AgentPanel } from '@/components/agent/agent-panel'
@@ -169,7 +169,7 @@ export function AppShell() {
                       {persistence.error ? (
                         <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
                           <span className="flex-1">{formatNotice(persistence.error)}</span>
-                          <Button variant="outline" size="sm" disabled={persistence.busy} onClick={persistence.retry}>{t('actions.retry')}</Button>
+                          {!isStaleWrite(persistence.error) && <Button variant="outline" size="sm" disabled={persistence.busy} onClick={persistence.retry}>{t('actions.retry')}</Button>}
                         </div>
                       ) : (
                         <p role="status" className="text-xs text-muted-foreground">{t('status.saving')}</p>

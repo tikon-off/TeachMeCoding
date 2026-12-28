@@ -496,13 +496,49 @@ test('empty requirements are editable and late intake cannot replace saved or un
       await expect(page.getByLabel('Answer 2', { exact: true })).toHaveValue('Only knows SQL');
       await page.screenshot({ path: `artifacts/intake-manual-${info.project.name}.png`, animations: 'disabled' });
       await page.getByRole('button', { name: 'Save', exact: true }).click();
-    } else await expect(page.getByRole('alert').filter({ hasText: 'The content has changed. Read it again before saving; this change was not written.' })).toBeVisible();
+    } else {
+      // The learner's save won; the Agent's late draft is the one that is dropped, and the message says so.
+      const discarded = page.getByRole('alert').filter({ hasText: 'The Agent’s draft was discarded because you edited the requirements table while it was working.' });
+      await expect(discarded).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'this change was not written' })).toHaveCount(0);
+    }
     await expect(page.locator('td, dd').filter({ hasText: /^Manually specified: analyze log files$/ })).toBeVisible();
     await page.reload();
     await expect(page.locator('td, dd').filter({ hasText: /^Only knows SQL$/ })).toBeVisible();
   }
 });
 
+
+test('a requirement save rejected as stale offers no retry of the old revision and succeeds once the page has caught up', async ({ page }, info) => {
+  test.setTimeout(60000);
+  const goal = `stale requirement save ${info.project.name}`;
+  await create(page, goal);
+  await expect(page.locator('td, dd').filter({ hasText: /^Build a command-line tool$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
+  const saved = await workspace(page, goal);
+  await page.getByRole('button', { name: 'Modify', exact: true }).click();
+  await page.getByLabel('Answer 4', { exact: true }).fill('Typed against an old revision');
+  // Another writer (a second tab) changes the table behind this page's back.
+  const other = await page.evaluate(async ({ id, requirement }) => {
+    const { token } = await (await fetch('/api/access', { headers: { 'X-TMC-Client': 'browser' } })).json();
+    const rows = requirement.value.rows.map((row: { question: string; answer: string }, index: number) => index === 0 ? { ...row, answer: 'Changed in another tab' } : row);
+    const response = await fetch(`/api/spaces/${id}/requirement`, { method: 'POST', headers: { 'X-TMC-Token': token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ revision: requirement.revision, value: { rows }, confirmed: false }) });
+    return response.status;
+  }, { id: saved.id, requirement: saved.requirement });
+  expect(other).toBe(200);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const stale = page.getByRole('alert').filter({ hasText: 'The content has changed. Read it again before saving; this change was not written.' });
+  await expect(stale).toBeVisible();
+  // Resending the same stale request can never work, so the global alert must not offer it.
+  await expect(stale.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Answer 4', { exact: true })).toHaveValue('Typed against an old revision');
+  // The failed save refreshed the page, so saving again writes against the current revision.
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('td, dd').filter({ hasText: /^Typed against an old revision$/ })).toBeVisible();
+  await expect(stale).toHaveCount(0);
+  expect((await workspace(page, goal)).requirement.value.rows[3].answer).toBe('Typed against an old revision');
+});
 test('standalone planning survives reload and leaving; only later route adjustments need confirmation', async ({ page }, info) => {
   test.setTimeout(60000);
   const goal = `planning recovery ${info.project.name}`;

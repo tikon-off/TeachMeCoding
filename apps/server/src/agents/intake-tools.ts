@@ -33,7 +33,7 @@ export function createIntakeTools(learning: Learning, input: FrozenContext, runI
         } },
     ],
     commit() {
-      if (learning.space(input.spaceId).requirement.revision !== input.requirement.revision) throw new BusinessError(409, { code: 'CONTENT_CHANGED' });
+      if (learning.space(input.spaceId).requirement.revision !== input.requirement.revision) throw new BusinessError(409, { code: 'INTAKE_DRAFT_DISCARDED' });
       if (draft || research) {
         let intake = input.requirement.intake;
         if (research) {
