@@ -57,17 +57,30 @@ export function conversationSites(db: Database.Database, space: string, session:
     for (const site of sitesIn(text)) sites.add(site);
   }
   // Results of the app's own search tool, as the host recorded them when the tool returned (not model text, not fetched pages).
-  const found = db.prepare(`SELECT DISTINCT json_extract(s.value,'$.provider') AS provider,json_extract(s.value,'$.url') AS url
-    FROM runs r JOIN context_manifests m ON m.space_id=r.space_id AND m.run_id=r.id,
-      json_each(m.value,'$.toolSources') t, json_each(t.value,'$.sources') s
-    WHERE r.space_id=? AND r.session_id=? AND json_extract(s.value,'$.kind')='web'`).all(space, session) as { provider: unknown; url: unknown }[];
-  for (const { provider, url } of found) {
-    if (typeof url === 'string' && searchProviderSchema.safeParse(provider).success) for (const site of sitesIn(url)) sites.add(site);
-  }
+  for (const site of searchSites(db.prepare(`SELECT s.value FROM runs r JOIN context_manifests m ON m.space_id=r.space_id AND m.run_id=r.id,
+      json_each(m.value,'$.toolSources') t, json_each(t.value,'$.sources') s WHERE r.space_id=? AND r.session_id=?`).all(space, session) as { value: string }[])) sites.add(site);
   // Addresses the learner approved with Confirm. A fetched page (provider `web_fetch`) never allows a site by itself.
   for (const { url } of db.prepare(`SELECT json_extract(value,'$.action.url') AS url FROM action_proposals
     WHERE space_id=? AND session_id=? AND json_extract(value,'$.action.kind')='fetch' AND json_extract(value,'$.state')='succeeded'`).all(space, session) as { url: string }[]) {
     for (const site of sitesIn(url)) sites.add(site);
+  }
+  return sites;
+}
+
+/**
+ * Sites in the web search results of one run, for a run with no conversation (a background task): what search showed it
+ * earlier in the same run. `table` is the run's manifest table, chosen by the host.
+ */
+export function runSearchSites(db: Database.Database, table: 'task_manifests' | 'context_manifests', space: string, run: string): Set<string> {
+  return new Set(searchSites(db.prepare(`SELECT s.value FROM ${table} m, json_each(m.value,'$.toolSources') t, json_each(t.value,'$.sources') s
+    WHERE m.space_id=? AND m.run_id=?`).all(space, run) as { value: string }[]));
+}
+/** Only results of a search provider count: `web_fetch` provenance (a page that was read) never allows a site. */
+function searchSites(rows: { value: string }[]): string[] {
+  const sites: string[] = [];
+  for (const row of rows) {
+    const source = JSON.parse(row.value) as { kind?: unknown; provider?: unknown; url?: unknown };
+    if (source.kind === 'web' && typeof source.url === 'string' && searchProviderSchema.safeParse(source.provider).success) sites.push(...sitesIn(source.url));
   }
   return sites;
 }

@@ -23,7 +23,7 @@ import type { McpService } from '../extensions/mcp.js';
 import type { SkillService } from '../extensions/skills.js';
 import type { SearchService } from '../extensions/search.js';
 import type { WebFetchOptions } from '../extensions/web-fetch.js';
-import { conversationSites, documentationHosts, type WebFetchAccess } from '../extensions/web-access.js';
+import { conversationSites, documentationHosts, runSearchSites, type WebFetchAccess } from '../extensions/web-access.js';
 import { createAgentBash } from './bash-tool.js';
 import { createReadScope, skillRoot } from './read-scope.js';
 import { prepareTools } from './tools.js';
@@ -545,10 +545,11 @@ export class TeachingRuntime {
         } } : {}),
       } }) : undefined;
       // Host-owned like the command switch: derived from the conversation's stored messages, search results and approvals,
-      // never from tool arguments. Background tasks have no conversation, so only the documentation sites are open there.
+      // never from tool arguments. Background tasks have no conversation to ask, so they open the documentation sites and the sites their own searches returned.
       const webFetchAccess: WebFetchAccess = {
-        allows: (site) => documentationHosts.includes(site) || !!this.options.webFetch?.allowedSites?.includes(site) || !!conversation && (
-          !this.closing && this.learning.sessionSettings(space, conversation).autonomousCommands || conversationSites(this.learning.db, space, conversation).has(site)),
+        allows: (site) => documentationHosts.includes(site) || !!this.options.webFetch?.allowedSites?.includes(site) || (conversation
+          ? !this.closing && this.learning.sessionSettings(space, conversation).autonomousCommands || conversationSites(this.learning.db, space, conversation).has(site)
+          : runSearchSites(this.learning.db, this.tables(space, id).manifests as 'task_manifests' | 'context_manifests', space, id).has(site)),
         ...(conversation && this.actions ? { propose: (url: string, reason: string, signal: AbortSignal) => {
           const proposal = this.actions!.prepare(space, conversation, id, 'fetch', { url, reason });
           this.actions!.save(space, proposal);

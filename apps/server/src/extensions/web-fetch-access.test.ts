@@ -14,7 +14,9 @@ import { openDataDirectory } from '../storage/data-directory.js';
 import { TeachingRuntime } from '../agents/runtime.js';
 import { populated, reply, response, syntheticSource } from '../agents/test-support.js';
 import { SearchService } from './search.js';
-import { documentationHosts, siteOf, sitesIn, type WebFetchAccess } from './web-access.js';
+import Database from 'better-sqlite3';
+import { migrate } from '../storage/database.js';
+import { documentationHosts, runSearchSites, siteOf, sitesIn, type WebFetchAccess } from './web-access.js';
 import { createWebFetchTool, type WebFetchOptions } from './web-fetch.js';
 
 const publicLookup: NonNullable<WebFetchOptions['lookup']> = async () => [{ address: '8.8.8.8', family: 4 }];
@@ -267,4 +269,16 @@ test('the conversation\'s auto-run switch also covers web pages', async () => {
     const run = t.submit(); await t.runtime.idle(run.id);
     assert.deepEqual(t.requested, ['https://anywhere.example/a']); assert.equal(t.pending(), undefined);
   } finally { await t.close(); }
+});
+
+test('a background task may open the sites its own search returned, not what a fetched page named or another run found', () => {
+  const db = new Database(':memory:'); migrate(db); db.pragma('foreign_keys = OFF'); // Only the manifest rows matter here.
+  const add = (run: string, request: number, sources: object[]) => db.prepare('INSERT INTO task_manifests VALUES (?,?,?,?)')
+    .run('space', run, request, JSON.stringify({ toolSources: [{ callId: 'c', sources, retention: 'body omitted' }] }));
+  add('task', 1, [{ kind: 'web', provider: 'tavily', url: 'https://found.example/doc' }, { kind: 'web', provider: 'web_fetch', url: 'https://fetched.example/page' },
+    { kind: 'reference-lesson', id: 'u', revision: 1 }, { kind: 'web', provider: 'tavily', url: 'https://user@trick.example/' }]);
+  add('other-task', 1, [{ kind: 'web', provider: 'brave', url: 'https://elsewhere.example/' }]);
+  assert.deepEqual([...runSearchSites(db, 'task_manifests', 'space', 'task')], ['found.example']);
+  assert.deepEqual([...runSearchSites(db, 'task_manifests', 'space', 'missing')], []);
+  db.close();
 });
