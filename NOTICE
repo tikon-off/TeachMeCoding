@@ -4,9 +4,12 @@ Copyright 2026 The TeachMeCoding contributors
 This product is derived from TeachMeCoding
 (https://github.com/liangxiao777/TeachMeCoding), Copyright 2026 lxiao,
 licensed under the Apache License, Version 2.0. It was forked at v0.2.0
-(commit 00dad56). Files have been modified after that point; the Git
-history records the changes.
+(commit 00dad56). Files have been modified after that point. Modified
+files carry no per-file header; the Git history records the changes.
 
 This product includes components adapted from AI Elements
 (https://ai-sdk.dev/elements) and shadcn/ui (https://ui.shadcn.com);
 see THIRD_PARTY_NOTICES.md.
+
+AI Elements, Copyright 2023 Vercel, Inc., licensed under the Apache
+License, Version 2.0.

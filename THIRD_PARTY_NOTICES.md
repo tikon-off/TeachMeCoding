@@ -40,6 +40,7 @@ The license text above is the one shipped with the `shadcn` package (version 4.1
 
 - **Where:** `apps/web/src/components/ai-elements/`
 - **Source:** https://elements.ai-sdk.dev (registry: https://elements.ai-sdk.dev/api/registry/{name}.json)
-- **License:** TODO. Not yet determined.
+- **License:** Apache-2.0
+- **Copyright:** Copyright 2023 Vercel, Inc.
 
-The components were installed with the shadcn CLI from the AI Elements registry and then adapted to this project. The source files carry no license header, and no copy of the AI Elements license is available in this repository or in `node_modules`. Before the next release, read the license in the AI Elements repository, then record its name, copyright holder and full text here.
+The components were installed with the shadcn CLI from the AI Elements registry and then adapted to this project. The source files carry no license header. The license is stated in the `ai-elements` npm package metadata and in the `LICENSE` file of https://github.com/vercel/ai-elements, which carries the notice "Copyright 2023 Vercel, Inc." and the Apache License, Version 2.0 boilerplate. That repository has no `NOTICE` file. The full Apache License 2.0 text is in this repository's `LICENSE`.
