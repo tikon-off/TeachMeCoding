@@ -161,3 +161,17 @@ test('a command that nobody answers expires instead of waiting forever', async (
     assert.equal(existsSync(join(projects.root(space.id), 'late')), false);
   } finally { await actions.close(); data.close(); rmSync(root, { recursive: true, force: true }); }
 });
+
+test('Stop while an approved command is running cancels it and the process does not outlive the run', async () => {
+  const t = setup((i) => i === 0 ? { command: 'printf started > started; sleep 30; printf late > late' } : undefined);
+  try {
+    const run = t.submit();
+    t.decide(await until(t.pending, 'the command proposal'), 'confirm');
+    await until(() => existsSync(join(t.dir, 'started')), 'the command to start');
+    t.runtime.stop(t.space, run.id); await t.runtime.idle(run.id);
+    assert.equal(t.runtime.get(t.space, run.id).state, 'interrupted');
+    assert.deepEqual(t.actions.list(t.space, t.session).map((p) => p.state), ['cancelled']);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(existsSync(join(t.dir, 'late')), false);
+  } finally { await t.close(); }
+});

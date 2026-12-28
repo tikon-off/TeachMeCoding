@@ -3,7 +3,7 @@ import { actionDecisionSchema, commandProposalSchema, fileProposalSchema, idSche
 import { hash } from '../agents/context.js';
 import { BusinessError, type Learning } from './learning.js';
 import type { Projects } from './projects.js';
-import { runCommand } from '../runtime/commands.js';
+import { agentCommandLimits, runCommand } from '../runtime/commands.js';
 
 /**
  * Agent file proposals may not touch Git's own directory: `.git/config` can name programs (core.fsmonitor, diff.external,
@@ -112,7 +112,7 @@ export class Actions {
       let result: CommandResult;
       try {
         if (controller.signal.aborted) result = { status: 'cancelled', output: '', exitCode: null, signal: null };
-        else if (p.action.kind === 'command') result = await runCommand(p.action.command, p.action.cwd, controller.signal);
+        else if (p.action.kind === 'command') result = await runCommand(p.action.command, p.action.cwd, controller.signal, agentCommandLimits);
         else {
           if (p.action.version === null) this.projects.newFile(space, p.action.path, p.action.content);
           else this.projects.save(space, { path: p.action.path, version: p.action.version, content: p.action.content });
