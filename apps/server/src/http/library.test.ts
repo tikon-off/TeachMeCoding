@@ -26,14 +26,14 @@ test('global arbitrary-format uploads preserve bytes, names and retries across r
   try {
     const a = learning.create({ name: 'A', goal: 'A' }), b = learning.create({ name: 'B', goal: 'B' });
     const id = randomUUID(), bytes = Buffer.from([0, 255, 1, 128, 13, 10]);
-    assert.equal((await upload('binary.未知格式', bytes, id, { 'X-TMC-Token': '' })).status, 401);
-    assert.equal((await upload('binary.未知格式', bytes, id, { Origin: 'http://evil.test' })).status, 403);
-    for (const name of ['../escape', 'folder/file.txt', 'back\\slash', '.', '..', 'bad\nname', '学'.repeat(86)]) {
+    assert.equal((await upload('binary.unknown', bytes, id, { 'X-TMC-Token': '' })).status, 401);
+    assert.equal((await upload('binary.unknown', bytes, id, { Origin: 'http://evil.test' })).status, 403);
+    for (const name of ['../escape', 'folder/file.txt', 'back\\slash', '.', '..', 'bad\nname', '€'.repeat(86)]) {
       const invalid = await upload(name, bytes);
       assert.equal(invalid.status, 400, name);
       assert.deepEqual(await invalid.json(), { code: 'INVALID_LIBRARY_REQUEST' });
     }
-    const first = await upload('资料.未知格式', bytes, id);
+    const first = await upload('notes.unknown', bytes, id);
     assert.equal(first.status, 201);
     const file = await first.json() as LibraryDocument;
     const concurrent = await Promise.all([upload(file.name, bytes, id), upload(file.name, bytes, id)]);
@@ -44,7 +44,7 @@ test('global arbitrary-format uploads preserve bytes, names and retries across r
     assert.equal((await upload('other.bin', bytes, id)).status, 409);
     const duplicateName = await (await upload(file.name, Buffer.from('same name, different file'))).json() as LibraryDocument;
     const html = Buffer.from('<script>window.privateData = true</script>');
-    const htmlFile = await (await upload('网页.html', html)).json() as LibraryDocument;
+    const htmlFile = await (await upload('page.html', html)).json() as LibraryDocument;
     assert.equal((await upload('empty', Buffer.alloc(0))).status, 201);
     assert.equal(library.state().files.length, 4);
     assert.deepEqual(learning.space(a.id), a); assert.deepEqual(learning.space(b.id), b);

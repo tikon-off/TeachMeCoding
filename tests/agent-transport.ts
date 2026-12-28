@@ -168,7 +168,7 @@ export const agentTransport: StreamFn = async (_model, context, options) => {
     if (!read || read.role !== 'toolResult') return response(reply([{ type: 'toolCall', id: 'read-applied-lesson', name: 'read_current_lesson', arguments: {} }], 'toolUse'));
     if (read.isError || turn.some((message) => message.role === 'toolResult' && message.isError)) throw new Error('Lesson review fixture tool failed');
     const applied = read.content.filter((part) => part.type === 'text').map((part) => part.text).join('');
-    const split = applied.indexOf('\n\n'), title = applied.slice('课件：'.length, split), content = applied.slice(split + 2);
+    const split = applied.indexOf('\n\n'), title = applied.slice('Lesson: '.length, split), content = applied.slice(split + 2);
     const revised = text.includes('从生效课件细化');
     if (revised && content.includes('只在课件提案 A 中存在')) throw new Error('Rejected candidate became the applied baseline');
     if (!turn.some((message) => message.role === 'toolResult' && message.toolName === 'propose_lesson_change')) {

@@ -178,7 +178,7 @@ test('ambiguous, missing and invalid CLI acquisitions leave no installed files',
   const source = join(root, 'source'); makeSkill(source); makeSkill(source, 'explaining-types');
   const skills = new SkillService(db, join(root, 'app'));
   try {
-    await assert.rejects(skills.install({ source, skill: '--global' }), /不能是命令选项/);
+    await assert.rejects(skills.install({ source, skill: '--global' }), /cannot be a command option/);
     await assert.rejects(skills.install({ source }), { message: 'SKILL_NAME_REQUIRED' });
     await assert.rejects(skills.install({ source, skill: 'nonexistent' }), { message: 'SKILL_ACQUISITION_FAILED' });
     await assert.rejects(skills.install({ source: join(root, 'missing') }), { message: 'SKILL_ACQUISITION_FAILED' });

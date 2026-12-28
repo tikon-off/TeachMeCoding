@@ -12,14 +12,14 @@ import { approveLesson, populated, reply, response, syntheticSource } from '../a
 import { TeachingRuntime } from '../agents/runtime.js';
 import { executionObservation, type CodePlan } from '@teach-me-coding/contracts';
 
-const grade = { result: 'pass', summary: '本次全部符合要求', mastered: ['求和'], concerns: [], evidence: ['答案使用累加'], toVerify: [] };
+const grade = { result: 'pass', summary: 'Everything meets the requirements this time', mastered: ['Summation'], concerns: [], evidence: ['The answer uses accumulation'], toVerify: [] };
 const defaultPlan: CodePlan = { language: 'javascript', cases: [{ args: ['3', '8'], expected: '11' }, { args: [], expected: '0' }] };
 function fixture(plan = defaultPlan, limits = { milliseconds: 3000, outputBytes: 4096 }) {
   const root = mkdtempSync(join(tmpdir(), 'tmc-code-test-')), data = openDataDirectory(root), l = new Learning(data.db);
   const { space, units } = populated(l), unit = units[0]!.id, a = new Assessments(l), executions = new Executions(l, limits);
-  l.saveLesson(space.id, unit, { title: '求和', content: '公开材料' });
-  a.saveSpec(space.id, unit, { public: { q1: '解释求和', q2: '输出参数和', q2Kind: 'code', starter: '', execution: plan },
-    rubric: { q1: { answer: '累加', criteria: ['说明过程'] }, q2: { answer: 'PRIVATE', criteria: ['边界正确'] } } },
+  l.saveLesson(space.id, unit, { title: 'Summation', content: 'Public material' });
+  a.saveSpec(space.id, unit, { public: { q1: 'Explain summation', q2: 'Output the sum of the arguments', q2Kind: 'code', starter: '', execution: plan },
+    rubric: { q1: { answer: 'Accumulation', criteria: ['Explains the process'] }, q2: { answer: 'PRIVATE', criteria: ['Handles boundaries correctly'] } } },
   { requirement: space.requirement.revision, route: space.route.revision, lesson: 1 }, 0);
   return { root, data, l, a, space: space.id, unit, executions, async close() { await executions.close(); data.close(); rmSync(root, { recursive: true, force: true }); } };
 }
@@ -33,7 +33,7 @@ test('fixed real submission survives new drafts and failed-model retry without r
   } });
   try {
     const code = `require('node:fs').appendFileSync(${JSON.stringify(marker)}, 'once\\n'); console.log(process.argv.slice(2).reduce((a,v)=>a+Number(v),0));`;
-    const input = { kind: 'evaluation', revision: 0, specRevision: 1, q1: '固定解释', q2: code, execute: true }, key = randomUUID();
+    const input = { kind: 'evaluation', revision: 0, specRevision: 1, q1: 'Fixed explanation', q2: code, execute: true }, key = randomUUID();
     const run = runtime.generate(f.space, f.unit, key, input);
     assert.equal(runtime.generate(f.space, f.unit, key, input).id, run.id);
     f.l.saveAssessmentDraft(f.space, f.unit, { revision: 0, q1: 'NEW-DRAFT', q2: 'new code not executed' });
@@ -48,13 +48,13 @@ test('fixed real submission survives new drafts and failed-model retry without r
     assert.equal(result.summary, '');
     const stored = f.data.db.prepare('SELECT result FROM assessments WHERE id=?').get(result.id) as { result: string };
     assert.equal(JSON.parse(stored.result).summary, '');
-    assert.deepEqual(result.evidence, ['答案使用累加']); assert.deepEqual(result.concerns, []); assert.deepEqual(result.toVerify, []);
+    assert.deepEqual(result.evidence, ['The answer uses accumulation']); assert.deepEqual(result.concerns, []); assert.deepEqual(result.toVerify, []);
     assert.deepEqual(executionObservation(result.execution!), { kind: 'matched', count: 2 });
     assert.equal(result.answers.q2, code); assert.equal(result.execution?.submissionId, result.id);
     assert.deepEqual(result.execution?.results.map((r) => r.result.stdout), ['11\n', '0\n']);
     assert.equal(f.l.unit(f.space, f.unit).draft.q2, 'new code not executed');
     assert.equal(readFileSync(marker, 'utf8'), 'once\nonce\n'); assert.equal(f.executions.list(f.space, f.unit).length, 1);
-    approveLesson(f.l, f.space, f.unit, { title: '新课件', content: 'changed' });
+    approveLesson(f.l, f.space, f.unit, { title: 'New lesson', content: 'changed' });
     assert.equal(f.l.unit(f.space, f.unit).records[0]!.valid, false);
     assert.notEqual(f.l.unit(f.space, f.unit).status, 'passed');
     assert.deepEqual(f.l.unit(f.space, f.unit).historicalPass, { recordId: result.id, lessonRevision: 1 });
@@ -76,7 +76,7 @@ test('installed language toolchains execute complete programs and compiler error
       assert.deepEqual(result.results.map((r) => r.matches), [true, true], JSON.stringify(result));
       if (language === 'rust') {
         const code = 'fn main() { let bad: u32 = "not a number"; }';
-        const fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: '解释', q2: code });
+        const fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: 'Explanation', q2: code });
         const e = f.executions.create(f.space, f.unit, { specRevision: 1, code }, fixed.submission.id);
         fixed.submission.evidence = { kind: 'local', execution: await f.executions.run(f.space, e.id) };
         const record = f.a.grade(f.space, f.unit, fixed, grade);
@@ -96,7 +96,7 @@ test('wrong output, syntax failure, missing tools, timeout and output limit cann
   ] as const) {
     const f = fixture(defaultPlan, { milliseconds: 600, outputBytes: 1024 });
     try {
-      const fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: '解释', q2: code });
+      const fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: 'Explanation', q2: code });
       const e = f.executions.create(f.space, f.unit, { specRevision: 1, code }, fixed.submission.id);
       fixed.submission.evidence = { kind: 'local', execution: await f.executions.run(f.space, e.id) };
       const result = f.a.grade(f.space, f.unit, fixed, grade);
@@ -106,7 +106,7 @@ test('wrong output, syntax failure, missing tools, timeout and output limit cann
       assert.deepEqual(executionObservation(result.execution!), observation);
       assert.equal(result.execution?.results[0]?.result.status, status);
       assert.notEqual(f.l.unit(f.space, f.unit).status, 'passed');
-      const swapped = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: '另一次', q2: code });
+      const swapped = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: 'Another attempt', q2: code });
       swapped.submission.evidence = fixed.submission.evidence;
       assert.equal(f.a.grade(f.space, f.unit, swapped, grade).result, 'unverified');
     } finally { await f.close(); }
@@ -114,7 +114,7 @@ test('wrong output, syntax failure, missing tools, timeout and output limit cann
   const f = fixture(), path = process.env.PATH;
   try {
     process.env.PATH = '/tmc-no-toolchain';
-    const code = 'console.log(11)', fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: '解释', q2: code });
+    const code = 'console.log(11)', fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: 'Explanation', q2: code });
     const e = f.executions.create(f.space, f.unit, { specRevision: 1, code }, fixed.submission.id);
     fixed.submission.evidence = { kind: 'local', execution: await f.executions.run(f.space, e.id) };
     const result = f.a.grade(f.space, f.unit, fixed, grade);
@@ -127,21 +127,21 @@ test('wrong output, syntax failure, missing tools, timeout and output limit cann
 test('assessment history preserves authored feedback without guessing Chinese templates or rewriting stored evidence', async () => {
   const f = fixture();
   try {
-    const code = 'console.log(11)', fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: '解释', q2: code });
+    const code = 'console.log(11)', fixed = f.a.submit(f.space, f.unit, { kind: 'evaluation', revision: 0, specRevision: 1, q1: 'Explanation', q2: code });
     const e = f.executions.create(f.space, f.unit, { specRevision: 1, code }, fixed.submission.id);
     fixed.submission.evidence = { kind: 'local', execution: await f.executions.run(f.space, e.id) };
-    const feedback = { ...grade, result: 'needs_work', summary: '代码固定输出 11，没有计算输入。',
-      evidence: ['你写的 console.log(11) 不会随输入变化。'], concerns: ['读取输入，计算总和后再输出。'] };
+    const feedback = { ...grade, result: 'needs_work', summary: 'The code always prints 11 and does not compute from the input.',
+      evidence: ['Your console.log(11) does not change with the input.'], concerns: ['Read the input, compute the sum, then print it.'] };
     const record = f.a.grade(f.space, f.unit, fixed, feedback), execution = record.execution!;
     assert.equal(record.summary, feedback.summary); assert.deepEqual(record.evidence, feedback.evidence); assert.deepEqual(record.concerns, feedback.concerns);
-    const diagnostic = `执行 ${execution.id}，代码 SHA-256 ${execution.codeHash}；succeeded，匹配 1/2 个公开用例。`;
-    const stored = JSON.stringify({ ...record, summary: '实际输出与测试期望不符。本次全部符合要求',
-      evidence: [diagnostic, '你解释了 SHA-256 如何检查文件内容变化。'], toVerify: ['需要完整的真实执行证据；缺工具链请自行配置，不自动安装。'] });
+    const diagnostic = `Execution ${execution.id}, code SHA-256 ${execution.codeHash}; succeeded, matched 1/2 public cases.`;
+    const stored = JSON.stringify({ ...record, summary: 'The actual output does not match the test expectation. Everything meets the requirements this time',
+      evidence: [diagnostic, 'You explained how SHA-256 detects changes in file contents.'], toVerify: ['Complete real execution evidence is required; if the toolchain is missing, configure it yourself; it will not be installed automatically.'] });
     f.data.db.prepare('UPDATE assessments SET result=? WHERE id=?').run(stored, record.id);
     const shown = f.l.record(f.space, record.id);
-    assert.deepEqual(shown.evidence, [diagnostic, '你解释了 SHA-256 如何检查文件内容变化。']);
-    assert.deepEqual(shown.toVerify, ['需要完整的真实执行证据；缺工具链请自行配置，不自动安装。']);
-    assert.equal(shown.summary, '实际输出与测试期望不符。本次全部符合要求');
+    assert.deepEqual(shown.evidence, [diagnostic, 'You explained how SHA-256 detects changes in file contents.']);
+    assert.deepEqual(shown.toVerify, ['Complete real execution evidence is required; if the toolchain is missing, configure it yourself; it will not be installed automatically.']);
+    assert.equal(shown.summary, 'The actual output does not match the test expectation. Everything meets the requirements this time');
     assert.deepEqual(executionObservation(shown.execution!), { kind: 'mismatched', count: 1 });
     assert.deepEqual(shown.execution, execution); assert.equal(shown.valid, true); assert.equal(shown.result, 'needs_work');
     assert.equal((f.data.db.prepare('SELECT result FROM assessments WHERE id=?').get(record.id) as { result: string }).result, stored);
@@ -151,7 +151,7 @@ test('assessment history preserves authored feedback without guessing Chinese te
 test('each case uses original source, quoted args stay data, and temporary directories are removed', async () => {
   const arg = "a'; touch injected; printf 'b";
   const f = fixture({ language: 'javascript', cases: [{ args: [arg], expected: arg }, { args: ['second'], expected: 'second' },
-    { args: ['/literal-not-a-path'], expected: '/literal-not-a-path' }, { args: ['C:\\课程 空格\\file.txt'], expected: 'C:\\课程 空格\\file.txt' }] });
+    { args: ['/literal-not-a-path'], expected: '/literal-not-a-path' }, { args: ['C:\\€→ space\\file.txt'], expected: 'C:\\€→ space\\file.txt' }] });
   try {
     const code = `console.log(process.argv[2]); console.error(process.cwd()); require('node:fs').writeFileSync('answer.js', 'throw new Error("modified")');`;
     const e = f.executions.create(f.space, f.unit, { specRevision: 1, code });
@@ -193,7 +193,7 @@ test('cancellation before launch and during code execution is durable; retries a
     requests++; return response(context.messages.at(-1)?.role === 'toolResult' ? reply([]) : reply([{ type: 'toolCall', id: 'grade', name: 'submit_evaluation', arguments: grade }], 'toolUse'));
   } });
   try {
-    const input = { kind: 'evaluation', revision: 0, specRevision: 1, q1: '解释', q2: 'while(true) {}', execute: true };
+    const input = { kind: 'evaluation', revision: 0, specRevision: 1, q1: 'Explanation', q2: 'while(true) {}', execute: true };
     const early = runtime.generate(f.space, f.unit, randomUUID(), input); runtime.stop(f.space, early.id); await runtime.idle(early.id);
     assert.equal(requests, 0); assert.equal(f.executions.list(f.space, f.unit)[0]!.state, 'interrupted');
     const retry = runtime.retryTask(f.space, early.id, randomUUID()); await runtime.idle(retry.id);

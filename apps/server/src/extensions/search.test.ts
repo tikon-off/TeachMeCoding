@@ -234,7 +234,7 @@ test('search ignores ambient credentials, uses only the saved key, and reopening
 
 for (const provider of ['brave', 'tavily', 'exa'] as const) {
   test(`${provider} uses its documented endpoint/auth, preserves rank, filters unsafe URLs and bounds snippets`, async () => {
-    const query = 'Rust 中文 C++', first = 'https://doc.rust-lang.org/book/?chapter=4&language=zh', second = 'https://example.org/ownership';
+    const query = 'Rust €→ C++', first = 'https://doc.rust-lang.org/book/?chapter=4&language=zh', second = 'https://example.org/ownership';
     let calls = 0;
     const { service, close } = fixture(async (input, options) => {
       calls++;

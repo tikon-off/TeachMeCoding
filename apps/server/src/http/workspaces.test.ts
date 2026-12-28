@@ -107,7 +107,7 @@ test('space names validate consistently with creation and reject stale edits wit
     assert.equal((await post(path, { ...input, previousName: ` ${space.name} ` })).status, 409);
     assert.deepEqual(l.space(space.id), space);
 
-    const name = '学'.repeat(200);
+    const name = '€'.repeat(200);
     const created = await post('/spaces', { name: ` ${name} `, goal: 'Learn' });
     assert.equal(created.status, 200);
     assert.equal((await created.json()).name, name);
@@ -178,7 +178,7 @@ test('saving drafts cannot unlock an unstarted unit through its own learning act
   try {
     const space = l.create({ name: 'Sequential learning', goal: 'Learn' });
     l.saveRequirement(space.id, { ...space.requirement, value: { rows: [{ question: 'Goal?', answer: 'Learn' }] }, intake: conceptIntake, confirmed: true });
-    const units = ['First <tag> & {{opaque}} /路径', 'Locked'].map((title) => ({ id: randomUUID(), title, summary: 'Learn in order', goals: ['Explain the concept'] }));
+    const units = ['First <tag> & {{opaque}} /path', 'Locked'].map((title) => ({ id: randomUUID(), title, summary: 'Learn in order', goals: ['Explain the concept'] }));
     l.applyProposal(space.id, l.proposeRoute(space.id, space.sessions.find((session) => session.scope === 'route')!.id,
       { note: 'Learn in order', stages: [{ id: randomUUID(), title: 'Stage', units }] }).id);
     const second = units[1]!.id;
@@ -235,8 +235,8 @@ test('workspace errors preserve status and safe semantics without serializing pr
   try {
     for (const [error, status, body] of [
       [new BusinessError(409, { code: 'CONTENT_CHANGED' }), 409, { code: 'CONTENT_CHANGED' }],
-      [new BusinessError(422, { code: 'UNIT_LOCKED', params: { title: 'A <B> {{C}} /路径' } }), 422,
-        { code: 'UNIT_LOCKED', params: { title: 'A <B> {{C}} /路径' } }],
+      [new BusinessError(422, { code: 'UNIT_LOCKED', params: { title: 'A <B> {{C}} /path' } }), 422,
+        { code: 'UNIT_LOCKED', params: { title: 'A <B> {{C}} /path' } }],
       [new SyntaxError('private malformed payload'), 400, { code: 'INVALID_REQUEST' }],
       [new Error('private database path'), 503, { code: 'LOCAL_DATA_UNAVAILABLE' }],
     ] as const) {

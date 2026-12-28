@@ -60,7 +60,7 @@ test('real stdio tools preserve schemas, structured content, error state and can
     const controller = new AbortController();
     const waiting = tools.find((tool) => tool.name === mcpToolName('arithmetic', 'wait'))!.execute('c', {}, controller.signal);
     controller.abort();
-    await assert.rejects(waiting, /取消/);
+    await assert.rejects(waiting, /cancelled/);
     // The server remains usable after one cancelled request.
     assert.deepEqual((await subtract.execute('d', { left: 4, right: 9 })).structuredContent, { difference: -5 });
     let requests = 0;

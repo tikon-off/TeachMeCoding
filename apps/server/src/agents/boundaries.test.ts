@@ -40,11 +40,11 @@ test('lesson submission validates bounded text without enforcing Markdown layout
   const submit = task.tools.find((tool) => tool.name === 'submit_lesson')!;
   try {
     for (const content of [undefined, 123, '', '  \r\n ', 'x'.repeat(100_001)]) {
-      await assert.rejects(submit.execute('bad', { title: '编译配置', content }), /content/);
+      await assert.rejects(submit.execute('bad', { title: 'Build configuration', content }), /content/);
       assert.throws(() => task.commit(), { message: 'LESSON_ARTIFACT_MISSING' });
       assert.equal(learning.unit(space.id, unit.id).lesson, null);
     }
-    const valid = { title: '编译配置', content: '  理解编译与运行。\n\n## 编译配置\r\n\n正文\n\n| 配置 | 值 |\n| --- | --- |\n| strict | true |\n\n:::unknown\n标记不完整也可以保存。\n' };
+    const valid = { title: 'Build configuration', content: '  Understand building and running.\n\n## Build configuration\r\n\nBody\n\n| Setting | Value |\n| --- | --- |\n| strict | true |\n\n:::unknown\nAn incomplete marker can still be saved.\n' };
     await submit.execute('corrected', valid);
     task.commit();
     assert.equal(learning.unit(space.id, unit.id).lesson!.content, valid.content);
@@ -57,7 +57,7 @@ test('normal model completion without a lesson artifact fails durably instead of
   const { space, units } = populated(learning), unit = units[0]!;
   let requests = 0;
   let runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => {
-    requests++; return response(reply([{ type: 'text', text: '模型原文：这不是课件产物。' }]));
+    requests++; return response(reply([{ type: 'text', text: 'Model text: this is not a lesson result.' }]));
   } });
   try {
     const run = runtime.generate(space.id, unit.id, randomUUID(), { kind: 'lesson', revision: 0 });
@@ -74,7 +74,7 @@ test('normal model completion without a lesson artifact fails durably instead of
       assert.deepEqual(failed.error, { code: 'LESSON_ARTIFACT_MISSING' });
       assert.deepEqual(runtime.events(space.id, run.id).events, events);
       assert.deepEqual(events.at(-1)?.data, { type: 'state', state: 'failed', error: failed.error });
-      assert.ok(events.some((event) => event.data.type === 'text' && event.data.delta === '模型原文：这不是课件产物。'));
+      assert.ok(events.some((event) => event.data.type === 'text' && event.data.delta === 'Model text: this is not a lesson result.'));
       assert.equal(learning.unit(space.id, unit.id).lesson, null);
     }
     assert.equal(requests, 1);

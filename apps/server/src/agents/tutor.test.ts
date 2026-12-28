@@ -15,7 +15,7 @@ import { readTools } from './read-tools.js';
 
 test('a large lesson tool call reaches the final reply and commits the complete lesson', async () => {
   const db = openDatabase(':memory:'), l = new Learning(db), { space, units } = populated(l), unit = units[0]!.id;
-  const lesson: JsonObject = { title: '长课件', content: `  独立生成检查\n\n## 理解参数\n\n开始-${'理解参数与返回值。'.repeat(5000)}-结束\n\n\`\`\`python file=greet.py\ndef greet(name="Ada"):\n    return "Hi " + name\n\`\`\`\n\n## 理解参数\n\n:::unknown\n未识别的增强也保留正文\n` };
+  const lesson: JsonObject = { title: 'Long lesson', content: `  Standalone generation check\n\n## Understanding parameters\n\nstart-${'€→€→€→€→€'.repeat(5000)}-end\n\n\`\`\`python file=greet.py\ndef greet(name="Ada"):\n    return "Hi " + name\n\`\`\`\n\n## Understanding parameters\n\n:::unknown\nUnrecognized enhancements keep their body text\n` };
   let requests = 0;
   const runtime = new TeachingRuntime(l, syntheticSource, { stream: (_m, context, options) => {
     assert.equal(options?.reasoning, 'high');
@@ -34,7 +34,7 @@ test('a large lesson tool call reaches the final reply and commits the complete 
     const result = context.messages.at(-1);
     assert.ok(result?.role === 'toolResult'); assert.equal(result.isError, false);
     assert.equal(l.unit(space.id, unit).lesson, null, 'Keep the existing commit-after-success contract');
-    return response(reply([{ type: 'thinking', thinking: 'Check the lesson' }, { type: 'text', text: '课件已整理。' }]));
+    return response(reply([{ type: 'thinking', thinking: 'Check the lesson' }, { type: 'text', text: 'Lesson prepared.' }]));
   } });
   try {
     const task = runtime.generate(space.id, unit, randomUUID(), { kind: 'lesson', revision: 0 });
@@ -48,7 +48,7 @@ test('a large lesson tool call reaches the final reply and commits the complete 
     const parts = events.reduce<AgentDisplayPart[]>(applyAgentEvent, []);
     assert.deepEqual(parts.map((part) => part.type), ['reasoning', 'text', 'tool', 'reasoning', 'text']);
     assert.deepEqual(parts.filter((part) => part.type === 'reasoning').map((part) => part.status), ['done', 'done']);
-    assert.equal(parts.filter((part) => part.type === 'text').map((part) => part.text).join(''), 'Preparing lesson. 课件已整理。');
+    assert.equal(parts.filter((part) => part.type === 'text').map((part) => part.text).join(''), 'Preparing lesson. Lesson prepared.');
     assert.equal(new Set(parts.map((part) => part.id)).size, 5);
     assert.deepEqual(parts.find((part) => part.type === 'tool')?.input, lesson);
     assert.doesNotMatch(JSON.stringify(events), /TASK-PRIVATE-SIGNATURE/);
@@ -250,7 +250,7 @@ test('lesson tools expose plan order and real progress, and read complete fixed-
     { type: 'code', language: 'ts', file: 'sample.ts', code: '  const fence = "```";\n', caption: 'Legacy code caption' },
     { type: 'practice', items: ['Legacy exercise', 'Explain the boundary.'] },
   ] };
-  const markdown = { title: 'Long Markdown', content: `  MARKDOWN-START\r\n\n${'中文🙂 with exact spaces.\n'.repeat(3500)}\nMARKDOWN-END\n` };
+  const markdown = { title: 'Long Markdown', content: `  MARKDOWN-START\r\n\n${'€→🙂 with exact spaces.\n'.repeat(3500)}\nMARKDOWN-END\n` };
   l.saveLesson(a.space.id, a.units[0]!.id, legacy); l.saveLesson(a.space.id, a.units[1]!.id, markdown);
   l.saveLesson(a.space.id, current.id, { title: 'Current lesson', content: 'CURRENT-BODY' });
   l.saveLesson(a.space.id, future.id, { title: 'Future lesson', content: 'FUTURE-BODY' });
@@ -286,7 +286,7 @@ test('lesson tools expose plan order and real progress, and read complete fixed-
       return call('read_reference_lesson', { unitId: future.id });
     }
     if (requests === 4) {
-      assert.equal(last.isError, false); assert.equal(textOf(last.content), '课件：Future lesson\n\nFUTURE-BODY');
+      assert.equal(last.isError, false); assert.equal(textOf(last.content), 'Lesson: Future lesson\n\nFUTURE-BODY');
       return call('read_reference_lesson', { unitId: a.units[0]!.id });
     }
     if (requests === 5) {
@@ -298,7 +298,7 @@ test('lesson tools expose plan order and real progress, and read complete fixed-
       return call('read_reference_lesson', { unitId: a.units[1]!.id });
     }
     if (requests === 6) {
-      assert.equal(last.isError, false); assert.equal(textOf(last.content), `课件：Long Markdown\n\n${markdown.content}`);
+      assert.equal(last.isError, false); assert.equal(textOf(last.content), `Lesson: Long Markdown\n\n${markdown.content}`);
       return call('submit_lesson', { title: 'Continuation', content: 'New lesson based on fixed earlier material.' });
     }
     return response(reply([{ type: 'text', text: 'done' }]));
@@ -466,7 +466,7 @@ test('OS reads permit parent, absolute, home and symlink credential-named fixtur
 
 test('OS UTF-8 byte pages reassemble raw text, align back inside characters and preserve binary ranges and hashes', async () => {
   const root = mkdtempSync(join(tmpdir(), 'tmc-byte-pages-'));
-  const text = '  A中B🙂\r\n汉😀éé\t tail\n', raw = Buffer.from(text);
+  const text = '  A€B🙂\r\n→😀éé\t tail\n', raw = Buffer.from(text);
   writeFileSync(join(root, 'mixed.txt'), raw);
   const digest = (bytes: Buffer) => createHash('sha256').update(bytes.toString('base64')).digest('hex');
   try {
@@ -501,10 +501,10 @@ test('OS UTF-8 byte pages reassemble raw text, align back inside characters and 
     const beyond = await executeDiskTool(root, 'read', { path: 'mixed.txt', offset: raw.length + 9 });
     assert.equal(beyond.text, ''); assert.equal(beyond.nextOffset, null);
     assert.deepEqual(beyond.source.range, { offset: raw.length + 9, bytes: 0 });
-    writeFileSync(join(root, 'boundary.txt'), `${'a'.repeat(8191)}中🙂\n`);
+    writeFileSync(join(root, 'boundary.txt'), `${'a'.repeat(8191)}€🙂\n`);
     const boundary = await executeDiskTool(root, 'read', { path: 'boundary.txt', limit: 8192 });
     assert.equal(boundary.text, 'a'.repeat(8191)); assert.equal(boundary.nextOffset, 8191);
-    assert.equal((await executeDiskTool(root, 'read', { path: 'boundary.txt', offset: boundary.nextOffset })).text, '中🙂\n');
+    assert.equal((await executeDiskTool(root, 'read', { path: 'boundary.txt', offset: boundary.nextOffset })).text, '€🙂\n');
     const binary = Buffer.from([0, 255, 228, 184, 173, 0, 240, 159, 153, 130, 0]);
     writeFileSync(join(root, 'binary.bin'), binary);
     const chunks: Buffer[] = [];
@@ -550,8 +550,8 @@ test('OS searches validate literal patterns, grep files and directories safely, 
     assert.equal((await executeDiskTool(root, 'find', { path: 'files', pattern: '[a]' })).items.length, 1);
     assert.equal((await executeDiskTool(root, 'find', { path: 'files' })).items.length, 3, 'Do not follow the cycle');
     assert.equal((await executeDiskTool(root, 'grep', { path: 'files/[a].txt', pattern: 'missing' })).items.length, 0);
-    writeFileSync(join(root, 'edge.txt'), `${'a'.repeat(8188)}中🙂outside`);
-    const edge = await executeDiskTool(root, 'grep', { path: 'edge.txt', pattern: '中' });
+    writeFileSync(join(root, 'edge.txt'), `${'a'.repeat(8188)}€🙂outside`);
+    const edge = await executeDiskTool(root, 'grep', { path: 'edge.txt', pattern: '€' });
     assert.equal(edge.items.length, 1); assert.deepEqual(edge.items[0].source.range, { offset: 0, bytes: 8191 });
     assert.equal(edge.items[0].nextOffset, 8191); assert.match(edge.scope, /first 8192 bytes/);
     assert.equal((await executeDiskTool(root, 'read', { path: 'edge.txt', offset: edge.items[0].nextOffset })).text, '🙂outside');

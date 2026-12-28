@@ -17,37 +17,37 @@ import { TeachingRuntime } from './runtime.js';
 import { reply, response, routeReply, syntheticSource } from './test-support.js';
 
 const fields = { rows: [
-  { question: '想完成什么？', answer: '用 Cedar 4.7.2 写一个流式账本解析器' },
-  { question: '已经会什么？', answer: '会写循环，不会解析器组合' },
-  { question: '想验证哪些成果？', answer: '处理三种损坏记录' },
-  { question: '什么时候练习？', answer: '每周二 35 分钟' },
+  { question: 'What do you want to accomplish?', answer: 'Write a streaming ledger parser with Cedar 4.7.2' },
+  { question: 'What do you already know?', answer: 'Can write loops, not parser combinators' },
+  { question: 'Which outcomes do you want to verify?', answer: 'Handle three kinds of corrupt records' },
+  { question: 'When will you practice?', answer: 'Tuesdays, 35 minutes' },
 ] };
 const conceptFields = { rows: [
-  { question: '想理解什么？', answer: '理解回溯搜索并构造反例' },
-  { question: '已有经验？', answer: '会循环和递归' },
-  { question: '如何检查理解？', answer: '解释有限状态树的不变量与剪枝条件' },
-  { question: '练习时间？', answer: '周一 40 分钟' },
+  { question: 'What do you want to understand?', answer: 'Understand backtracking search and construct counterexamples' },
+  { question: 'Existing experience?', answer: 'Knows loops and recursion' },
+  { question: 'How should we check understanding?', answer: 'Explain the invariants and pruning conditions of a finite state tree' },
+  { question: 'Practice time?', answer: 'Mondays, 40 minutes' },
 ] };
 const url = 'https://docs.cedar.example/4.7.2/parser';
 const identityExcerpt = 'Cedar is a streaming parser toolkit.';
 const versionExcerpt = 'Version 4.7.2 requires Node 24.';
 const page = `${identityExcerpt}\n${versionExcerpt}\nWHOLE-PAGE-ONLY: unrelated deployment instructions must not be retained.`;
 const questions: QuestionInput = { questions: [
-  { prompt: '选择最终产物？', multiple: false, options: [
-    { label: '可视化树', description: '浏览器交互' }, { label: '终端账本', description: '离线处理文件' }, { label: '证明笔记', description: '不写应用' },
+  { prompt: 'Choose the final deliverable?', multiple: false, options: [
+    { label: 'Visualized tree', description: 'Browser interaction' }, { label: 'Terminal ledger', description: 'Process files offline' }, { label: 'Proof notes', description: 'No app' },
   ] },
-  { prompt: '什么时候练习？', multiple: false, options: [
-    { label: '周末早晨', description: '连续 90 分钟' }, { label: '工作日晚间', description: '两次各 20 分钟' },
+  { prompt: 'When will you practice?', multiple: false, options: [
+    { label: 'Weekend morning', description: '90 minutes straight' }, { label: 'Weekday evening', description: 'Two 20-minute sessions' },
   ] },
-  { prompt: '希望练哪些技能？', multiple: true, options: [
-    { label: '反例', description: '找失败输入' }, { label: '性能计数', description: '比较状态数' },
-    { label: '回溯', description: '撤销选择' }, { label: '可视化', description: '展示搜索过程' },
+  { prompt: 'Which skills do you want to practice?', multiple: true, options: [
+    { label: 'Counterexamples', description: 'Find failing inputs' }, { label: 'Performance counting', description: 'Compare state counts' },
+    { label: 'Backtracking', description: 'Undo a choice' }, { label: 'Visualization', description: 'Show the search process' },
   ] },
 ] };
 
 function setup() {
   const db = openDatabase(':memory:'), learning = new Learning(db);
-  const space = learning.create({ name: '独立 intake fixture', goal: '开场目标不是结构化需求' });
+  const space = learning.create({ name: 'Standalone intake fixture', goal: 'The opening goal is not a structured requirement' });
   learning.saveRequirement(space.id, { revision: 0, value: conceptFields, confirmed: false, intake: { researchRef: null } });
   return { db, learning, spaceId: space.id,
     sessionId: space.sessions.find((s) => s.scope === 'intake')!.id,
@@ -56,8 +56,8 @@ function setup() {
 function call(name: string, args: JsonObject, id = name) {
   return response(reply([{ type: 'toolCall', id, name, arguments: args }], 'toolUse'));
 }
-const done = () => response(reply([{ type: 'text', text: '请核对，不代表已确认。' }]));
-function submit(runtime: TeachingRuntime, space: string, session: string, text = '请核对这些真实需求') {
+const done = () => response(reply([{ type: 'text', text: 'Please review; this does not mean it is confirmed.' }]));
+function submit(runtime: TeachingRuntime, space: string, session: string, text = 'Please review these real requirements') {
   return runtime.submit(space, session, randomUUID(), { text, quote: null, draftRevision: runtime.learning.session(space, session).draft.revision });
 }
 function frozen(learning: Learning, spaceId: string, sessionId: string): FrozenContext {
@@ -78,12 +78,12 @@ function answer(round: QuestionRound): QuestionAnswer {
   assert.ok(one && custom && many);
   // IDs are host-issued; expected labels/text below are independent of the saved round.
   return { answers: [
-    { questionId: many.id, optionIds: [many.options[2]!.id, many.options[0]!.id], customText: '  实际输入 <保留 & 内容>  ' },
+    { questionId: many.id, optionIds: [many.options[2]!.id, many.options[0]!.id], customText: '  Actual input <keep & content>  ' },
     { questionId: one.id, optionIds: [one.options[1]!.id], customText: '' },
-    { questionId: custom.id, optionIds: [], customText: '  周三午休 17 分钟  ' },
+    { questionId: custom.id, optionIds: [], customText: '  Wednesday lunch break, 17 minutes  ' },
   ] };
 }
-const answerText = '选择最终产物？\n终端账本\n\n什么时候练习？\n周三午休 17 分钟\n\n希望练哪些技能？\n回溯；反例；实际输入 <保留 & 内容>';
+const answerText = 'Choose the final deliverable?\nTerminal ledger\n\nWhen will you practice?\nWednesday lunch break, 17 minutes\n\nWhich skills do you want to practice?\nBacktracking; Counterexamples; Actual input <keep & content>';
 function status(code: BusinessError['status'], detail?: BusinessError['detail']) {
   return (error: unknown) => {
     assert.ok(error instanceof BusinessError);
@@ -106,7 +106,7 @@ function fetchFixture(onFetch?: () => void): WebFetchOptions {
     return new Response(page, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   } };
 }
-const researchContent = `\n# Cedar 4.7.2\n\nCedar 用来逐块解析流水账，本次使用 4.7.2，环境是 Node 24。\n\n先处理损坏记录，再比较内存占用。\n\n[官方资料](${url})\n`;
+const researchContent = `\n# Cedar 4.7.2\n\nCedar parses ledgers chunk by chunk; this run uses 4.7.2 on Node 24.\n\nHandle corrupt records first, then compare memory use.\n\n[Official docs](${url})\n`;
 function research(content = researchContent): ResearchInput {
   return { content };
 }
@@ -131,15 +131,15 @@ async function publishResearch(learning: Learning, space: string, session: strin
   } finally { await runtime.close(); }
 }
 function route(): RouteContent {
-  return { note: '先验证坏输入，再实现流式处理', stages: [{ id: randomUUID(), title: '解析边界', units: [
-    { id: randomUUID(), title: '损坏记录', summary: '识别三种独立错误', goals: ['定位非法分隔符'] },
-    { id: randomUUID(), title: '流式状态', summary: '分块时维持状态', goals: ['跨块保持未完成记录', '限制内存'] },
+  return { note: 'Verify bad input first, then implement streaming', stages: [{ id: randomUUID(), title: 'Parsing boundaries', units: [
+    { id: randomUUID(), title: 'Corrupt records', summary: 'Recognize three independent errors', goals: ['Locate illegal separators'] },
+    { id: randomUUID(), title: 'Streaming state', summary: 'Keep state across chunks', goals: ['Keep unfinished records across chunks', 'Bound memory'] },
   ] }] };
 }
 
 test('draft and questions publish only on stop, bind R+1, reject forged answers and preserve actual custom text', async () => {
   const { db, learning, spaceId, sessionId, routeSession } = setup();
-  const updated = { rows: [...conceptFields.rows.slice(0, 3), { question: '练习时间？', answer: '周三午休' }] };
+  const updated = { rows: [...conceptFields.rows.slice(0, 3), { question: 'Practice time?', answer: 'Wednesday lunch break' }] };
   let requests = 0;
   const runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => {
     if (++requests === 1) return response(reply([
@@ -176,9 +176,9 @@ test('draft and questions publish only on stop, bind R+1, reject forged answers 
       { answers: valid.answers.map((a, i) => i === 1 ? { ...a, optionIds: [round.questions[2]!.options[1]!.id] } : a) },
       { answers: valid.answers.map((a, i) => i === 0 ? { ...a, optionIds: [a.optionIds[0], a.optionIds[0]] } : a) },
       { answers: valid.answers.map((a, i) => i === 1 ? { ...a, optionIds: round.questions[0]!.options.slice(0, 2).map((o) => o.id) } : a) },
-      { answers: valid.answers.map((a, i) => i === 1 ? { ...a, customText: '同时填自定义' } : a) },
+      { answers: valid.answers.map((a, i) => i === 1 ? { ...a, customText: 'Also filled a custom answer' } : a) },
       { answers: valid.answers.map((a, i) => i === 2 ? { ...a, optionIds: [], customText: '   ' } : a) },
-      { answers: valid.answers.map((a, i) => i === 1 ? { ...a, label: '伪造客户端标签' } : a) },
+      { answers: valid.answers.map((a, i) => i === 1 ? { ...a, label: 'Forged client label' } : a) },
     ];
     for (const raw of invalid) {
       assert.throws(() => runtime.answer(spaceId, sessionId, round.id, randomUUID(), raw));
@@ -187,17 +187,17 @@ test('draft and questions publish only on stop, bind R+1, reject forged answers 
     assert.throws(() => learning.intake.acceptAnswer(spaceId, sessionId, round.id, 5, valid), status(409));
     assert.throws(() => runtime.answer(spaceId, sessionId, randomUUID(), randomUUID(), valid), status(404));
     assert.throws(() => runtime.answer(spaceId, routeSession, round.id, randomUUID(), valid), status(422));
-    const otherSession = learning.createSession(spaceId, { scope: 'intake', unitId: null, title: '另一个需求会话' });
+    const otherSession = learning.createSession(spaceId, { scope: 'intake', unitId: null, title: 'Another requirement session' });
     assert.throws(() => runtime.answer(spaceId, otherSession.id, round.id, randomUUID(), valid), status(404));
-    const other = learning.create({ name: '隔离空间', goal: '另一个目标' });
+    const other = learning.create({ name: 'Isolated space', goal: 'Another goal' });
     assert.throws(() => runtime.answer(other.id, other.sessions[0]!.id, round.id, randomUUID(), valid), status(404));
     assert.throws(() => runtime.answer(other.id, sessionId, round.id, randomUUID(), valid), status(404));
     const accepted = runtime.answer(spaceId, sessionId, round.id, randomUUID(), valid);
     assert.equal(accepted.session.messages.filter((m) => m.role === 'user').at(-1)!.text, answerText);
     const expectedAnswers = [
-      { questionId: round.questions[2]!.id, optionIds: [round.questions[2]!.options[2]!.id, round.questions[2]!.options[0]!.id], customText: '实际输入 <保留 & 内容>' },
+      { questionId: round.questions[2]!.id, optionIds: [round.questions[2]!.options[2]!.id, round.questions[2]!.options[0]!.id], customText: 'Actual input <keep & content>' },
       { questionId: round.questions[0]!.id, optionIds: [round.questions[0]!.options[1]!.id], customText: '' },
-      { questionId: round.questions[1]!.id, optionIds: [], customText: '周三午休 17 分钟' },
+      { questionId: round.questions[1]!.id, optionIds: [], customText: 'Wednesday lunch break, 17 minutes' },
     ];
     assert.deepEqual(accepted.session.questions![0]!.answers, expectedAnswers);
     assert.equal(accepted.session.questions![0]!.state, 'answered');
@@ -220,7 +220,7 @@ test('answer receipt/message/run/key are atomic; failure and retry retain answer
     assert.equal(runtime.get(spaceId, asked.run.id).state, 'succeeded');
     const round = learning.session(spaceId, sessionId).questions![0]!, raw = answer(round);
     const composer = learning.saveSessionDraft(spaceId, sessionId, { ...learning.session(spaceId, sessionId).draft,
-      text: '尚未发送的普通 composer', quote: { source: 'advice', label: '自己的笔记', text: '别清空引用' }, routeSuggestion: '每周先找反例' }).draft;
+      text: 'An unsent plain composer', quote: { source: 'advice', label: 'My own notes', text: 'Do not clear the quote' }, routeSuggestion: 'Look for counterexamples first each week' }).draft;
     for (const table of ['messages', 'agent_runs', 'requests']) {
       const before = snapshot(learning), key = randomUUID();
       db.exec(`CREATE TEMP TRIGGER fail_answer BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT,'synthetic answer storage fault'); END`);
@@ -238,7 +238,7 @@ test('answer receipt/message/run/key are atomic; failure and retry retain answer
     assert.equal(runtime.answer(spaceId, sessionId, round.id, key, raw).run.id, accepted.run.id);
     assert.throws(() => runtime.answer(spaceId, sessionId, round.id, key, { answers: raw.answers.slice(1) }), status(409, { code: 'IDEMPOTENCY_KEY_REUSED' }));
     assert.throws(() => runtime.answer(spaceId, sessionId, round.id, randomUUID(), raw), status(409));
-    const newer = learning.saveSessionDraft(spaceId, sessionId, { ...composer, text: 'NEW-DRAFT <keep & untouched>', routeSuggestion: '不同的安排' }).draft;
+    const newer = learning.saveSessionDraft(spaceId, sessionId, { ...composer, text: 'NEW-DRAFT <keep & untouched>', routeSuggestion: 'A different arrangement' }).draft;
     const answered = structuredClone(learning.session(spaceId, sessionId).questions![0]);
     assert.equal(answered!.state, 'answered');
     phase = 'retry';
@@ -247,7 +247,7 @@ test('answer receipt/message/run/key are atomic; failure and retry retain answer
     await runtime.idle(retry.run.id); assert.equal(runtime.get(spaceId, retry.run.id).state, 'succeeded');
     const session = learning.session(spaceId, sessionId);
     assert.deepEqual(session.draft, newer); assert.deepEqual(session.questions, [answered]);
-    assert.deepEqual(session.messages.filter((m) => m.role === 'user').map((m) => m.text), ['请核对这些真实需求', answerText]);
+    assert.deepEqual(session.messages.filter((m) => m.role === 'user').map((m) => m.text), ['Please review these real requirements', answerText]);
     assert.equal(learning.space(spaceId).runs.length, 3); assert.equal(requests, 4);
     const fixed = JSON.parse((db.prepare('SELECT input FROM agent_runs WHERE id=?').get(retry.run.id) as { input: string }).input);
     assert.equal(fixed.submitted.text, answerText); assert.equal(fixed.questions[0].state, 'answered');
@@ -280,7 +280,7 @@ test('cancel, length, changed requirement and publication failure never leak sta
       assert.equal(db.prepare('SELECT * FROM research_dossiers').all().length, 0);
       let expected = baseline;
       if (mode === 'cancel') runtime.stop(spaceId, run.id);
-      if (mode === 'late-edit') expected = learning.saveRequirement(spaceId, { ...baseline, value: { rows: [...baseline.value.rows, { question: '新目标？', answer: '用户迟到但明确的新目标' }] } });
+      if (mode === 'late-edit') expected = learning.saveRequirement(spaceId, { ...baseline, value: { rows: [...baseline.value.rows, { question: 'New goal?', answer: 'A late but explicit new goal from the user' }] } });
       if (mode === 'question-storage-fault') {
         db.function('observe_publication', (revision: number, dossiers: number) => {
           publication = { revision, dossiers };
@@ -290,7 +290,7 @@ test('cancel, length, changed requirement and publication failure never leak sta
           SELECT observe_publication((SELECT revision FROM requirements), (SELECT COUNT(*) FROM research_dossiers));
           SELECT RAISE(ABORT,'synthetic publication fault'); END`);
       }
-      release(response(reply([{ type: 'text', text: '迟到的模型结尾' }], mode === 'length' ? 'length' : 'stop')));
+      release(response(reply([{ type: 'text', text: 'Late model ending' }], mode === 'length' ? 'length' : 'stop')));
       await runtime.idle(run.id);
       assert.equal(runtime.get(spaceId, run.id).state, mode === 'cancel' ? 'interrupted' : 'failed');
       if (mode === 'length') assert.deepEqual(runtime.get(spaceId, run.id).error, { code: 'MODEL_OUTPUT_TRUNCATED' });
@@ -312,9 +312,9 @@ test('free-text clarification and manually edited summary supersede pending ques
       const round = learning.session(spaceId, sessionId).questions![0]!;
       if (mode === 'summary') {
         const current = learning.space(spaceId).requirement;
-        learning.saveRequirement(spaceId, { ...current, value: { rows: [...current.value.rows, { question: '纠正基础？', answer: '用户纠正：没学过循环' }] } });
+        learning.saveRequirement(spaceId, { ...current, value: { rows: [...current.value.rows, { question: 'Correct the background?', answer: 'User correction: has not learned loops' }] } });
       } else {
-        const next = submit(runtime, spaceId, sessionId, '不用账本了，只想证明搜索的完备性');
+        const next = submit(runtime, spaceId, sessionId, 'Forget the ledger; I only want to prove the search is complete');
         assert.equal(next.session.questions![0]!.state, 'superseded'); await runtime.idle(next.run.id);
       }
       const stale = learning.session(spaceId, sessionId).questions![0]!;
@@ -327,7 +327,7 @@ test('free-text clarification and manually edited summary supersede pending ques
 });
 
 test('confirmation needs an answered row, not a fixed checklist, classification or mandatory research', async (t) => {
-  for (const value of [{ rows: [] }, { rows: [{ question: '想做什么？', answer: '' }] }]) await t.test('no answered row', async () => {
+  for (const value of [{ rows: [] }, { rows: [{ question: 'What do you want to build?', answer: '' }] }]) await t.test('no answered row', async () => {
     const { db, learning, spaceId } = setup();
     const runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => { assert.fail('blocked planning must not ask a model'); } });
     try {
@@ -346,9 +346,9 @@ test('confirmation needs an answered row, not a fixed checklist, classification 
     learning.saveRequirement(spaceId, { ...learning.space(spaceId).requirement, value });
     const runtime = new TeachingRuntime(learning, syntheticSource, { webFetch: fetchFixture(() => { network++; }), stream: (_m, context) => {
       assert.doesNotMatch(JSON.stringify(context.messages.filter((m) => m.role === 'user')), /research-dossier/);
-      return response(routeReply(context.messages, { note: '概念目标先理解不变量', stages: [{ title: '状态树', units: [
-        { title: '撤销选择', summary: '保留不变量', goals: ['解释栈状态'] },
-      ] }] }) ?? reply([{ type: 'text', text: '路线已整理' }]));
+      return response(routeReply(context.messages, { note: 'For the conceptual goal, understand the invariants first', stages: [{ title: 'State tree', units: [
+        { title: 'Undo a choice', summary: 'Keep the invariants', goals: ['Explain the stack state'] },
+      ] }] }) ?? reply([{ type: 'text', text: 'Route prepared' }]));
     } });
     try {
       const planned = runtime.plan(spaceId, randomUUID(), learning.space(spaceId).requirement); await runtime.idle(planned.run.id);
@@ -357,7 +357,7 @@ test('confirmation needs an answered row, not a fixed checklist, classification 
       assert.equal(result.requirement.confirmed, true); assert.equal(result.readiness!.ready, true);
       assert.deepEqual(result.requirement.value, value);
       assert.deepEqual(result.route.intake, { researchRef: null });
-      assert.equal(result.route.content!.stages[0]!.units[0]!.title, '撤销选择'); assert.equal(network, 0);
+      assert.equal(result.route.content!.stages[0]!.units[0]!.title, 'Undo a choice'); assert.equal(network, 0);
     } finally { await runtime.close(); db.close(); }
   });
 });
@@ -375,12 +375,12 @@ test('pending questions gate confirmation, route freeze, propose and apply witho
     const before = snapshot(learning), current = learning.space(spaceId);
     assert.equal(current.requirement.confirmed, true); assert.equal(current.readiness!.ready, false);
     assert.throws(() => learning.saveRequirement(spaceId, { ...current.requirement, confirmed: true }), status(422, { code: 'INTAKE_QUESTIONS_PENDING' }));
-    assert.throws(() => submit(runtime, spaceId, routeSession, '绕过 plan 入口'), status(409, { code: 'ROUTE_PROPOSAL_PENDING' }));
+    assert.throws(() => submit(runtime, spaceId, routeSession, 'Bypass the plan entry point'), status(409, { code: 'ROUTE_PROPOSAL_PENDING' }));
     assert.throws(() => learning.proposeRoute(spaceId, routeSession, content), status(422, { code: 'INTAKE_QUESTIONS_PENDING' }));
     assert.throws(() => learning.applyProposal(spaceId, proposal.id), status(422, { code: 'INTAKE_QUESTIONS_PENDING' }));
     assert.deepEqual(snapshot(learning), before); assert.equal(learning.space(spaceId).route.content, null); assert.equal(requests, 2);
     learning.rejectProposal(spaceId, proposal.id, {});
-    assert.throws(() => submit(runtime, spaceId, routeSession, '拒绝提案后仍需回答问题'), status(422, { code: 'INTAKE_QUESTIONS_PENDING' }));
+    assert.throws(() => submit(runtime, spaceId, routeSession, 'Questions still need answering after rejecting the proposal'), status(422, { code: 'INTAKE_QUESTIONS_PENDING' }));
   } finally { await runtime.close(); db.close(); }
 });
 
@@ -388,10 +388,10 @@ test('research writing only needs Markdown, accepts paraphrases and preserves co
   const { db, learning, spaceId, sessionId } = setup();
   learning.saveRequirement(spaceId, { ...learning.space(spaceId).requirement, value: fields });
   const scene = createIntakeTools(learning, frozen(learning, spaceId, sessionId), randomUUID());
-  const content = '\r\nCedar 可在 Node 24 中处理分块输入。无需与英文原文或 Markdown 符号一致。\r\n\r\n```ts\r\n  parse("a");\r\n```\r\n';
+  const content = '\r\nCedar can process chunked input on Node 24. It need not match the original wording or the Markdown symbols.\r\n\r\n```ts\r\n  parse("a");\r\n```\r\n';
   let requests = 0;
   const runtime = new TeachingRuntime(learning, syntheticSource, { stream: (_m, context) => {
-    if (++requests === 1) return call('write_research_document', research('先写一个尚未定稿的摘要。'));
+    if (++requests === 1) return call('write_research_document', research('Write an unfinished summary first.'));
     const staged = context.messages.at(-1);
     assert.ok(staged?.role === 'toolResult' && !staged.isError);
     assert.doesNotMatch(JSON.stringify(staged.content), /researchRef|sourceId|[0-9a-f]{8}-[0-9a-f-]{27}/);
@@ -447,14 +447,14 @@ test('Markdown research preserves route/lesson pins, source diagnostics and exac
     assert.doesNotMatch(JSON.stringify(dossier), /WHOLE-PAGE-ONLY|UNTRUSTED_WEB_CONTENT/);
     const confirmed = learning.saveRequirement(spaceId, { ...learning.space(spaceId).requirement, confirmed: true });
     const scheduled = learning.saveRequirement(spaceId, { revision: confirmed.revision,
-      value: { rows: [...confirmed.value.rows.slice(0, 3), { question: '什么时候练习？', answer: '周五 50 分钟，周日 10 分钟' }] }, confirmed: true });
+      value: { rows: [...confirmed.value.rows.slice(0, 3), { question: 'When will you practice?', answer: 'Fridays 50 minutes, Sundays 10 minutes' }] }, confirmed: true });
     assert.deepEqual(scheduled.intake!.researchRef, original); assert.equal(db.prepare('SELECT * FROM research_dossiers').all().length, 1);
     const content = route(), proposal = learning.proposeRoute(spaceId, routeSession, content);
     assert.deepEqual(proposal.intake, { researchRef: original });
     learning.applyProposal(spaceId, proposal.id);
     assert.deepEqual(learning.space(spaceId).route.intake, { researchRef: original });
 
-    const updated = await publishResearch(learning, spaceId, sessionId, `${researchContent}\nREVISION-TWO-ONLY: 改为分块测试优先`, false);
+    const updated = await publishResearch(learning, spaceId, sessionId, `${researchContent}\nREVISION-TWO-ONLY: Switch to chunk-test-first`, false);
     assert.deepEqual(updated.ref, { id: original.id, revision: 2 });
     learning.saveRequirement(spaceId, { ...learning.space(spaceId).requirement, confirmed: true });
     assert.deepEqual(learning.intake.research(spaceId, original), dossier, 'old versions remain immutable');
@@ -462,14 +462,14 @@ test('Markdown research preserves route/lesson pins, source diagnostics and exac
     let lessonCalls = 0, lessonContext = '';
     lessonRuntime = new TeachingRuntime(learning, syntheticSource, { stream: (_m, context) => {
       lessonContext = JSON.stringify(context);
-      assert.match(lessonContext, /research-dossier/); assert.match(lessonContext, /先处理损坏记录/);
+      assert.match(lessonContext, /research-dossier/); assert.match(lessonContext, /Handle corrupt records first/);
       assert.doesNotMatch(lessonContext, /REVISION-TWO-ONLY|WHOLE-PAGE-ONLY/);
-      return ++lessonCalls === 1 ? call('submit_lesson', { title: '三种损坏记录', content: '依据路线固定的 Cedar 4.7.2\n\n## 分隔符边界\n\n对比合法与损坏记录。' }) : done();
+      return ++lessonCalls === 1 ? call('submit_lesson', { title: 'Three kinds of corrupt records', content: 'Based on the route-pinned Cedar 4.7.2\n\n## Separator boundaries\n\nCompare valid and corrupt records.' }) : done();
     } });
     const unit = content.stages[0]!.units[0]!.id;
     const task = lessonRuntime.generate(spaceId, unit, randomUUID(), { kind: 'lesson', revision: 0 }); await lessonRuntime.idle(task.id);
     assert.equal(lessonRuntime.get(spaceId, task.id).state, 'succeeded', JSON.stringify(lessonRuntime.get(spaceId, task.id).error));
-    assert.equal(learning.unit(spaceId, unit).lesson!.title, '三种损坏记录'); assert.equal(lessonCalls, 2);
+    assert.equal(learning.unit(spaceId, unit).lesson!.title, 'Three kinds of corrupt records'); assert.equal(lessonCalls, 2);
     const fixed = JSON.parse((db.prepare('SELECT input FROM task_runs WHERE id=?').get(task.id) as { input: string }).input);
     assert.equal(fixed.research.id, original.id); assert.equal(fixed.research.revision, 1);
     assert.deepEqual(fixed.route.intake.researchRef, original); assert.deepEqual(fixed.requirement.intake.researchRef, updated.ref);
@@ -491,7 +491,7 @@ test('Markdown research preserves route/lesson pins, source diagnostics and exac
     assert.equal(markdown.headers.get('content-disposition'), `attachment; filename="research-${original.id}-v1.md"`);
     const md = await markdown.text(); assert.equal(md, researchContent);
     assert.doesNotMatch(md, /WHOLE-PAGE-ONLY|REVISION-TWO-ONLY/);
-    const other = learning.create({ name: '另一个 Cedar 空间', goal: '不能偷用资料' });
+    const other = learning.create({ name: 'Another Cedar space', goal: 'Must not reuse the research' });
     assert.equal((await api.request(`/spaces/${other.id}/research/${original.id}/1`)).status, 404);
     assert.equal((await api.request(`/spaces/${spaceId}/research/${original.id}/99?format=markdown`)).status, 404);
     assert.throws(() => learning.saveRequirement(other.id, { revision: 0, value: fields, confirmed: true, intake: { researchRef: original } }), status(404));
@@ -519,7 +519,7 @@ test('the host associates documents with the whole table in either tool order an
       assert.equal(saved.readiness!.ready, true);
       assert.equal(requests, 3);
       const scene = createIntakeTools(learning, frozen(learning, spaceId, sessionId), randomUUID());
-      const value = { rows: [...fields.rows.slice(1).reverse(), { question: '产物和版本？', answer: 'Cedar 4.7.2 的离线账本解析器' }] };
+      const value = { rows: [...fields.rows.slice(1).reverse(), { question: 'Deliverable and version?', answer: 'An offline ledger parser for Cedar 4.7.2' }] };
       await scene.tools.find((t) => t.name === 'submit_requirement_draft')!.execute('reworded-table', value);
       scene.commit();
       assert.deepEqual(learning.space(spaceId).requirement.value, value);
@@ -535,9 +535,9 @@ test('requirement tools accept arbitrary questions, incomplete answers and Markd
   const scene = createIntakeTools(learning, frozen(learning, spaceId, sessionId), randomUUID());
   const tool = scene.tools.find((t) => t.name === 'submit_requirement_draft')!;
   const value = { rows: [
-    { question: '为什么想学？', answer: '  改善自己的工具，不是为了考试。\r\n' },
-    { question: '哪些还没想好？', answer: '' },
-    { question: '喜欢怎样练习？', answer: '先用 `例子`，再解释 <边界 & 限制>。' },
+    { question: 'Why do you want to learn this?', answer: '  To improve my own tools, not for an exam.\r\n' },
+    { question: 'What is still undecided?', answer: '' },
+    { question: 'How do you like to practice?', answer: 'Start with an `example`, then explain <edges & limits>.' },
   ] };
   try {
     const schema = JSON.parse(JSON.stringify(tool.parameters));
@@ -558,13 +558,13 @@ test('migration converts legacy fields to ordinary rows without changing confirm
   const db = new Database(':memory:'); db.pragma('foreign_keys = ON');
   migrate(db, migrations.slice(0, 8));
   const space = randomUUID(), session = randomUUID(), content = route(), unit = content.stages[0]!.units[0]!.id;
-  const lesson = { title: '历史课件', content: '保持原文，不添加不存在的历史核验说明。' };
-  const legacy = { goal: '  写一个流式账本解析器\r\n', background: '', outcome: '处理三种损坏记录\n', schedule: '   ' };
-  db.prepare('INSERT INTO spaces VALUES (?,?,?)').run(space, '历史学习空间', 17);
+  const lesson = { title: 'Historical lesson', content: 'Keep the original text; add no nonexistent verification notes.' };
+  const legacy = { goal: '  Write a streaming ledger parser\r\n', background: '', outcome: 'Handle three kinds of corrupt records\n', schedule: '   ' };
+  db.prepare('INSERT INTO spaces VALUES (?,?,?)').run(space, 'Historical learning space', 17);
   db.prepare('INSERT INTO requirements(space_id,revision,confirmed,value) VALUES (?,3,1,?)').run(space, JSON.stringify(legacy));
   db.prepare('INSERT INTO routes(space_id,revision,content) VALUES (?,2,?)').run(space, JSON.stringify(content));
   for (const u of content.stages.flatMap((s) => s.units)) db.prepare('INSERT INTO units(space_id,id) VALUES (?,?)').run(space, u.id);
-  db.prepare("INSERT INTO sessions(space_id,id,scope,unit_id,title) VALUES (?,?,'unit',?,'历史辅导')").run(space, session, unit);
+  db.prepare("INSERT INTO sessions(space_id,id,scope,unit_id,title) VALUES (?,?,'unit',?,'Historical tutoring')").run(space, session, unit);
   db.prepare('INSERT INTO lessons(space_id,unit_id,content) VALUES (?,?,?)').run(space, unit, JSON.stringify(lesson));
   db.prepare('INSERT INTO lesson_versions VALUES (?,?,1,?)').run(space, unit, JSON.stringify(lesson));
   migrate(db);
@@ -578,12 +578,12 @@ test('migration converts legacy fields to ordinary rows without changing confirm
     assert.equal(db.pragma('user_version', { simple: true }), migrations.length);
     assert.deepEqual(saved.route, { revision: 2, content });
     assert.deepEqual(saved.requirement, { revision: 3, confirmed: true, value: { rows: [
-      { question: '学习目标', answer: '  写一个流式账本解析器\r\n' }, { question: '期望达成', answer: '处理三种损坏记录\n' },
+      { question: 'Learning goal', answer: '  Write a streaming ledger parser\r\n' }, { question: 'Desired outcome', answer: 'Handle three kinds of corrupt records\n' },
     ] } });
     assert.deepEqual(learning.unit(space, unit).lesson, { ...lesson, revision: 1 });
     assert.deepEqual(db.prepare('SELECT * FROM research_dossiers').all(), []);
     assert.equal(saved.readiness!.ready, true);
-    const tutoring = submit(runtime, space, session, '继续讨论历史课件，不声称已核验技术。');
+    const tutoring = submit(runtime, space, session, 'Continue discussing the historical lesson without claiming the technology was verified.');
     await runtime.idle(tutoring.run.id);
     assert.equal(runtime.get(space, tutoring.run.id).state, 'succeeded');
     assert.deepEqual(learning.unit(space, unit).lesson, { ...lesson, revision: 1 });
@@ -604,8 +604,8 @@ test('manual Markdown saves are protected, atomic and idempotent; stale edits ca
     const pinned = learning.applyProposal(spaceId, proposal.id).route;
     const baseline = learning.space(spaceId).requirement;
     const path = `/spaces/${spaceId}/research/${original.ref.id}/1`;
-    const content = '\r\n# 人工补充\r\n\r\n保留原始空白与 <普通正文>。\r\n\r\n```ts\r\n  parse("中文");\r\n```\r\n  ';
-    const other = learning.create({ name: '人工修改隔离空间', goal: '另一个目标' });
+    const content = '\r\n# Manual addition\r\n\r\nKeep the original whitespace and <plain body>.\r\n\r\n```ts\r\n  parse("€→");\r\n```\r\n  ';
+    const other = learning.create({ name: 'Manual-edit isolated space', goal: 'Another goal' });
     const input = { content }, before = snapshot(learning);
     assert.equal((await post(path, input, { 'X-TMC-Token': '' })).status, 401);
     assert.equal((await post(path, input, { Origin: 'http://evil.test' })).status, 403);
@@ -636,8 +636,8 @@ test('manual Markdown saves are protected, atomic and idempotent; stale edits ca
     assert.deepEqual(result.workspace.requirement, { ...baseline, revision: baseline.revision + 1, confirmed: false,
       intake: { researchRef: { id: original.ref.id, revision: 2 } } });
     assert.deepEqual(await (await post(path, input, { 'Idempotency-Key': key })).json(), result);
-    assert.equal((await post(path, { content: '不同输入' }, { 'Idempotency-Key': key })).status, 409);
-    assert.equal((await post(path, { content: '另一个窗口的旧稿' })).status, 409);
+    assert.equal((await post(path, { content: 'Different input' }, { 'Idempotency-Key': key })).status, 409);
+    assert.equal((await post(path, { content: 'Stale draft from another window' })).status, 409);
     assert.equal(db.prepare('SELECT * FROM research_dossiers').all().length, 2);
     assert.deepEqual(learning.space(spaceId).route, pinned);
     assert.deepEqual(learning.intake.research(spaceId, original.ref), original.dossier);
@@ -660,11 +660,11 @@ test('migration 9 to 10 preserves agent document bytes and foreign keys while al
   db.prepare('INSERT INTO spaces VALUES (?,?,0)').run(space.id, 'schema 9 Markdown');
   db.prepare('INSERT INTO requirements VALUES (?,0,0,?,NULL)').run(space.id, JSON.stringify(conceptFields));
   db.prepare('INSERT INTO routes VALUES (?,0,NULL,NULL)').run(space.id);
-  db.prepare("INSERT INTO sessions(space_id,id,scope,title) VALUES (?,?,'intake','资料')").run(space.id, session);
+  db.prepare("INSERT INTO sessions(space_id,id,scope,title) VALUES (?,?,'intake','Research')").run(space.id, session);
   db.prepare("INSERT INTO runs VALUES (?,?,NULL,?,'intake','succeeded')").run(space.id, run, session);
   db.prepare("INSERT INTO agent_runs(space_id,id,input,created_at) VALUES (?,?,'{}',0)").run(space.id, run);
   const ref = { id: randomUUID(), revision: 1 };
-  const dossier = learning.intake.prepareResearch(ref, run, { content: '\n# 已有资料\n\n```ts\n  parse("b");\n```\n' });
+  const dossier = learning.intake.prepareResearch(ref, run, { content: '\n# Existing research\n\n```ts\n  parse("b");\n```\n' });
   learning.intake.saveResearch(space.id, dossier);
   db.prepare('UPDATE requirements SET intake=? WHERE space_id=?').run(JSON.stringify({ researchRef: ref }), space.id);
   try {
@@ -674,7 +674,7 @@ test('migration 9 to 10 preserves agent document bytes and foreign keys while al
     assert.deepEqual(snapshot(learning), before);
     assert.deepEqual(learning.intake.research(space.id, ref), dossier);
     migrate(db);
-    const manual = learning.saveResearch(space.id, ref, { content: '# 用户的新资料\n\n手动说明。\n' });
+    const manual = learning.saveResearch(space.id, ref, { content: '# New research from the user\n\nManual notes.\n' });
     assert.equal(manual.document.runId, null); assert.equal(manual.document.revision, 2);
     assert.deepEqual(db.prepare('SELECT run_id FROM research_dossiers ORDER BY revision').all(), [{ run_id: run }, { run_id: null }]);
     const invalid = learning.intake.prepareResearch({ id: ref.id, revision: 3 }, randomUUID(), research());

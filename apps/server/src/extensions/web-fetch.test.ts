@@ -129,8 +129,8 @@ test('charset declarations and BOMs decode non-UTF8 pages before extraction', as
   let data = Buffer.from([0x63, 0x61, 0x66, 0xe9]), contentType = 'text/plain; charset=windows-1252';
   const tool = fixture(async () => new Response(data, { headers: { 'content-type': contentType } }));
   assert.equal(body(await result(tool)), 'café');
-  data = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Rust 中文文档', 'utf16le')]); contentType = 'text/plain; charset=utf-8';
-  assert.equal(body(await result(tool)), 'Rust 中文文档', 'BOM overrides an incorrect HTTP declaration');
+  data = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Rust €→ docs', 'utf16le')]); contentType = 'text/plain; charset=utf-8';
+  assert.equal(body(await result(tool)), 'Rust €→ docs', 'BOM overrides an incorrect HTTP declaration');
   data = Buffer.concat([Buffer.from('<meta charset="windows-1252"><p>caf'), Buffer.from([0xe9]), Buffer.from('</p>')]); contentType = 'text/html';
   assert.equal(body(await result(tool, { url: address, extractMode: 'text' })), 'café');
 });

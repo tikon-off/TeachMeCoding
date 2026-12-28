@@ -12,8 +12,8 @@ import { baseline } from './tasks.js';
 export const conceptIntake: IntakeMetadata = { researchRef: null };
 
 export function populated(learning: Learning, name = 'Rust') {
-  const space = learning.create({ name, goal: `学习 ${name}` });
-  learning.saveRequirement(space.id, { ...space.requirement, value: { rows: [{ question: '想学习什么？', answer: `学习 ${name}` }] }, intake: conceptIntake, confirmed: true });
+  const space = learning.create({ name, goal: `Learn ${name}` });
+  learning.saveRequirement(space.id, { ...space.requirement, value: { rows: [{ question: 'What do you want to learn?', answer: `Learn ${name}` }] }, intake: conceptIntake, confirmed: true });
   const unit = () => ({ id: randomUUID(), title: 'Unit', summary: 'Summary', goals: ['Goal'] });
   const units = [unit(), unit()];
   const routeSession = space.sessions.find((s) => s.scope === 'route')!.id;

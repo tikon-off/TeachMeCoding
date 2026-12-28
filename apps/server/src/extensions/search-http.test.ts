@@ -6,7 +6,7 @@ import { HttpSearchError, runHttpSearch, searchModelDefaults } from './search-ht
 
 type Provider = Parameters<typeof runHttpSearch>[0];
 type Configuration = Parameters<typeof runHttpSearch>[3];
-const query = 'Rust 中文 C++ 🦀 & ownership';
+const query = 'Rust €→ C++ 🦀 & ownership';
 const key = 'synthetic-search-key';
 const signal = () => new AbortController().signal;
 const invoke = (provider: Provider, payload: unknown, configuration: Configuration = {}, count = 2) =>
@@ -32,27 +32,27 @@ function record(input: Parameters<typeof fetch>[0], options: Parameters<typeof f
 const rankedRows = [
   ...['javascript:alert(1)', 'file:///tmp/evidence', 'data:text/plain,private', 'https://user:password@example.org/',
     '/relative', 'not-a-url', `https://long.example/${'x'.repeat(2048)}`].map((url) => ({ url, title: 'unsafe' })),
-  { url: 'https://example.org/中文?q=C%2B%2B', title: `  ${'标题'.repeat(300)}  ` },
+  { url: 'https://example.org/€→?q=C%2B%2B', title: `  ${'€→'.repeat(300)}  ` },
   { url: 'http://second.example/guide', title: '' },
   { url: 'https://beyond.example/', title: 'Beyond count' },
 ];
-const longSnippet = '证据'.repeat(1100);
+const longSnippet = '€→'.repeat(1100);
 const transports: { provider: Provider; url: string; headers: Record<string, string>; body: unknown; payload: unknown; snippet?: string; configuration?: Configuration }[] = [
-  { provider: 'brave', url: 'https://api.search.brave.com/res/v1/web/search?q=Rust+%E4%B8%AD%E6%96%87+C%2B%2B+%F0%9F%A6%80+%26+ownership&count=2&result_filter=web&text_decorations=false',
+  { provider: 'brave', url: 'https://api.search.brave.com/res/v1/web/search?q=Rust+%E2%82%AC%E2%86%92+C%2B%2B+%F0%9F%A6%80+%26+ownership&count=2&result_filter=web&text_decorations=false',
     headers: { accept: 'application/json', 'x-subscription-token': key }, body: undefined,
     payload: { type: 'search', query: { original: query }, web: { results: rankedRows.map((row) => ({ ...row, description: longSnippet })) } } },
   { provider: 'tavily', url: 'https://api.tavily.com/search', headers: { authorization: `Bearer ${key}` },
     body: { query, max_results: 2 }, payload: { results: rankedRows.map((row) => ({ ...row, content: longSnippet })) } },
   { provider: 'exa', url: 'https://api.exa.ai/search', headers: { 'x-api-key': key },
-    body: { query, numResults: 2, type: 'auto', contents: { highlights: true } }, snippet: '保留排名\n中文 C++',
-    payload: { results: rankedRows.map((row) => ({ ...row, highlights: [' ', ' 保留排名 ', ' 中文 C++ '], summary: 'Must not win', text: 'Must not win' })) } },
+    body: { query, numResults: 2, type: 'auto', contents: { highlights: true } }, snippet: 'Kept rank\n€→ C++',
+    payload: { results: rankedRows.map((row) => ({ ...row, highlights: [' ', ' Kept rank ', ' €→ C++ '], summary: 'Must not win', text: 'Must not win' })) } },
   { provider: 'firecrawl', url: 'https://api.firecrawl.dev/v2/search', headers: { authorization: `Bearer ${key}` },
     body: { query, limit: 2 }, payload: { success: true, data: rankedRows.map((row) => ({ ...row, description: longSnippet })) } },
   { provider: 'firecrawl-free', url: 'https://api.firecrawl.dev/v2/search', headers: {},
     body: { query, limit: 2 }, payload: { success: true, data: { web: rankedRows.map((row) => ({ ...row, snippet: longSnippet })) } } },
   { provider: 'parallel', url: 'https://api.parallel.ai/v1/search', headers: { 'x-api-key': key, 'user-agent': 'TeachMeCoding/1.0' },
-    body: { search_queries: [query], advanced_settings: { max_results: 2 } }, snippet: '第一段\n第二段',
-    payload: { results: rankedRows.map((row) => ({ ...row, excerpts: ['第一段', '第二段'] })) } },
+    body: { search_queries: [query], advanced_settings: { max_results: 2 } }, snippet: 'First part\nSecond part',
+    payload: { results: rankedRows.map((row) => ({ ...row, excerpts: ['First part', 'Second part'] })) } },
   { provider: 'perplexity', url: 'https://api.perplexity.ai/search', headers: { authorization: `Bearer ${key}` },
     body: { query, max_results: 2 }, payload: { results: rankedRows.map((row) => ({ ...row, snippet: longSnippet })) } },
   { provider: 'minimax', url: 'https://api.minimax.io/v1/coding_plan/search', headers: { authorization: `Bearer ${key}` },
@@ -73,7 +73,7 @@ for (const fixture of transports) {
       body: fixture.body, redirect: 'error', signal: deadline }]);
     const snippet = fixture.snippet ?? longSnippet.slice(0, 2000);
     assert.deepEqual(result, { results: [
-      { title: '标题'.repeat(250), url: 'https://example.org/%E4%B8%AD%E6%96%87?q=C%2B%2B', snippet },
+      { title: '€→'.repeat(250), url: 'https://example.org/%E2%82%AC%E2%86%92?q=C%2B%2B', snippet },
       { title: 'second.example', url: 'http://second.example/guide', snippet },
     ] });
     assert.doesNotMatch(JSON.stringify(result), /synthetic-search-key/);
@@ -165,12 +165,12 @@ test('native count bounds one and ten preserve rank and do not depend on the ups
     for (const count of [1, 10]) {
       const result = await invoke(fixture.provider, fixture.payload, fixture.configuration, count);
       assert.deepEqual(result.results.map((entry) => entry.url), count === 1
-        ? ['https://example.org/%E4%B8%AD%E6%96%87?q=C%2B%2B']
-        : ['https://example.org/%E4%B8%AD%E6%96%87?q=C%2B%2B', 'http://second.example/guide', 'https://beyond.example/']);
+        ? ['https://example.org/%E2%82%AC%E2%86%92?q=C%2B%2B']
+        : ['https://example.org/%E2%82%AC%E2%86%92?q=C%2B%2B', 'http://second.example/guide', 'https://beyond.example/']);
     }
   }
   const exact = 'https://length.example/' + 'x'.repeat(2048 - 'https://length.example/'.length);
-  assert.deepEqual((await invoke('perplexity', { results: [{ url: exact }, { url: `${exact}x` }, { url: `https://encoded.example/${'文'.repeat(300)}` }] }, {}, 10)).results,
+  assert.deepEqual((await invoke('perplexity', { results: [{ url: exact }, { url: `${exact}x` }, { url: `https://encoded.example/${'€'.repeat(300)}` }] }, {}, 10)).results,
     [{ title: 'length.example', url: exact, snippet: '' }]);
 });
 
@@ -179,22 +179,22 @@ test('DuckDuckGo decodes HTML entities, unwraps only official uddg redirects, an
   const html = `<html><body>
     <div class="result"><a class="result__a" href="/l/?uddg=javascript%3Aalert(1)">Unsafe</a></div>
     <div class="result"><a class="result__a" href="https://user:password@example.org/">Credentials</a></div>
-    <div class="result"><h2><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Ffirst.example%2F%3Fx%3D1%26y%3D2&amp;rut=ignored">Rust &amp; 中文 &#x1F980;</a></h2>
-      <a class="result__snippet">Ownership &lt;guide&gt; &quot;safe&quot; &#39;text&#39;&nbsp;中文</a></div>
-    <div class="result"><a class="result__a" href="/l/?uddg=https%3A%2F%2Fsecond.example%2F">Second</a><div class="result__snippet">${'长'.repeat(2100)}</div></div>
+    <div class="result"><h2><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Ffirst.example%2F%3Fx%3D1%26y%3D2&amp;rut=ignored">Rust &amp; €→ &#x1F980;</a></h2>
+      <a class="result__snippet">Ownership &lt;guide&gt; &quot;safe&quot; &#39;text&#39;&nbsp;€→</a></div>
+    <div class="result"><a class="result__a" href="/l/?uddg=https%3A%2F%2Fsecond.example%2F">Second</a><div class="result__snippet">${'€'.repeat(2100)}</div></div>
     <div class="result"><a class="result__a" href="https://beyond.example/">Beyond</a></div>
   </body></html>`;
   const result = await runHttpSearch('duckduckgo', undefined, { query, count: 2 }, {}, async (input, options) => {
     calls.push(record(input, options)); return new Response(html);
   }, deadline);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0]!.url, 'https://html.duckduckgo.com/html?q=Rust+%E4%B8%AD%E6%96%87+C%2B%2B+%F0%9F%A6%80+%26+ownership&kp=-1');
+  assert.equal(calls[0]!.url, 'https://html.duckduckgo.com/html?q=Rust+%E2%82%AC%E2%86%92+C%2B%2B+%F0%9F%A6%80+%26+ownership&kp=-1');
   assert.equal(calls[0]!.method, 'GET'); assert.equal(calls[0]!.body, undefined);
   assert.equal(calls[0]!.redirect, 'error'); assert.equal(calls[0]!.signal, deadline);
   assert.equal(calls[0]!.headers.accept, 'text/html'); assert.match(calls[0]!.headers['user-agent']!, /^Mozilla\/5\.0/);
   assert.deepEqual(result, { results: [
-    { title: 'Rust & 中文 🦀', url: 'https://first.example/?x=1&y=2', snippet: 'Ownership <guide> "safe" \'text\'\u00a0中文' },
-    { title: 'Second', url: 'https://second.example/', snippet: '长'.repeat(2000) },
+    { title: 'Rust & €→ 🦀', url: 'https://first.example/?x=1&y=2', snippet: 'Ownership <guide> "safe" \'text\'\u00a0€→' },
+    { title: 'Second', url: 'https://second.example/', snippet: '€'.repeat(2000) },
   ] });
   const direct = await runHttpSearch('duckduckgo', undefined, { query, count: 10 }, {}, async () => new Response(
     '<div class="result"><a class="result__a" href="https://unrelated.example/l/?uddg=https%3A%2F%2Fother.example%2F">CAPTCHA documentation</a><span class="result__snippet">How to integrate captcha</span></div>'), signal());
@@ -220,7 +220,7 @@ test('search model defaults and Gemini request are independent of the teaching m
     const calls: Call[] = [], deadline = signal();
     const result = await runHttpSearch('gemini', key, { query, count: 1 }, { model }, async (input, options) => {
       calls.push(record(input, options));
-      return Response.json({ candidates: [{ content: { parts: [{ text: ' 中文 answer ' }] }, groundingMetadata: {
+      return Response.json({ candidates: [{ content: { parts: [{ text: ' €→ answer ' }] }, groundingMetadata: {
         groundingChunks: [{ web: { uri: 'javascript:alert(1)', title: 'Unsafe' } },
           { web: { uri: 'https://source.example/', title: 'Source' } }, { web: { uri: 'https://beyond.example/' } }],
       } }] });
@@ -228,7 +228,7 @@ test('search model defaults and Gemini request are independent of the teaching m
     assert.deepEqual(calls, [{ url: `https://generativelanguage.googleapis.com/v1beta/models/${model ?? 'gemini-3.6-flash'}:generateContent`,
       method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json', 'x-goog-api-key': key },
       body: { contents: [{ parts: [{ text: query }] }], tools: [{ google_search: {} }] }, redirect: 'error', signal: deadline }]);
-    assert.deepEqual(result, { answer: '中文 answer', results: [{ title: 'Source', url: 'https://source.example/', snippet: '' }] });
+    assert.deepEqual(result, { answer: '€→ answer', results: [{ title: 'Source', url: 'https://source.example/', snippet: '' }] });
   }
 });
 
@@ -241,7 +241,7 @@ test('Gemini needs both an answer and actual grounding; documented query/support
     { groundingSupports: [{ segment: { text: 'Grounded segment' }, groundingChunkIndices: [0] }] }]) {
     assert.deepEqual(await invoke('gemini', candidate(grounding)), { answer: 'Answer', results: [] });
   }
-  assert.equal((await invoke('gemini', candidate({ webSearchQueries: ['docs'] }, '文'.repeat(20_010)))).answer, '文'.repeat(20_000));
+  assert.equal((await invoke('gemini', candidate({ webSearchQueries: ['docs'] }, '€'.repeat(20_010)))).answer, '€'.repeat(20_000));
   await assert.rejects(invoke('gemini', { candidates: [{ content: { parts: [{ text: 'Ungrounded first' }] } },
     { content: { parts: [{ text: 'Second must not win' }] }, groundingMetadata: { webSearchQueries: ['docs'] } }] }), safeError);
 });
@@ -254,13 +254,13 @@ test('Grok uses one hosted responses call, store:false, configured model and URL
         { type: 'web_search_call', status: 'completed' },
         { type: 'message', status: 'completed', content: [{ type: 'output_text', text: 'First answer', annotations: [
           { type: 'url_citation', url: 'data:text/plain,unsafe' }, { type: 'url_citation', url: 'https://first.example/', title: 'First' },
-        ] }, { type: 'output_text', text: '中文', annotations: [{ type: 'url_citation', url_citation: { url: 'https://second.example/', title: 'Second' } }] }] },
+        ] }, { type: 'output_text', text: '€→', annotations: [{ type: 'url_citation', url_citation: { url: 'https://second.example/', title: 'Second' } }] }] },
       ] });
     }, deadline);
     assert.deepEqual(calls, [{ url: 'https://api.x.ai/v1/responses', method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: { model: model ?? 'grok-4.7', input: [{ role: 'user', content: query }], tools: [{ type: 'web_search' }], store: false }, redirect: 'error', signal: deadline }]);
-    assert.deepEqual(result, { answer: 'First answer\n中文', results: [
+    assert.deepEqual(result, { answer: 'First answer\n€→', results: [
       { title: 'First', url: 'https://first.example/', snippet: '' }, { title: 'Second', url: 'https://second.example/', snippet: '' },
     ] });
   }
@@ -276,7 +276,7 @@ test('Grok accepts root citations or completed search; rejects ordinary chat, mi
     ...['failed', 'in_progress', 'incomplete', 'cancelled'].map((status) => ({ status, output_text: 'Partial', citations: ['https://source.example/'] })),
     { output_text: 'Partial', citations: ['https://source.example/'], output: [{ type: 'web_search_call', status: 'failed' }] },
     { output_text: 'Answer', error: 'UPSTREAM sensitive', citations: ['https://source.example/'] }]) await assert.rejects(invoke('grok', payload), safeError);
-  assert.equal((await invoke('grok', { output_text: '文'.repeat(20_100), citations: ['https://source.example/'] })).answer, '文'.repeat(20_000));
+  assert.equal((await invoke('grok', { output_text: '€'.repeat(20_100), citations: ['https://source.example/'] })).answer, '€'.repeat(20_000));
 });
 
 test('Kimi replays exact assistant content/reasoning/tool arguments and gathers citations across three rounds', async () => {
@@ -284,14 +284,14 @@ test('Kimi replays exact assistant content/reasoning/tool arguments and gathers 
   const args2 = '{"url":"https://second-args.example/","title":"Second args"}';
   const calls1 = [{ id: 'tool-1', type: 'function', function: { name: '$web_search', arguments: args1 } }];
   const calls2 = [{ id: 'tool-2', type: 'function', function: { name: '$web_search', arguments: args2 } }];
-  const assistant1 = { role: 'assistant', content: null, reasoning_content: 'Reasoning 中文', tool_calls: calls1 };
+  const assistant1 = { role: 'assistant', content: null, reasoning_content: 'Reasoning €→', tool_calls: calls1 };
   const assistant2 = { role: 'assistant', content: 'Search more', reasoning_content: '', tool_calls: calls2 };
   const tool1 = { role: 'tool', tool_call_id: 'tool-1', name: '$web_search', content: args1 };
   const tool2 = { role: 'tool', tool_call_id: 'tool-2', name: '$web_search', content: args2 };
   const payloads = [
     { choices: [{ message: assistant1, finish_reason: 'tool_calls' }], search_results: [{ url: 'https://root.example/', title: 'Root', snippet: 'Evidence' }] },
     { choices: [{ message: assistant2, finish_reason: 'tool_calls' }], search_results: [{ url: 'javascript:alert(1)' }, { url: 'https://root.example/' }] },
-    { choices: [{ message: { role: 'assistant', content: ' 最终 grounded answer ' }, finish_reason: 'stop' }], search_results: [{ url: 'https://final.example/' }] },
+    { choices: [{ message: { role: 'assistant', content: ' Final grounded answer ' }, finish_reason: 'stop' }], search_results: [{ url: 'https://final.example/' }] },
   ];
   for (const region of ['global', 'cn'] as const) {
     const calls: Call[] = [], deadline = signal();
@@ -308,7 +308,7 @@ test('Kimi replays exact assistant content/reasoning/tool arguments and gathers 
       headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: { model: 'kimi-k2.6', messages, tools: [{ type: 'builtin_function', function: { name: '$web_search' } }], thinking: { type: 'disabled' } },
       redirect: 'error' as const, signal: deadline })));
-    assert.deepEqual(result, { answer: '最终 grounded answer', results: [
+    assert.deepEqual(result, { answer: 'Final grounded answer', results: [
       { title: 'Root', url: 'https://root.example/', snippet: 'Evidence' },
       { title: 'Arguments source', url: 'https://args.example/', snippet: '' },
       { title: 'Second args', url: 'https://second-args.example/', snippet: '' },
@@ -327,13 +327,13 @@ test('Kimi configured models disable thinking only on compatible families and ac
     assert.deepEqual(body.thinking, model === 'kimi-k2.5' || model === 'kimi-k2.6-preview' ? { type: 'disabled' } : undefined);
     assert.deepEqual(result, { answer: 'Answer', results: [{ title: 'source.example', url: 'https://source.example/', snippet: '' }] });
   }
-  const result = await invoke('kimi', { choices: [{ message: { content: '文'.repeat(20_010), tool_calls: null }, finish_reason: 'stop' }],
+  const result = await invoke('kimi', { choices: [{ message: { content: '€'.repeat(20_010), tool_calls: null }, finish_reason: 'stop' }],
     search_results: [{ url: 'https://source.example/' }] });
-  assert.equal(result.answer, '文'.repeat(20_000));
+  assert.equal(result.answer, '€'.repeat(20_000));
 });
 
 test('Kimi opaque arguments are replayed verbatim, multiple tools get individual messages, and replay grounds the answer', async () => {
-  const toolCalls = [' opaque 中文 \n', '{"not":"a search payload"}'].map((arguments_, index) =>
+  const toolCalls = [' opaque €→ \n', '{"not":"a search payload"}'].map((arguments_, index) =>
     ({ id: `call-${index}`, type: 'function', function: { name: '$web_search', arguments: arguments_ } }));
   const calls: Call[] = [];
   const result = await runHttpSearch('kimi', key, { query, count: 2 }, {}, async (input, options) => {
@@ -343,7 +343,7 @@ test('Kimi opaque arguments are replayed verbatim, multiple tools get individual
   assert.equal(calls.length, 2);
   assert.deepEqual((calls[1]!.body as { messages: unknown[] }).messages, [{ role: 'user', content: query },
     { role: 'assistant', content: null, tool_calls: toolCalls },
-    { role: 'tool', tool_call_id: 'call-0', name: '$web_search', content: ' opaque 中文 \n' },
+    { role: 'tool', tool_call_id: 'call-0', name: '$web_search', content: ' opaque €→ \n' },
     { role: 'tool', tool_call_id: 'call-1', name: '$web_search', content: '{"not":"a search payload"}' },
   ]);
   assert.deepEqual(result, { answer: 'Grounded by builtin replay', results: [] });
@@ -413,8 +413,8 @@ test('malformed JSON, schema values, missing bodies, transport/stream errors and
   assert.deepEqual(await runHttpSearch('tavily', key, { query, count: 2 }, {}, async () => new Response(json + ' '.repeat(1024 * 1024 - json.length)), signal()), { results: [] });
   await assert.rejects(runHttpSearch('tavily', key, { query, count: 2 }, {}, async () => new Response(json + ' '.repeat(1024 * 1024 + 1 - json.length)), signal()), safeError);
   // The cap counts bytes, not Unicode code units, and applies to HTML as well as JSON.
-  await assert.rejects(runHttpSearch('tavily', key, { query, count: 2 }, {}, async () => Response.json({ results: [], padding: '文'.repeat(350_000) }), signal()), safeError);
-  await assert.rejects(runHttpSearch('duckduckgo', undefined, { query, count: 2 }, {}, async () => new Response('文'.repeat(350_000)), signal()), safeError);
+  await assert.rejects(runHttpSearch('tavily', key, { query, count: 2 }, {}, async () => Response.json({ results: [], padding: '€'.repeat(350_000) }), signal()), safeError);
+  await assert.rejects(runHttpSearch('duckduckgo', undefined, { query, count: 2 }, {}, async () => new Response('€'.repeat(350_000)), signal()), safeError);
   let cancelled = 0;
   const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new Uint8Array(1024 * 1024 + 1)); }, cancel() { cancelled++; return new Promise(() => {}); } });
   await assert.rejects(runHttpSearch('tavily', key, { query, count: 2 }, {}, async () => new Response(stream), signal()), safeError);

@@ -108,19 +108,19 @@ test('YOLO confirms ready requirements and plans once, but never supplies clarif
 
 test('the opening request starts intake once, and only its tool fills the editable requirement', async () => {
   const db = openDatabase(':memory:'), learning = new Learning(db);
-  const opening = `学习 Rust；只会 Python；做字数统计，3 小时/周共6周。${'希望处理不同编码的文件。'.repeat(20)}`;
+  const opening = `Learn Rust; I only know Python; build a word counter, 3 hours a week for 6 weeks.${' I want to handle files in different encodings.'.repeat(20)}`;
   const input = { name: 'intake', goal: opening }, key = randomUUID();
   const expected = { rows: [
-    { question: '想做什么？', answer: '制作字数统计工具' },
-    { question: '已经会什么？', answer: '只会 Python' },
-    { question: '怎样算完成？', answer: '处理三个文件' },
-    { question: '什么时候学习？', answer: '每周 3 小时，6 周' },
+    { question: 'What do you want to build?', answer: 'Build a word-count tool' },
+    { question: 'What do you already know?', answer: 'Only Python' },
+    { question: 'What counts as done?', answer: 'Handle three files' },
+    { question: 'When will you study?', answer: '3 hours a week for 6 weeks' },
   ] };
   let turns = 0;
   const runtime = new TeachingRuntime(learning, syntheticSource, { stream: (_m, context) => {
     assert.ok(context.messages.some((m) => m.role === 'user' &&
       (typeof m.content === 'string' ? m.content : m.content.filter((part) => part.type === 'text').map((part) => part.text).join('')) === opening));
-    return turns++ === 0 ? response(reply([{ type: 'toolCall', name: 'submit_requirement_draft', id: 'draft', arguments: expected }], 'toolUse')) : response(reply([{ type: 'text', text: '请确认时间。' }]));
+    return turns++ === 0 ? response(reply([{ type: 'toolCall', name: 'submit_requirement_draft', id: 'draft', arguments: expected }], 'toolUse')) : response(reply([{ type: 'text', text: 'Please confirm the schedule.' }]));
   } });
   try {
     const space = runtime.createSpace(key, input), session = space.sessions[0]!.id, run = space.runs[0]!;
@@ -134,8 +134,8 @@ test('the opening request starts intake once, and only its tool fills the editab
     assert.equal(runtime.createSpace(key, input).runs.length, 1);
     assert.equal(turns, 2);
     assert.throws(() => runtime.submit(space.id, space.sessions[1]!.id, randomUUID(), { text: 'plan', quote: null, draftRevision: 0 }), { message: 'REQUIREMENT_UNCONFIRMED' });
-    const edited = learning.saveRequirement(space.id, { revision: 1, value: { rows: [...expected.rows.slice(0, 3), { question: '什么时候学习？', answer: '每周 7 小时' }] }, intake: conceptIntake, confirmed: false });
-    assert.equal(edited.value.rows[3]!.answer, '每周 7 小时');
+    const edited = learning.saveRequirement(space.id, { revision: 1, value: { rows: [...expected.rows.slice(0, 3), { question: 'When will you study?', answer: '7 hours a week' }] }, intake: conceptIntake, confirmed: false });
+    assert.equal(edited.value.rows[3]!.answer, '7 hours a week');
     assert.equal(learning.saveRequirement(space.id, { ...edited, confirmed: true }).confirmed, true);
     assert.equal(learning.space(space.id).route.content, null);
   } finally { await runtime.close(); db.close(); }
@@ -146,7 +146,7 @@ test('opening submission rolls back creation on failure and preserves the messag
   let calls = 0;
   const runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => { calls++; return response(reply([])); } });
   const offline = new TeachingRuntime(learning, null);
-  const key = randomUUID(), input = { name: 'opening', goal: '学习 SQL，每周两小时' };
+  const key = randomUUID(), input = { name: 'opening', goal: 'Learn SQL, two hours a week' };
   try {
     db.exec("CREATE TRIGGER fail_opening BEFORE INSERT ON runs BEGIN SELECT RAISE(ABORT, 'injected opening failure'); END");
     assert.throws(() => runtime.createSpace(key, input), /injected opening failure/);
@@ -161,8 +161,8 @@ test('opening submission rolls back creation on failure and preserves the messag
     assert.equal(space.runs.length, 0);
     assert.equal(calls, 0);
     assert.throws(() => learning.saveRequirement(space.id, { ...space.requirement, confirmed: true }));
-    assert.deepEqual(learning.saveRequirement(space.id, { ...space.requirement, value: { rows: [{ question: '想理解什么？', answer: '理解 SQL 查询' }] }, confirmed: false }).value.rows,
-      [{ question: '想理解什么？', answer: '理解 SQL 查询' }]);
+    assert.deepEqual(learning.saveRequirement(space.id, { ...space.requirement, value: { rows: [{ question: 'What do you want to understand?', answer: 'Understand SQL queries' }] }, confirmed: false }).value.rows,
+      [{ question: 'What do you want to understand?', answer: 'Understand SQL queries' }]);
   } finally { await runtime.close(); await offline.close(); db.close(); }
 });
 
@@ -235,7 +235,7 @@ test('initial roadmap applies on success while adjustments require confirmation 
       if (next) return response(next);
       if (change === 'requirement') learning.saveRequirement(space.id, { ...learning.space(space.id).requirement, confirmed: true });
       if (change === 'route') learning.applyProposal(space.id, learning.proposeRoute(space.id, session, content, undefined, learning.space(space.id).runs.at(-1)!.id).id);
-      return response(reply([{ type: 'text', text: '请确认提案' }]));
+      return response(reply([{ type: 'text', text: 'Please confirm the proposal.' }]));
     } });
     try {
       const { run } = runtime.submit(space.id, session, randomUUID(), { text: 'plan', quote: null, draftRevision: 0 });

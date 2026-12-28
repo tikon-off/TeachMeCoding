@@ -30,9 +30,9 @@ import { reply, response, syntheticSource, teachingModel } from './test-support.
 
 function setup() {
   const db = openDatabase(':memory:'), learning = new Learning(db);
-  const a = learning.create({ name: 'A', goal: '独立事实 A' }), b = learning.create({ name: 'B', goal: '独立事实 B' });
-  learning.saveRequirement(a.id, { ...a.requirement, value: { rows: [{ question: '想学习什么？', answer: '独立事实 A' }] } });
-  learning.saveRequirement(b.id, { ...b.requirement, value: { rows: [{ question: '想学习什么？', answer: '独立事实 B' }] } });
+  const a = learning.create({ name: 'A', goal: 'Independent fact A' }), b = learning.create({ name: 'B', goal: 'Independent fact B' });
+  learning.saveRequirement(a.id, { ...a.requirement, value: { rows: [{ question: 'What do you want to learn?', answer: 'Independent fact A' }] } });
+  learning.saveRequirement(b.id, { ...b.requirement, value: { rows: [{ question: 'What do you want to learn?', answer: 'Independent fact B' }] } });
   return { db, learning, a, b, sa: a.sessions[0]!.id, sb: b.sessions[0]!.id };
 }
 const message = (text: string, draftRevision = 0) => ({ text, quote: null, draftRevision });
@@ -49,7 +49,7 @@ test('runs isolate sessions, replay durable cursors and deduplicate submissions'
     const second = runtime.submit(b.id, sb, randomUUID(), message('B prompt'));
     await Promise.all([runtime.idle(first.run.id), runtime.idle(second.run.id)]);
     assert.equal(runtime.get(a.id, first.run.id).state, 'succeeded');
-    assert.ok(!contexts[0]!.includes('独立事实 B') && !contexts[1]!.includes('A prompt'));
+    assert.ok(!contexts[0]!.includes('Independent fact B') && !contexts[1]!.includes('A prompt'));
     assert.throws(() => runtime.get(b.id, first.run.id), { message: 'RUN_NOT_FOUND' });
     const events = runtime.events(a.id, first.run.id).events;
     assert.deepEqual(events.map((e) => e.seq), Array.from({ length: events.length }, (_, i) => i + 1));
@@ -652,7 +652,7 @@ test('OAuth renewal errors give durable, actionable feedback without retaining p
       stream: () => response({ ...reply([], 'error'), errorMessage: reason }),
     });
     try {
-      const { run } = runtime.submit(a.id, sa, randomUUID(), message('解释一个概念'));
+      const { run } = runtime.submit(a.id, sa, randomUUID(), message('Explain a concept'));
       await runtime.idle(run.id);
       assert.equal(runtime.get(a.id, run.id).state, 'failed');
       assert.deepEqual(runtime.get(a.id, run.id).error, expected);
@@ -1004,11 +1004,11 @@ test('a bare teaching Agent discovers global references and reads Pi Bash contin
     }
     assert.match(JSON.parse(output).text, /^continuation-1\ncontinuation-2\n/);
     seen.add(file.id);
-    return response(reply([{ type: 'text', text: '引用已按需读取。' }]));
+    return response(reply([{ type: 'text', text: 'The reference was read on demand.' }]));
   } });
   try {
     for (const [space, session] of [[a.id, sa], [b.id, sb]]) {
-      const { run } = runtime.submit(space!, session!, randomUUID(), message('参考 shared.md'));
+      const { run } = runtime.submit(space!, session!, randomUUID(), message('See shared.md'));
       await runtime.idle(run.id); assert.equal(runtime.get(space!, run.id).state, 'succeeded');
       assert.equal(existsSync(paths.at(-1)!), false, 'Run settlement must clean its output files.');
     }
@@ -1031,7 +1031,7 @@ for (const sample of [
   const { db, learning, a, sa } = setup(), root = mkdtempSync(join(tmpdir(), "tmc-library docs-'"));
   const library = new Library(root), outputPath = join(root, 'extracted text.txt');
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
-  const filename = `课程参考 'A&B'.${sample.fixture.endsWith('.docx') ? 'docx' : 'pdf'}`;
+  const filename = `Course reference 'A&B'.${sample.fixture.endsWith('.docx') ? 'docx' : 'pdf'}`;
   const runtime = new TeachingRuntime(learning, syntheticSource, { library, stream: (_model, context) => {
     const last = context.messages.filter((m) => m.role === 'toolResult').at(-1);
     const call = (name: string, args: Record<string, string>) => response(reply([{ type: 'toolCall', id: randomUUID(), name, arguments: args }], 'toolUse'));
@@ -1062,7 +1062,7 @@ PY` : `pdftotext -enc UTF-8 -nopgbrk ${source} ${quote(outputPath)}`;
         assert.equal(last.isError, true, 'A missing parser must not produce a successful tool result.');
         assert.match(output, /pdftotext/);
         assert.match(output, /Command exited with code 127/);
-        return response(reply([{ type: 'text', text: `未提取正文，解析工具不可用：\n${output}` }]));
+        return response(reply([{ type: 'text', text: `No body text extracted; the parser tool is unavailable:\n${output}` }]));
       }
       assert.equal(last.isError, false, `Native parser failed; these tests require python3 and pdftotext:\n${output}`);
       return call('read', { path: outputPath });
@@ -1070,7 +1070,7 @@ PY` : `pdftotext -enc UTF-8 -nopgbrk ${source} ${quote(outputPath)}`;
     assert.equal(last.toolName, 'read');
     assert.equal(last.isError, false, output);
     const body = JSON.parse(output).text as string;
-    return response(reply([{ type: 'text', text: body.trim() || '未提取到文字层，需要 OCR。' }]));
+    return response(reply([{ type: 'text', text: body.trim() || 'No text layer extracted; OCR is needed.' }]));
   } });
   try {
     const access = createLocalAccess({ port: 14333 });
@@ -1081,19 +1081,19 @@ PY` : `pdftotext -enc UTF-8 -nopgbrk ${source} ${quote(outputPath)}`;
       body: Uint8Array.from(bytes).buffer,
     });
     assert.equal(uploaded.status, 201);
-    const { run } = runtime.submit(a.id, sa, randomUUID(), message(`读取资料库中的 ${filename}，只引用实际提取的正文；不能读取时说明限制。`));
+    const { run } = runtime.submit(a.id, sa, randomUUID(), message(`Read ${filename} from the library and quote only the body text actually extracted; if it cannot be read, explain the limitation.`));
     await runtime.idle(run.id);
     assert.equal(runtime.get(a.id, run.id).state, 'succeeded', JSON.stringify(runtime.get(a.id, run.id).error));
     const answer = learning.session(a.id, sa).messages.at(-1)!.text;
     if (sample.missingParser) {
-      assert.match(answer, /^未提取正文，解析工具不可用：/);
+      assert.match(answer, /^No body text extracted; the parser tool is unavailable:/);
       assert.match(answer, /pdftotext/);
       assert.doesNotMatch(answer, /PDF-4826|PDF-PAGE2-9281/);
     } else if (sample.paragraphs.length) {
       // Ignore layout whitespace, not content, order, XML entities, tables or later pages.
       assert.equal(answer.replace(/\s+/g, ''), sample.paragraphs.join('').replace(/\s+/g, ''));
     } else {
-      assert.equal(answer, '未提取到文字层，需要 OCR。');
+      assert.equal(answer, 'No text layer extracted; OCR is needed.');
       assert.equal(readFileSync(outputPath, 'utf8').trim(), '');
     }
   } finally { await runtime.close(); await library.close(); db.close(); rmSync(root, { recursive: true, force: true }); }

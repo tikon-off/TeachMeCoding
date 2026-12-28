@@ -16,12 +16,12 @@ test('SQLite persists exact values after close and reopen in disposable storage'
     db = new Database(path);
     db.exec('CREATE TABLE checks (id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
     const insert = db.prepare('INSERT INTO checks VALUES (?, ?)');
-    insert.run(7, '课程\n"quoted"');
+    insert.run(7, '€→\n"quoted"');
     insert.run(42, 'second value');
     db.close();
     db = new Database(path, { readonly: true, fileMustExist: true });
     assert.deepEqual(db.prepare('SELECT * FROM checks ORDER BY id DESC').all(), [
-      { id: 42, value: 'second value' }, { id: 7, value: '课程\n"quoted"' },
+      { id: 42, value: 'second value' }, { id: 7, value: '€→\n"quoted"' },
     ]);
   } finally {
     db?.close();

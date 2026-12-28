@@ -166,9 +166,9 @@ test('Pi proposes without side effects, discards failed turns and gets original-
   const session = learning.createSession(space.id, { scope: 'unit', unitId: units[0]!.id, title: 'Actions' }).id;
   let failed = true, evidence = '';
   const runtime = new TeachingRuntime(learning, syntheticSource, { actions, projectDirectory: (s) => projects.root(s), stream: async (_m, context) => {
-    if (context.messages.at(-1)?.role === 'toolResult') return response(reply([{ type: 'text', text: '请确认。' }], failed ? 'error' : 'stop'));
+    if (context.messages.at(-1)?.role === 'toolResult') return response(reply([{ type: 'text', text: 'Please confirm.' }], failed ? 'error' : 'stop'));
     evidence = JSON.stringify(context.messages);
-    return response(reply([{ type: 'toolCall', id: randomUUID(), name: 'propose_file_change', arguments: { path: 'proof', content: 'verified\n', reason: '验证提案' } }], 'toolUse'));
+    return response(reply([{ type: 'toolCall', id: randomUUID(), name: 'propose_file_change', arguments: { path: 'proof', content: 'verified\n', reason: 'Verification proposal' } }], 'toolUse'));
   } });
   try {
     const submit = () => runtime.submit(space.id, session, randomUUID(), { text: 'propose', quote: null, draftRevision: learning.session(space.id, session).draft.revision }).run;
