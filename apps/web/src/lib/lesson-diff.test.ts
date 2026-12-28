@@ -3,7 +3,6 @@ import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Streamdown } from 'streamdown'
-import { cjk } from '@streamdown/cjk'
 import type { Nodes } from 'mdast'
 import { diffLesson, lessonDiffAllowedTags, lessonDiffRemark, lessonDiffTree, lessonTokens } from './lesson-diff'
 import { lessonAllowedTags, lessonHeadings, lessonMath, lessonRemarkPlugins } from './lesson-markdown'
@@ -57,7 +56,7 @@ test('lesson review renders changed inline formulas without interpreting escaped
   const before = '## Compute $x^2$\n\nThe result is $x^2$. The amount \\$5, the code `$not_math$`.\n'
   const after = before.replaceAll('x^2', 'x^3')
   const html = renderToStaticMarkup(createElement(Streamdown, { mode: 'static', parseIncompleteMarkdown: false, controls: false,
-    plugins: { cjk, math: lessonMath }, children: after,
+    plugins: { math: lessonMath }, children: after,
     allowedTags: { ...lessonAllowedTags, ...lessonDiffAllowedTags },
     remarkPlugins: [...lessonRemarkPlugins, [lessonDiffRemark, { diff: diffLesson(before, after), proposalId: 'math', inDrawer: false }]],
   }))
@@ -74,7 +73,7 @@ test('combined lesson AST renders old/new cross-block reference scopes and match
   const after = 'Inserted opening\n\n' + before.replace('example.com/old', 'example.com/new')
   const diff = diffLesson(before, after)
   const html = renderToStaticMarkup(createElement(Streamdown, { mode: 'static', parseIncompleteMarkdown: false, controls: false,
-    normalizeHtmlIndentation: false, plugins: { cjk, math: lessonMath }, children: after, linkSafety: { enabled: false },
+    normalizeHtmlIndentation: false, plugins: { math: lessonMath }, children: after, linkSafety: { enabled: false },
     allowedTags: { ...lessonAllowedTags, ...lessonDiffAllowedTags },
     remarkPlugins: [...lessonRemarkPlugins, [lessonDiffRemark, { diff, proposalId: 'test-proposal', inDrawer: false }]],
   }))
@@ -91,7 +90,7 @@ test('single-panel lesson review exposes link targets, separator whitespace and 
   const before = '\n## Keep context\n\n[argument notes](https://docs.example.org/old "old note")\n\n**Preserved**\r\n\r\nLast paragraph'
   const after = '\n\n## Keep context\n\n\n[argument notes](https://docs.example.org/new "new note")\n\n__Preserved__\n\nLast paragraph\n'
   const html = renderToStaticMarkup(createElement(Streamdown, { mode: 'static', parseIncompleteMarkdown: false, controls: false,
-    normalizeHtmlIndentation: false, plugins: { cjk, math: lessonMath }, children: after, linkSafety: { enabled: false },
+    normalizeHtmlIndentation: false, plugins: { math: lessonMath }, children: after, linkSafety: { enabled: false },
     allowedTags: { ...lessonAllowedTags, ...lessonDiffAllowedTags },
     remarkPlugins: [...lessonRemarkPlugins, [lessonDiffRemark, { diff: diffLesson(before, after), proposalId: 'inline', inDrawer: false }]],
   }))

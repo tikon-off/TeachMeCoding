@@ -78,7 +78,6 @@ test('ships fonts, icons and theme styles without online resources', async ({ pa
     return Promise.all([
       document.fonts.load('400 16px "Geist Variable"', 'TeachMeCoding'),
       document.fonts.load('400 16px "Geist Mono Variable"', 'fn main()'),
-      document.fonts.load('400 16px "Noto Sans SC Variable"', 'Learning path'),
     ]).then((families) => families.map((family) => family.length));
   });
   expect(fonts.every((count) => count > 0)).toBe(true);
