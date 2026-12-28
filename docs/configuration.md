@@ -20,6 +20,7 @@ Precedence is **startup environment > root `.env` > defaults**. Copy [`.env.exam
 | `RMHTC_AGENT_DEBUG_SNAPSHOTS` | `0` | Set to `1` to write complete model requests to `agent-debug/` in the data directory |
 | `RMHTC_LOG_LEVEL` | `warn` | Diagnostic log level on stderr: `error`, `warn`, `info` or `debug`; see [Diagnostic logging](#diagnostic-logging) |
 
+- Earlier releases called these variables `TMC_DATA_DIR`, `TMC_WEB_PORT`, `TMC_PREVIEW_ORIGIN`, `TMC_AGENT_DEBUG_SNAPSHOTS` and `TMC_LOG_LEVEL`. **Deprecated:** the old names still work for this release, in the environment and in `.env`, and the server prints one warning per old name at startup. When both names are set, the `RMHTC_*` one wins and the warning says the old one is ignored. The old names are removed in the next release.
 - Only the six entries in the table above are read. Other keys are ignored and are not injected into the process environment.
 - Values in `.env` are read literally; `~`, `${VAR}`, and commands are not expanded. Quote paths containing spaces, for example, `RMHTC_DATA_DIR="/Users/me/Learning Data"`.
 - Explicitly set empty values also take effect; the server refuses to start if a port, the data directory, or the preview origin is empty.
@@ -48,6 +49,8 @@ In **Settings → Model configuration**, choose a provider, model, reasoning eff
 ## Data directory
 
 The default is `~/.remind-me-how-to-code/`. Keep learning data outside the source checkout.
+
+Earlier releases used `~/.teach-me-coding/`. When `RMHTC_DATA_DIR` is not set, the new folder does not exist and the old one does, the first start renames the old folder to the new path in one step; nothing is copied, merged or deleted. If another instance is using the old folder, the start fails with the "already in use" message. If the rename fails, the server keeps using the old folder and prints a warning naming both paths. If both folders exist, the server uses the new one and prints a warning that the old one is left untouched.
 
 | Path | Contents |
 | --- | --- |

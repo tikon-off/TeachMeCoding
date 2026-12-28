@@ -111,7 +111,7 @@ To build from source instead:
 
 ```sh
 git clone https://github.com/tikon-off/remind-me-how-to-code.git
-cd Remind Me How To Code
+cd remind-me-how-to-code
 pnpm install --frozen-lockfile
 pnpm build
 pnpm start
