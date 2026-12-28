@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { startupEnvironment } from '@teach-me-coding/contracts/startup';
+import { removedHostWarning, startupEnvironment } from '@teach-me-coding/contracts/startup';
 import { listenHost, serverConfig } from './config/server.js';
 import { createApp } from './http/app.js';
 import { createLocalAccess, terminalUpgradeGate } from './http/local-access.js';
@@ -22,6 +22,8 @@ import { configureLogger, log, parseLogLevel } from './logging/logger.js';
 
 try {
   const environment = startupEnvironment();
+  const hostWarning = removedHostWarning();
+  if (hostWarning) console.warn(hostWarning);
   configureLogger(parseLogLevel(environment.TMC_LOG_LEVEL));
   const config = serverConfig(environment);
   const { port } = config;

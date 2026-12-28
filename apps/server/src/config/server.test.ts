@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { startupEnvironment } from '@teach-me-coding/contracts/startup';
+import { removedHostWarning, startupEnvironment } from '@teach-me-coding/contracts/startup';
 import { listenHost, serverConfig } from './server.js';
 
 test('startup files load only the six startup options, without exporting credentials or choosing the runtime mode', () => {
@@ -69,17 +69,17 @@ test('preview origins are explicit canonical HTTP loopback origins', () => {
   }
 });
 
-test('a removed HOST option in .env is reported unless it names loopback, and is never read', (t) => {
+test('a removed HOST option in .env is reported by the server unless it names loopback, and is never read', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'tmc-startup-host-'));
   const path = join(root, '.env');
   const warn = t.mock.method(console, 'warn', () => {});
   try {
     writeFileSync(path, 'HOST=0.0.0.0\nPORT=4431\n');
     assert.deepEqual(startupEnvironment({ HOST: '0.0.0.0' }, path), { PORT: '4431' });
-    assert.equal(warn.mock.callCount(), 1);
-    assert.match(String(warn.mock.calls[0]!.arguments[0]), /HOST in \.env is no longer supported.*127\.0\.0\.1/);
+    assert.equal(warn.mock.callCount(), 0, 'startupEnvironment is also called by Vite and must stay silent');
+    assert.match(removedHostWarning(path) ?? '', /HOST in \.env is no longer supported.*127\.0\.0\.1/);
     writeFileSync(path, 'HOST=127.0.0.1\n');
-    startupEnvironment({}, path);
-    assert.equal(warn.mock.callCount(), 1);
+    assert.equal(removedHostWarning(path), undefined);
+    assert.equal(removedHostWarning(join(root, 'missing.env')), undefined);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
