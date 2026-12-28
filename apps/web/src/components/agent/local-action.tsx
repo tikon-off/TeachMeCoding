@@ -103,11 +103,16 @@ function FileChange({ action }: { action: Extract<ActionProposal['action'], { ki
   </figure>
 }
 
+// The learner approves exactly what runs, so every line is shown: no height cap and no inner scrolling that could hide a tail.
 function Command({ command }: { command: string }) {
   const { t } = useTranslation('workbench')
   const tokens = useCodeTokens(command, 'shellscript')
-  return <pre className="max-h-80 overflow-auto overscroll-contain whitespace-pre-wrap break-words rounded-lg bg-ide px-3 py-3 font-mono text-[13px] leading-6 text-ide-foreground ring-1 ring-foreground/10"
-    tabIndex={0} aria-label={t('action.command')}>{tokens ? command.split('\n').map((line, index) => <span key={index}>{index > 0 && '\n'}<CodeLine text={line} tokens={tokens[index]} /></span>) : <code>{command}</code>}</pre>
+  const lines = command.split('\n').length
+  return <>
+    {lines > 1 && <p role="note" className="text-xs font-medium text-foreground">{t('action.lines', { count: lines })}</p>}
+    <pre data-testid="command-text" className="whitespace-pre-wrap break-words rounded-lg bg-ide px-3 py-3 font-mono text-[13px] leading-6 text-ide-foreground ring-1 ring-foreground/10"
+      aria-label={t('action.command')}>{tokens ? command.split('\n').map((line, index) => <span key={index}>{index > 0 && '\n'}<CodeLine text={line} tokens={tokens[index]} /></span>) : <code>{command}</code>}</pre>
+  </>
 }
 
 export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
@@ -124,7 +129,7 @@ export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
   }[p.state]
   return <section className="min-w-0 space-y-3 py-1" aria-label={title} data-testid="local-action">
     <h3 className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4 text-muted-foreground" aria-hidden />{title}</h3>
-    {p.action.kind === 'command' && p.action.reason !== p.action.command && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{p.action.reason}</p>}
+    {p.action.kind === 'command' && p.action.reason && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{p.action.reason}</p>}
     {p.action.kind === 'file' ? <FileChange action={p.action} /> : <Command command={p.action.command} />}
     <div className="flex flex-wrap items-center gap-2">
       {p.state === 'pending' ? <>

@@ -76,3 +76,24 @@ test('rejecting a command runs nothing and the autonomous switch skips the quest
   await expect(page.getByRole('button', { name: 'Confirm execution', exact: true })).toHaveCount(0);
   await autonomous.click(); await expect(autonomous).not.toBeChecked();
 });
+
+test('a command padded with blank lines is shown in full before Confirm', async ({ page }, info) => {
+  test.setTimeout(60000);
+  const { send } = await openUnitAgent(page, `Command lines ${info.project.name}`);
+  await send('COMMAND-APPROVAL-LONG run it');
+  const action = page.getByTestId('local-action').last();
+  const text = action.getByTestId('command-text');
+  await expect(text).toContainText('echo LAST-LINE-VISIBLE');
+  await expect(action.getByRole('note')).toContainText('This command has 41 lines');
+  // No inner scrolling and no height cap: the whole block is rendered, and its last line is inside the viewport's reach without scrolling the block.
+  const box = await text.evaluate((node) => ({ clientHeight: node.clientHeight, scrollHeight: node.scrollHeight, overflowY: getComputedStyle(node).overflowY, maxHeight: getComputedStyle(node).maxHeight }));
+  expect(box.scrollHeight).toBeLessThanOrEqual(box.clientHeight + 1);
+  expect(box.maxHeight).toBe('none');
+  expect(box.overflowY).not.toBe('scroll'); expect(box.overflowY).not.toBe('auto');
+  expect(box.clientHeight).toBeGreaterThan(40 * 20);
+  await text.getByText('echo LAST-LINE-VISIBLE').scrollIntoViewIfNeeded();
+  await expect(text.getByText('echo LAST-LINE-VISIBLE')).toBeInViewport();
+  await expect(action.getByRole('button', { name: 'Reject', exact: true })).toBeEnabled();
+  await action.getByRole('button', { name: 'Reject', exact: true }).click();
+  await expect(action.getByRole('status')).toHaveText('Rejected');
+});
