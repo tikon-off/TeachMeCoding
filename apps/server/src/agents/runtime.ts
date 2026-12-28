@@ -37,6 +37,8 @@ interface RuntimeOptions {
   stream?: StreamFn;
   scenario?: (input: FrozenContext) => ScenarioRun;
   httpIdleTimeoutMs?: number;
+  /** Milliseconds streamed fragments wait before they are written together; 0 stores every fragment as its own event. */
+  eventBatchMs?: number;
   retry?: RetryPolicy;
   compaction?: Partial<CompactionSettings>;
   debugDirectory?: string;
@@ -66,7 +68,7 @@ export class TeachingRuntime {
   private retryPolicy: RetryPolicy;
   private modelTransport: ReturnType<typeof createModelTransport>;
   constructor(readonly learning: Learning, private models: ModelSource | null, private options: RuntimeOptions = {}) {
-    this.store = new RunStore(learning.db);
+    this.store = new RunStore(learning.db, options.eventBatchMs);
     this.stream = options.stream ?? models?.stream ?? providerStream();
     this.httpIdleTimeoutMs = options.httpIdleTimeoutMs ?? defaultHttpIdleTimeoutMs;
     this.retryPolicy = { ...(options.retry ?? defaultRetryPolicy) };

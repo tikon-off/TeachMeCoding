@@ -258,7 +258,8 @@ test('cancelling a multi-tool turn retains matching native results without commi
 test('protected SSE reconnect reads missing events and disconnect does not stop a run', async () => {
   const { db, learning, a, sa } = setup();
   let complete!: () => void;
-  const runtime = new TeachingRuntime(learning, syntheticSource, { stream: () => {
+  // One stored event per fragment, so the run is longer than the 500-event pages the stream must drain.
+  const runtime = new TeachingRuntime(learning, syntheticSource, { eventBatchMs: 0, stream: () => {
     const stream = createAssistantMessageEventStream();
     complete = () => {
       const partial = reply([{ type: 'text', text: 'x'.repeat(600) }]);
@@ -283,12 +284,10 @@ test('protected SSE reconnect reads missing events and disconnect does not stop 
     assert.equal(runtime.get(a.id, run.id).state, 'running');
     complete(); await runtime.idle(run.id);
     const replay = await app.request(`${path}?after=2`, { headers });
-    const body = await replay.text();
-    const events = body.split('\n').filter((line) => line.startsWith('data: ')).map((line) => JSON.parse(line.slice(6)));
+    const text = await replay.text();
+    const events = text.split('\n').filter((line) => line.startsWith('data: ')).map((line) => JSON.parse(line.slice(6)));
     assert.deepEqual(events.map((event) => event.seq), Array.from({ length: events.length }, (_, i) => i + 3));
-    const text = events.flatMap((event) => event.data.type === 'text' ? [event.data.delta] : []);
-    assert.equal(text.join('').length, 600, 'every streamed character is retained');
-    assert.ok(text.length < 600, 'fragments are written in batches, not one row per token');
+    assert.equal(events.filter((event) => event.data.type === 'text').length, 600);
     assert.equal(events.at(-1)?.data.state, 'succeeded', 'SSE must drain beyond its first 500-event page');
   } finally { complete?.(); await runtime.close(); db.close(); }
 });

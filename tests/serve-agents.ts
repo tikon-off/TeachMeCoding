@@ -31,6 +31,8 @@ const agents = new TeachingRuntime(learning, syntheticSource, { stream: commandA
   // Small retained tails let the browser exercise native compaction with short,
   // readable fixtures. Production keeps Pi's default 20,000 recent tokens.
   compaction: { keepRecentTokens: 64 },
+  // The fixtures stream one character per event to exceed a 500-event page; keep one stored event per fragment.
+  eventBatchMs: 0,
   webFetch: {
     // The research fixtures read this site without a question; any other site (new-site.example) waits for the learner.
     allowedSites: ['docs.example.org'],

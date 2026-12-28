@@ -92,3 +92,12 @@ test('finished runs are compacted when the next run starts, and their fragments 
     assert.equal(rows(db)[1]!.seq, 31);
   } finally { store.close(); db.close(); }
 });
+
+test('a zero batch interval stores every fragment as its own event', () => {
+  const { db, store, space, run } = setup(0);
+  try {
+    for (let i = 0; i < 5; i++) store.emit(space, run, text('x'), run);
+    assert.equal(rows(db).length, 5);
+    assert.equal(db.prepare('SELECT text FROM messages WHERE id=?').pluck().get(run), 'xxxxx');
+  } finally { store.close(); db.close(); }
+});

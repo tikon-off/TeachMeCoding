@@ -4,13 +4,13 @@ import { BusinessError } from '../modules/learning.js';
 import { log } from '../logging/logger.js';
 import { coalesceDelta, compactRunEvents, isDelta, runFamilies, type RunTables } from '../storage/run-events.js';
 
-/** How long streamed fragments may wait in memory before they are written as one event. */
+/** How long streamed fragments may wait in memory before they are written as one event; 0 writes each one at once. */
 export const defaultFlushMs = 75;
 // A long burst is written early so a crash loses little and memory stays small.
 const flushBytes = 16 * 1024;
 
 const weight = (data: AgentEventData) => ((data.type === 'tool' ? data.inputDelta : 'delta' in data ? data.delta : '') ?? '').length + 1;
-interface Pending { space: string; run: string; data: AgentEventData; messageId?: string; bytes: number; timer: NodeJS.Timeout }
+interface Pending { space: string; run: string; data: AgentEventData; messageId?: string; bytes: number; timer?: NodeJS.Timeout }
 
 /**
  * Durable state of runs: which table family a run lives in, its row, its event log and the
@@ -76,11 +76,11 @@ export class RunStore {
     if (waiting && merged) { waiting.data = merged; waiting.bytes += weight(data); }
     else {
       this.flush(space, id);
-      const timer = setTimeout(() => this.flushQuietly(space, id), this.flushMs);
-      timer.unref();
+      const timer = this.flushMs > 0 ? setTimeout(() => this.flushQuietly(space, id), this.flushMs) : undefined;
+      timer?.unref();
       this.pending.set(key, { space, run: id, data, messageId, bytes: weight(data), timer });
     }
-    if (this.pending.get(key)!.bytes >= flushBytes) this.flush(space, id);
+    if (this.flushMs <= 0 || this.pending.get(key)!.bytes >= flushBytes) this.flush(space, id);
   }
 
   /** Write the fragments that are waiting for this run, if any. */
