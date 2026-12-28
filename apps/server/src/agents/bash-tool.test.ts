@@ -115,7 +115,7 @@ test('only read-only commands run without asking; everything else waits for the 
     assert.match(text(rejected), /learner rejected this command[\s\S]*Do not run it again[\s\S]*another form/);
     for (const command of ['cat notes.txt | head', 'cat notes.txt; touch created', 'cat $(touch created)', 'find . -delete', 'git -c core.pager=x log', 'FOO=1 cat notes.txt', 'cat notes.txt > copy'])
       await bash.execute('unsafe', { command });
-    assert.deepEqual(asked.map((a) => a.reason).slice(0, 2), ['Create a marker', 'cat notes.txt | head']); assert.equal(asked.length, 8);
+    assert.deepEqual(asked.map((a) => a.reason).slice(0, 2), ['Create a marker', '']); assert.equal(asked.length, 8);
     assert.equal(['created', 'copy'].some((name) => existsSync(join(library.directory, name))), false);
     // An approved command's host-recorded result is passed back, failures included.
     asked.length = 0; answer = settled('succeeded', { status: 'succeeded', output: 'done\n', exitCode: 0, signal: null });
@@ -124,7 +124,7 @@ test('only read-only commands run without asking; everything else waits for the 
     const failed = await bash.execute('bad', { command: 'make-it' });
     assert.equal(failed.isError, true); assert.equal(text(failed), 'Command failed (exit code 3).\nboom');
     answer = settled('failed', { status: 'timed-out', output: 'partial', exitCode: null, signal: 'SIGTERM' });
-    assert.match(text(await bash.execute('slow', { command: 'make-it' })), /stopped after 30 seconds\.\npartial/);
+    assert.match(text(await bash.execute('slow', { command: 'make-it' })), /stopped after 10 minutes\.\npartial/);
     for (const state of ['expired', 'cancelled'] as const) {
       answer = settled(state);
       assert.match(text(await bash.execute(state, { command: 'make-it' })), state === 'expired' ? /did not answer in time/ : /cancelled before it finished/);
