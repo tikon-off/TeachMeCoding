@@ -141,7 +141,7 @@ const programs: Record<string, Rules> = {
   grep: { flags: 'inrlLcvwxsoqFEHhI', long: ['--ignore-case', '--line-number', '--recursive', '--files-with-matches', '--files-without-match', '--count', '--invert-match', '--word-regexp', '--line-regexp', '--fixed-strings', '--extended-regexp', '--no-filename', '--with-filename', '--only-matching', '--quiet', '--no-messages'],
     valued: { '-A': number, '-B': number, '-C': number, '--include': anyText, '--exclude': anyText, '--exclude-dir': anyText, '--color': /^(never|auto)$/ },
     min: 1, pattern: true, operand: (word) => word.length > 0 && !specialPath.test(word) },
-  rg: { flags: 'inFlLcvwxsSHhu', long: ['--ignore-case', '--smart-case', '--line-number', '--files', '--files-with-matches', '--files-without-match', '--count', '--invert-match', '--word-regexp', '--fixed-strings', '--hidden', '--no-heading', '--no-ignore', '--no-messages', '--no-config', ...color],
+  rg: { flags: 'inFlcvwxsSHhu', long: ['--ignore-case', '--smart-case', '--line-number', '--files', '--files-with-matches', '--files-without-match', '--count', '--invert-match', '--word-regexp', '--fixed-strings', '--hidden', '--no-heading', '--no-ignore', '--no-messages', '--no-config', ...color],
     valued: { '-A': number, '-B': number, '-C': number, '-g': anyText, '--glob': anyText, '-t': /^[a-z0-9]{1,20}$/, '--type': /^[a-z0-9]{1,20}$/, '-m': number, '--max-count': number, '--max-depth': number },
     pattern: true, operand: (word) => word.length > 0 && !specialPath.test(word) },
 };

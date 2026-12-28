@@ -137,3 +137,13 @@ test('allowlisted commands that name a path outside the scope are not read-only'
     assert.equal(isReadOnlyCommand('cat /etc/hosts'), true);
   } finally { cleanup(); }
 });
+
+test('options that follow links while walking a folder are never read-only, whatever the program', () => {
+  // A link inside the project that leads out (a cloned repository, `npm install file:../x`) must not turn a search into a read of the disk.
+  const allowAll = (command: string) => isReadOnlyCommand(command);
+  for (const command of ['rg -L x .', 'rg -L x', 'rg -uL x .', 'rg -iL x .', 'rg --follow x .', 'rg --follow=true x', 'grep -R x .', 'grep -rR x .', 'grep -R x', 'grep --dereference-recursive x .',
+    'grep -S x .', 'find -L . -name x', 'find . -L -name x', 'find . -follow', 'find -H .', 'ls -L', 'ls -LR', 'ls -H', 'ls -RL .', 'ls --dereference', 'ls --dereference-command-line'])
+    assert.equal(allowAll(command), false, command);
+  // The same programs without those options stay available.
+  for (const command of ['rg -i x .', 'rg -u x .', 'grep -r x .', 'ls -R', 'find . -name x']) assert.equal(allowAll(command), true, command);
+});

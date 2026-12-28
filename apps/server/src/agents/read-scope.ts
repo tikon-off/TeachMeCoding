@@ -27,7 +27,7 @@ export class ReadScopeError extends Error {
   constructor(input: string, project: string) {
     super(`Cannot read "${input.slice(0, 200)}": it is outside the learner's project folder (${project}). `
       + 'Reading is limited to the project folder, uploaded Library documents and enabled Skills. '
-      + 'Ask the learner to copy the file into the project folder, then read it from there.');
+      + 'If the file is really needed, run a command such as `cat <path>` with bash (the learner is asked to approve it), or ask the learner to copy the file into the project folder and read it from there.');
     this.name = 'ReadScopeError';
   }
 }

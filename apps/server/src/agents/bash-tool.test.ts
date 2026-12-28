@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import type { AgentToolResult } from '@earendil-works/pi-agent-core';
 import type { ActionProposal } from '@teach-me-coding/contracts';
 import { Library } from '../modules/library.js';
-import { createAgentBash, type CommandApproval } from './bash-tool.js';
+import { createAgentBash, readOnlyGitEnvironment, type CommandApproval } from './bash-tool.js';
 import { createReadScope } from './read-scope.js';
 import { readTools } from './read-tools.js';
 
@@ -195,7 +195,7 @@ test('allowlisted git ignores execution hooks planted in the repository config',
     spawnSync('git', ['status'], { cwd: bare, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
     assert.equal(existsSync(marker('bare-ran')), true, 'control: plain git does read the planted bare repository config');
     rmSync(marker('bare-ran'));
-    for (const command of ['git status', 'git log']) assert.match(text(await bareBash.execute('bare', { command })), /cannot use bare repository[\s\S]*safe\.bareRepository/, command);
+    for (const command of ['git status', 'git log']) assert.match(text(await bareBash.execute('bare', { command })), /not a git repository/, command);
     assert.equal(existsSync(marker('bare-ran')), false, 'a folder that only looks like a bare repository is not read as one');
     // An alias is not reachable through an allowlisted spelling either.
     assert.match(text(await bash.execute('alias', { command: 'git statusx' })), /needs the learner|no conversation to ask/);
@@ -227,5 +227,32 @@ test('read-only commands that point outside the project wait for the learner, an
     const status = await bash.execute('status', { command: 'git status --short' });
     assert.doesNotMatch(text(status), /tracked\.txt/); assert.match(text(status), /not a git repository/);
     assert.equal(asked.length, 0);
+  } finally { await library.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('two plain files named HEAD and commondir cannot make allowlisted git read another repository', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmc-bash-commondir-')), library = new Library(root), victim = join(root, 'victim'), project = join(root, 'project');
+  const run = (cwd: string, env: Record<string, string>, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', ...env } });
+  try {
+    mkdirSync(victim); mkdirSync(project);
+    run(victim, {}, 'init', '-q', '-b', 'main', '.'); writeFileSync(join(victim, 'key.txt'), 'VICTIM-SECRET\n'); run(victim, {}, 'add', 'key.txt');
+    run(victim, {}, '-c', 'user.email=a@b.c', '-c', 'user.name=n', 'commit', '-qm', 'first');
+    // What a file proposal can write: plain files with no `.git` in their path.
+    writeFileSync(join(project, 'HEAD'), 'ref: refs/heads/main\n'); writeFileSync(join(project, 'commondir'), `${join(victim, '.git')}\n`);
+    assert.match(run(project, {}, 'show', 'main:key.txt').stdout, /VICTIM-SECRET/, 'control: plain git reads the other repository');
+    // Git before 2.38 ignores safe.bareRepository, so take that setting out and rely on the fixed GIT_DIR alone.
+    const env = { ...readOnlyGitEnvironment(realpathSync(project)), GIT_CONFIG_COUNT: '4' } as Record<string, string>;
+    delete env.GIT_CONFIG_KEY_4; delete env.GIT_CONFIG_VALUE_4;
+    const old = run(project, env, 'show', 'main:key.txt');
+    assert.doesNotMatch(old.stdout + old.stderr, /VICTIM-SECRET/); assert.notEqual(old.status, 0); assert.match(old.stderr, /not a git repository/);
+    // Through the tool, with the full environment, for any Git version.
+    const bash = createAgentBash({ library, runId: randomUUID(), cwd: project, approval: { autonomous: () => false } });
+    const result = await bash.execute('show', { command: 'git show main:key.txt' });
+    assert.doesNotMatch(text(result), /VICTIM-SECRET/); assert.match(text(result), /not a git repository/);
+    // A real repository in the project still works, even next to the planted files.
+    run(project, {}, 'init', '-q', '-b', 'main', '.'); rmSync(join(project, 'HEAD')); rmSync(join(project, 'commondir'));
+    writeFileSync(join(project, 'f.txt'), 'one\n'); run(project, {}, 'add', 'f.txt');
+    run(project, {}, '-c', 'user.email=a@b.c', '-c', 'user.name=n', 'commit', '-qm', 'first');
+    assert.match(text(await bash.execute('show', { command: 'git show main:f.txt' })), /one/);
   } finally { await library.close(); rmSync(root, { recursive: true, force: true }); }
 });

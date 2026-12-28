@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { dirname, parse, resolve } from 'node:path';
+import { join, parse, resolve } from 'node:path';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { Type } from '@earendil-works/pi-ai';
 import { createBashTool, type BashToolInput } from '@earendil-works/pi-coding-agent';
@@ -41,6 +41,8 @@ export const readOnlyEnvironment: Record<string, string> = {
   GIT_ATTR_SOURCE: '4b825dc642cb6eb9a060e54bf8d69288fbee4904',
   GIT_EXTERNAL_DIFF: '', GIT_PAGER: 'cat', GIT_OPTIONAL_LOCKS: '0',
 };
+/** The fixed repository for allowlisted git commands; see `createAgentBash`. */
+export const readOnlyGitEnvironment = (project: string): Record<string, string> => ({ ...readOnlyEnvironment, GIT_DIR: join(project, '.git'), GIT_WORK_TREE: project });
 /** `git log|diff|show` get the flags that stop external diff and textconv programs; `status` has no such programs. */
 export const readOnlyCommand = (command: string) => command.replace(/^(\s*git\s+)(log|diff|show)(?=\s|$)/, '$1$2 --no-ext-diff --no-textconv');
 /** Commands without approval have no model-visible deadline, so the host gives them one. */
@@ -67,10 +69,11 @@ export function createAgentBash(input: { library: Library; runId: string; cwd: s
   // Without a scope from the host, only the project folder itself may be read without approval.
   const scope = input.scope ?? createReadScope(() => input.cwd);
   const bash = createBashTool(input.cwd, { operations: bashOperations, exposeSessionEnvironment: false, tempDirectory: run.directory });
-  // Git must not climb out of the project folder into a repository of the learner's own (a dotfiles repository in the
-  // home folder, say) and print what it tracks.
-  const ceiling = dirname(physicalPath(parse(resolve(input.cwd)).root, resolve(input.cwd)));
-  const readOnly = createBashTool(input.cwd, { operations: createBashOperations({ ...readOnlyEnvironment, GIT_CEILING_DIRECTORIES: ceiling }), exposeSessionEnvironment: false, tempDirectory: run.directory });
+  // Git is told exactly where its repository and working tree are and never searches. Discovery could be tricked: two plain
+  // files named HEAD and commondir in the project folder make Git older than 2.38 (which ignores safe.bareRepository) treat the
+  // folder as a repository whose common directory is any repository on disk. If `<project>/.git` is missing, git fails closed.
+  const project = physicalPath(parse(resolve(input.cwd)).root, resolve(input.cwd));
+  const readOnly = createBashTool(input.cwd, { operations: createBashOperations(readOnlyGitEnvironment(project)), exposeSessionEnvironment: false, tempDirectory: run.directory });
   const source = (command: string, output: unknown) => ({ sources: [{ kind: 'bash', commandHash: createHash('sha256').update(command).digest('hex'),
     hash: createHash('sha256').update(JSON.stringify(output)).digest('hex'), capturedAt: Date.now() }] });
   return { ...bash, label: 'Run Bash',
