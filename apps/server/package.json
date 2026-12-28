@@ -7,6 +7,7 @@
     "dev": "tsx watch ../../scripts/server.mjs development",
     "build": "tsc -p tsconfig.build.json && node ../../scripts/copy-prompts.mjs",
     "check": "tsc --noEmit",
+    "bench": "tsx src/agents/run-store.bench.ts",
     "test": "tsx --import ./src/logging/test-support.ts --test --test-timeout=15000 \"src/**/*.test.ts\""
   },
   "dependencies": {
