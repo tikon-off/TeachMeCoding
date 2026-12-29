@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { isStaleWrite, notice, NoticeError, type NoticeValue, type UiNotice } from '@/i18n/notice'
 import { applyAgentEvent, applyPromptQueue, type AgentDisplayPart } from '@remind-me-how-to-code/contracts'
 import type { ActionProposal, AgentRun, AssessmentDraft as SavedAssessmentDraft, CodeExecution, LearningConclusion, LessonProposalApplication, ProjectEntry, ProjectFile, ProposalRejection, QuestionAnswer, QuestionRound, RequirementState, ResearchDossier, ResearchRef, ResearchSaveResult, RunEvent, RunEvents, RunSubmission, SessionDetail, SpaceSummary, UnitDetail, WorkStatus, Workspace } from '@remind-me-how-to-code/contracts'
-import { access, api, streamRun, ApiError } from '@/lib/api'
+import { api, authorizedFetch, streamRun, ApiError } from '@/lib/api'
 import type { AppModel, RequirementDraft } from './context'
 import { activeSession, availableUnitIds, canAccessView, fileLanguage, needsLearning, nextUnit, sessionScope, sessionUnitId } from './selectors'
 import { assessmentNeedsRefresh, lessonProposalStale, lessonView, mergeProposals, mergeUnitDetail, pendingDecision } from './lesson-proposals'
@@ -659,10 +659,7 @@ export function usePersistentModel(): AppModel {
     return result.document
   }
   const exportResearch = async (space: string, ref: ResearchRef) => {
-    const path = `/api/spaces/${space}/research/${ref.id}/${ref.revision}?format=markdown`
-    const fetchMarkdown = async (refresh = false) => fetch(path, { headers: { 'X-RMHTC-Token': await access(refresh) } })
-    let response = await fetchMarkdown()
-    if (response.status === 401) response = await fetchMarkdown(true)
+    const response = await authorizedFetch(`/spaces/${space}/research/${ref.id}/${ref.revision}?format=markdown`)
     if (!response.ok) {
       const result = await response.json().catch(() => ({})) as { code?: string; params?: Record<string, string> }
       throw new ApiError(response.status, result, notice('common', 'errors.exportResearch'))
