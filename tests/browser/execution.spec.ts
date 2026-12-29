@@ -151,6 +151,6 @@ test('editor caret at the start of a line is not hidden under the line numbers',
   await editor.press('ControlOrMeta+Home');
   const ide = page.getByRole('region', { name: 'IDE and terminal', exact: true });
   const gutter = await ide.locator('.cm-gutters').boundingBox();
-  const caret = await ide.locator('.cm-cursor').boundingBox();
-  expect(caret!.x).toBeGreaterThanOrEqual(gutter!.x + gutter!.width);
+  await expect.poll(async () => (await ide.locator('.cm-cursor').boundingBox())!.y).toBeLessThan(gutter!.y + 40);
+  expect((await ide.locator('.cm-cursor').boundingBox())!.x).toBeGreaterThanOrEqual(gutter!.x + gutter!.width);
 });
