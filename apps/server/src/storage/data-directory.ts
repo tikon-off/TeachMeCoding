@@ -11,11 +11,18 @@ const requestRetentionMs = 7 * 24 * 60 * 60 * 1000;
 
 const inUse = 'Data directory is already in use. Stop the other instance or choose another RMHTC_DATA_DIR.';
 
-// Before the rename the default folder was ~/.teach-me-coding. Remove this and legacyDataDirectory in the release after
-// the deprecated TMC_* variables are removed.
-function legacyDataDirectory(oldPath: string, newPath: string, warn: (line: string) => void): string {
-  if (lstatSync(oldPath, { throwIfNoEntry: false }) === undefined) return newPath;
-  if (lstatSync(newPath, { throwIfNoEntry: false }) !== undefined) {
+const legacyName = '.teach-me-coding', currentName = '.remind-me-how-to-code';
+const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+const absolute = (root: string) => {
+  if (!isAbsolute(root)) throw new Error('RMHTC_DATA_DIR must be an absolute path. Keep learning data outside the source checkout.');
+  return root;
+};
+
+// Before the rename the default folder was ~/.teach-me-coding. Remove the move and the fallback below in the release
+// after the deprecated TMC_* variables are removed.
+function moveLegacyDataDirectory(oldPath: string, newPath: string, warn: (line: string) => void): string {
+  if (!exists(oldPath)) return newPath;
+  if (exists(newPath)) {
     warn(`Both ${newPath} and ${oldPath} exist. Using ${newPath}; ${oldPath} is left untouched and can be removed once you no longer need it.`);
     return newPath;
   }
@@ -25,7 +32,12 @@ function legacyDataDirectory(oldPath: string, newPath: string, warn: (line: stri
   if (lockInfo && !lockInfo.isFile()) return oldPath; // opening it reports the unusual file
   let lock: Database.Database;
   try { lock = new Database(join(oldPath, 'app.lock'), { timeout: 0 }); }
-  catch (error) { return keepOld(oldPath, newPath, warn, error); }
+  catch (error) {
+    // Another instance may have moved the folder between the check above and this open. The data is then in the
+    // new folder; going back to the old path would create an empty folder there and split the data.
+    if (!exists(oldPath)) return newPath;
+    return keepOld(oldPath, newPath, warn, error);
+  }
   try {
     try { lock.exec('BEGIN EXCLUSIVE'); } catch { throw new Error(inUse); }
     try { renameSync(oldPath, newPath); }
@@ -40,12 +52,20 @@ function keepOld(oldPath: string, newPath: string, warn: (line: string) => void,
   return oldPath;
 }
 
-export function dataDirectory(environment: NodeJS.ProcessEnv = process.env, options: { home?: string; warn?: (line: string) => void } = {}) {
+/** Where the data lives, without changing anything on disk. Until the first server start has moved it, the old folder counts. */
+export function dataDirectory(environment: NodeJS.ProcessEnv = process.env, home = homedir()) {
   const configured = environment.RMHTC_DATA_DIR;
+  if (configured !== undefined) return absolute(configured);
+  const current = join(home, currentName), legacy = join(home, legacyName);
+  return !exists(current) && exists(legacy) ? legacy : current;
+}
+
+/** Server startup only: moves the old default folder to the new path when needed, then returns the data directory. */
+export function prepareDataDirectory(environment: NodeJS.ProcessEnv = process.env, options: { home?: string; warn?: (line: string) => void } = {}) {
+  const configured = environment.RMHTC_DATA_DIR;
+  if (configured !== undefined) return absolute(configured);
   const home = options.home ?? homedir();
-  const root = configured ?? legacyDataDirectory(join(home, '.teach-me-coding'), join(home, '.remind-me-how-to-code'), options.warn ?? console.warn);
-  if (!isAbsolute(root)) throw new Error('RMHTC_DATA_DIR must be an absolute path. Keep learning data outside the source checkout.');
-  return root;
+  return moveLegacyDataDirectory(join(home, legacyName), join(home, currentName), options.warn ?? console.warn);
 }
 
 export function openDataDirectory(directory: string) {

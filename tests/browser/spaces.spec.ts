@@ -46,6 +46,8 @@ test('startup header actions share ghost styling, keyboard focus and mobile touc
     expect(target.height).toBe(44);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // The product name is long; at the narrowest tested width the header must still show it on one line.
+  expect((await page.locator('header').getByText('Remind Me How To Code', { exact: true }).boundingBox())!.height).toBeLessThan(30);
   const theme = page.getByRole('button', { name: 'Switch to light theme', exact: true });
   const themeBox = (await theme.boundingBox())!;
   // Click outside the visible 32px button but inside its expanded touch target.

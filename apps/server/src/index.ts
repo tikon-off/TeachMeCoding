@@ -3,7 +3,7 @@ import { legacyEnvironmentWarnings, removedHostWarning, startupEnvironment } fro
 import { listenHost, serverConfig } from './config/server.js';
 import { createApp } from './http/app.js';
 import { createLocalAccess, terminalUpgradeGate } from './http/local-access.js';
-import { dataDirectory, openDataDirectory } from './storage/data-directory.js';
+import { openDataDirectory, prepareDataDirectory } from './storage/data-directory.js';
 import { Learning } from './modules/learning.js';
 import { Projects } from './modules/projects.js';
 import { FileCredentialStore } from './models/credentials.js';
@@ -28,7 +28,7 @@ try {
   configureLogger(parseLogLevel(environment.RMHTC_LOG_LEVEL));
   const config = serverConfig(environment);
   const { port } = config;
-  const data = openDataDirectory(dataDirectory(environment));
+  const data = openDataDirectory(prepareDataDirectory(environment));
   const access = createLocalAccess(config);
   const credentials = new FileCredentialStore(join(data.root, 'credentials.json'));
   let models: ModelService | null = null;

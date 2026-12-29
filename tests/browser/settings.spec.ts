@@ -591,8 +591,6 @@ for (const system of ['light', 'dark'] as const) {
     await expect(home).toHaveValue('Keep the unsent learning requirement when switching theme');
     await expect(page.locator('header')).toHaveCount(1);
     expect(await page.locator('header').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    // The product name is long; at the narrowest tested width it must still sit on one line.
-    expect((await page.locator('header').getByText('Remind Me How To Code', { exact: true }).boundingBox())!.height).toBeLessThan(30);
     for (const name of [selectedLabel, 'Application settings', 'Learning spaces']) {
       const bounds = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
       expect(bounds.x).toBeGreaterThanOrEqual(0);

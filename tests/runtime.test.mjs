@@ -123,7 +123,7 @@ for (const { legacyHost, previewOrigin, release } of [
   { previewOrigin: 'http://127.0.0.1:15372' },
   { release: true },
 ]) test(`production loopback${legacyHost ? ` with ignored HOST=${legacyHost}` : ''}${previewOrigin ? ' with preview' : ''}${release ? ' release archive' : ''} startup, static routing, HTTP and upgrade boundaries from an unrelated cwd`, { timeout: release ? 180000 : 15000 }, async () => {
-  const cwd = await mkdtemp(join(tmpdir(), 'remind-me-how-to-code-start-'));
+  const cwd = await mkdtemp(join(tmpdir(), 'rmhtc-start-'));
   const syntheticSecret = 'server-only-credential-sentinel';
   let entry = fileURLToPath(new URL('../scripts/server.mjs', import.meta.url));
   if (release) {
@@ -136,6 +136,7 @@ for (const { legacyHost, previewOrigin, release } of [
       const checksum = createHash('sha256').update(await readFile(archive)).digest('hex');
       assert.equal(await readFile(join(output, 'SHA256SUMS'), 'utf8'), `${checksum}  ${filename}\n`);
       const contents = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' });
+      assert.match(contents, /\/CHANGELOG\.md\n/);
       assert.doesNotMatch(contents, /\/(?:node_modules|\.git|\.env|app\.db)(?:\/|\n)/);
       execFileSync('tar', ['-xzf', archive, '-C', cwd]);
       const bundle = join(cwd, directory);

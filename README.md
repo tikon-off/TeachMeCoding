@@ -167,7 +167,7 @@ This project began as a fork of [TeachMeCoding](https://github.com/liangxiao777/
 
 Copyright 2026 lxiao ([@liangxiao777](https://github.com/liangxiao777))
 
-Copyright 2026 The TeachMeCoding contributors: modifications.
+Copyright 2026 The Remind Me How To Code contributors: modifications.
 
 ## License
 

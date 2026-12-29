@@ -5,13 +5,13 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import Database from 'better-sqlite3';
-import { dataDirectory, openDataDirectory } from './data-directory.js';
+import { dataDirectory, openDataDirectory, prepareDataDirectory } from './data-directory.js';
 import { migrate, migrations, openDatabase } from './database.js';
 import { seedRun, streamedReply } from './test-support.js';
 
 test('data root configuration and instance lock are independent of source/cwd and close is idempotent', () => {
   const home = mkdtempSync(join(tmpdir(), 'rmhtc-home-'));
-  try { assert.equal(dataDirectory({}, { home }), join(home, '.remind-me-how-to-code')); } finally { rmSync(home, { recursive: true, force: true }); }
+  try { assert.equal(dataDirectory({}, home), join(home, '.remind-me-how-to-code')); } finally { rmSync(home, { recursive: true, force: true }); }
   assert.equal(dataDirectory({ RMHTC_DATA_DIR: '/tmp/rmhtc-test' }), '/tmp/rmhtc-test');
   assert.throws(() => dataDirectory({ RMHTC_DATA_DIR: './relative' }), /absolute/);
   assert.throws(() => dataDirectory({ RMHTC_DATA_DIR: '' }), /absolute/);
@@ -110,7 +110,7 @@ test('the old default data folder is moved with one rename when the new one does
   old.db.prepare("INSERT INTO spaces VALUES ('kept','kept space',1)").run();
   old.close();
   writeFileSync(join(oldPath, 'credentials.json'), '{"synthetic":true}');
-  assert.equal(dataDirectory({}, { home, warn: (line) => warnings.push(line) }), newPath);
+  assert.equal(prepareDataDirectory({}, { home, warn: (line) => warnings.push(line) }), newPath);
   assert.equal(existsSync(oldPath), false);
   assert.equal(readFileSync(join(newPath, 'credentials.json'), 'utf8'), '{"synthetic":true}');
   assert.equal(warnings.length, 1);
@@ -121,14 +121,14 @@ test('the old default data folder is moved with one rename when the new one does
 
 test('nothing is moved when there is no old folder, when both exist, or when a data directory variable is set', () => {
   withHome((home, oldPath, newPath, warnings) => {
-    assert.equal(dataDirectory({}, { home, warn: (line) => warnings.push(line) }), newPath);
+    assert.equal(prepareDataDirectory({}, { home, warn: (line) => warnings.push(line) }), newPath);
     assert.deepEqual(warnings, []);
     assert.equal(existsSync(newPath), false);
   });
   withHome((home, oldPath, newPath, warnings) => {
     mkdirSync(oldPath); mkdirSync(newPath);
     writeFileSync(join(oldPath, 'marker'), 'old'); writeFileSync(join(newPath, 'marker'), 'new');
-    assert.equal(dataDirectory({}, { home, warn: (line) => warnings.push(line) }), newPath);
+    assert.equal(prepareDataDirectory({}, { home, warn: (line) => warnings.push(line) }), newPath);
     assert.equal(warnings.length, 1);
     assert.ok(warnings[0]!.includes(oldPath) && warnings[0]!.includes(newPath) && /untouched/.test(warnings[0]!));
     assert.equal(readFileSync(join(oldPath, 'marker'), 'utf8'), 'old');
@@ -137,7 +137,7 @@ test('nothing is moved when there is no old folder, when both exist, or when a d
   withHome((home, oldPath, newPath, warnings) => {
     mkdirSync(oldPath);
     const configured = join(home, 'chosen');
-    assert.equal(dataDirectory({ RMHTC_DATA_DIR: configured }, { home, warn: (line) => warnings.push(line) }), configured);
+    assert.equal(prepareDataDirectory({ RMHTC_DATA_DIR: configured }, { home, warn: (line) => warnings.push(line) }), configured);
     assert.deepEqual(warnings, []);
     assert.equal(existsSync(oldPath), true);
     assert.equal(existsSync(newPath), false);
@@ -147,7 +147,7 @@ test('nothing is moved when there is no old folder, when both exist, or when a d
 test('an old folder used by a running instance is not moved', () => withHome((home, oldPath, newPath, warnings) => {
   const running = openDataDirectory(oldPath);
   try {
-    assert.throws(() => dataDirectory({}, { home, warn: (line) => warnings.push(line) }), /Data directory is already in use/);
+    assert.throws(() => prepareDataDirectory({}, { home, warn: (line) => warnings.push(line) }), /Data directory is already in use/);
     assert.equal(existsSync(oldPath), true);
     assert.equal(existsSync(newPath), false);
     assert.deepEqual(warnings, []);
@@ -158,10 +158,23 @@ test('when the rename fails the old folder keeps being used and both paths are n
   mkdirSync(oldPath);
   writeFileSync(join(oldPath, 'marker'), 'old');
   chmodSync(home, 0o500); // the folder entry cannot be renamed inside a read-only parent
-  assert.equal(dataDirectory({}, { home, warn: (line) => warnings.push(line) }), oldPath);
+  assert.equal(prepareDataDirectory({}, { home, warn: (line) => warnings.push(line) }), oldPath);
   chmodSync(home, 0o700);
   assert.equal(warnings.length, 1);
   assert.ok(warnings[0]!.includes(oldPath) && warnings[0]!.includes(newPath));
   assert.equal(readFileSync(join(oldPath, 'marker'), 'utf8'), 'old');
   assert.equal(existsSync(newPath), false);
 }));
+
+test('resolving the data directory never moves anything and finds the old folder until the server has moved it', () => {
+  withHome((home, oldPath, newPath) => {
+    mkdirSync(oldPath);
+    assert.equal(dataDirectory({}, home), oldPath);
+    assert.equal(existsSync(oldPath), true);
+    assert.equal(existsSync(newPath), false);
+    mkdirSync(newPath);
+    assert.equal(dataDirectory({}, home), newPath);
+    assert.equal(dataDirectory({ RMHTC_DATA_DIR: join(home, 'chosen') }, home), join(home, 'chosen'));
+    assert.throws(() => dataDirectory({ RMHTC_DATA_DIR: 'relative' }, home), /absolute/);
+  });
+});
