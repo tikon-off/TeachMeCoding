@@ -190,6 +190,22 @@ test('ambiguous, missing and invalid CLI acquisitions leave no installed files',
   } finally { await skills.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a skill installed with enabled false stays out of every prompt until it is enabled', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-disabled-')), db = openDatabase(':memory:');
+  const source = makeSkill(join(root, 'source')), skills = new SkillService(db, join(root, 'app'));
+  try {
+    const item = (await skills.install({ source, enabled: false })).skills[0]!;
+    assert.equal(item.enabled, false); assert.equal(skills.settings().configuration.disabled.length, 1);
+    assert.equal(skills.snapshot('Explain a loop').prompt, '', 'a disabled skill adds nothing to the prompt');
+    assert.deepEqual(skills.details(item.filePath).files, ['reference/examples.md', 'scripts/example.sh', 'SKILL.md'], 'it can still be read');
+    skills.save({ ...skills.settings().configuration, disabled: [] });
+    assert.equal(skills.settings().skills[0]!.enabled, true); assert.match(skills.snapshot('Explain a loop').prompt, /reviewing-loops/);
+    skills.remove({ filePath: item.filePath });
+    assert.deepEqual(skills.settings().configuration.disabled, [], 'removing clears the disabled entry');
+    assert.equal((await skills.install({ source })).skills[0]!.enabled, true, 'enabled stays the default');
+  } finally { await skills.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a skill source with symbolic links is refused and the linked files are never copied', async () => {
   const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-links-')), db = openDatabase(':memory:');
   const secret = join(root, 'credentials.json'); writeFileSync(secret, '{"synthetic":"SECRET-API-KEY-123"}');

@@ -9,9 +9,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 
-export function SkillDetailsDialog({ filePath, checkInitially, finalFocus, onClose, onUpdated }: {
+export function SkillDetailsDialog({ filePath, checkInitially, finalFocus, onClose, onUpdated, onEnable }: {
   filePath: string; checkInitially: boolean; finalFocus: () => HTMLElement | null;
   onClose: () => void; onUpdated: () => Promise<void>
+  /** Given right after installing a skill that is still off: the dialog then offers to enable it. */
+  onEnable?: () => Promise<void>
 }) {
   const { t } = useTranslation('settings')
   const entryFile = filePath.split(/[\\/]/).at(-1) ?? 'SKILL.md'
@@ -20,6 +22,7 @@ export function SkillDetailsDialog({ filePath, checkInitially, finalFocus, onClo
   const [content, setContent] = useState('')
   const [error, setError] = useState<Error | UiNotice | null>(null)
   const [busy, setBusy] = useState(false)
+  const [enabling, setEnabling] = useState(false)
   const [loadingFile, setLoadingFile] = useState(false)
   const [update, setUpdate] = useState<SkillUpdate | null>(null)
   const selection = useRef(0)
@@ -56,10 +59,11 @@ export function SkillDetailsDialog({ filePath, checkInitially, finalFocus, onClo
     } catch (error) { if (current === selection.current) setError(error instanceof Error ? error : notice('settings', 'errors.previewSkill')) }
     finally { if (current === selection.current) setLoadingFile(false) }
   }
-  return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}><DialogContent finalFocus={finalFocus} showCloseButton={!busy}
+  return <Dialog open onOpenChange={(open) => { if (!open && !busy && !enabling) onClose() }}><DialogContent finalFocus={finalFocus} showCloseButton={!busy && !enabling}
     className="flex max-h-[85dvh] flex-col sm:max-w-3xl">
     <DialogHeader className="pr-6"><DialogTitle className="break-all">{details?.name ?? t('skillDetails.title')}</DialogTitle>
       <DialogDescription className="break-all">{details?.installation?.source ?? t('skillDetails.local')}</DialogDescription></DialogHeader>
+    {onEnable && <p className="text-sm text-muted-foreground">{t('skillDetails.disabledNotice')}</p>}
     {error && <Alert variant="destructive"><AlertDescription>{formatNotice(error)}{!details && <Button variant="outline" size="sm" onClick={() => void load()}>{t('actions.retry')}</Button>}</AlertDescription></Alert>}
     {busy && <div role="status" className="flex items-center gap-2 text-sm"><Spinner />{update ? t('skillDetails.updating') : t('skillDetails.checking')}</div>}
     {update && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
@@ -81,6 +85,10 @@ export function SkillDetailsDialog({ filePath, checkInitially, finalFocus, onClo
         <pre aria-label={t('skillDetails.content')} className="min-h-32 min-w-0 overflow-y-auto rounded-lg border bg-muted/30 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere">{content}</pre>}
     </> : !error && <div role="status" className="flex items-center gap-2"><Spinner />{t('skillDetails.loading')}</div>}
     <DialogFooter className="mt-auto shrink-0">{details?.installation && <Button variant="outline" disabled={busy} onClick={() => void check()}>{t('skills.checkUpdates')}</Button>}
-      <Button variant="outline" disabled={busy} onClick={onClose}>{t('actions.close')}</Button></DialogFooter>
+      <Button variant="outline" disabled={busy || enabling} onClick={onClose}>{t('actions.close')}</Button>
+      {onEnable && <Button disabled={busy || enabling || !details} onClick={() => {
+        setEnabling(true); setError(null)
+        void onEnable().catch((error) => { setError(error instanceof Error ? error : notice('settings', 'errors.actionFailed')); setEnabling(false) })
+      }}>{enabling && <Spinner />}{t('skillDetails.enable')}</Button>}</DialogFooter>
   </DialogContent></Dialog>
 }

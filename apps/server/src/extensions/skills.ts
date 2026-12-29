@@ -69,9 +69,10 @@ export class SkillService {
     catch { throw new BusinessError(422, { code: 'SKILL_TEXT_PREVIEW_UNSUPPORTED' }); }
   }
   async install(raw: unknown) {
-    const { source, skill } = skillInstallSchema.parse(raw);
+    const { source, skill, enabled = true } = skillInstallSchema.parse(raw);
     const filePath = await this.library.install(source, skill, () => this.reload().skills.map((skill) => skill.name));
-    return this.save({ ...this.configuration, disabled: this.configuration.disabled.filter((path) => path !== filePath),
+    const others = this.configuration.disabled.filter((path) => path !== filePath);
+    return this.save({ ...this.configuration, disabled: enabled ? others : [...others, filePath],
       excluded: this.configuration.excluded.filter((path) => path !== filePath) });
   }
   local(raw: unknown) {

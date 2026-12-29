@@ -167,11 +167,11 @@ Add MCP servers in **Settings → MCP**, either through the form or by pasting J
 
 Manage skills in **Settings → Skills**:
 
-- **Skill marketplace**: browse the All Time, Trending, and Hot leaderboards on [skills.sh](https://skills.sh), or search all skills.
+- **Skill marketplace**: browse the All Time, Trending, and Hot leaderboards on [skills.sh](https://skills.sh), or search all skills. A skill from the marketplace is installed switched off and its details open at once, so you can read `SKILL.md` and the file list before pressing **Enable skill**.
 - **Install from link**: supports skills.sh skill pages, HTTPS repositories or publishing sites, and `owner/repo` shorthand. Specify the skill name when a source contains multiple skills.
 - **Import local directory**: reference a local skill directory or a single Markdown file (using an absolute path or a path starting with `~/`).
 - **Installed**: view details, enable or disable, check for updates, and uninstall.
 
-Installation uses a pinned version of the [Skills CLI](https://github.com/vercel-labs/skills) to fetch files in a separate temporary directory, without passing through model credentials, SSH agent access, or Git configuration. Files are validated before being placed in `skills/` in the data directory. Installation does not run scripts in the package or install dependencies, but fetching still runs with local account permissions. Local modifications detected during an update check are not overwritten. Removing a local reference only hides the skill; it does not delete the original files.
+Installation uses a pinned version of the [Skills CLI](https://github.com/vercel-labs/skills) to fetch files in a separate temporary directory, without passing through model credentials, SSH agent access, or Git configuration. Files are validated before being placed in `skills/` in the data directory; a skill source that contains a symbolic link is refused. Installation does not run scripts in the package or install dependencies, but fetching still runs with local account permissions. Local modifications detected during an update check are not overwritten. Removing a local reference only hides the skill; it does not delete the original files.
 
 Enabled skills are listed by name and description in the system prompt, and the model uses the `read` tool to read their full content when needed. Skills declaring `disable-model-invocation: true` are not listed automatically. Any enabled skill can be invoked explicitly by starting a message with `/skill:name your request`. Skill changes apply to runs started afterward.

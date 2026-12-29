@@ -281,6 +281,8 @@
     "file": "Skill file",
     "loadingFile": "Loading file…",
     "content": "Skill file content",
-    "loading": "Loading skill…"
+    "loading": "Loading skill…",
+    "disabledNotice": "This skill is installed but off. Read it, then enable it.",
+    "enable": "Enable skill"
   }
 }

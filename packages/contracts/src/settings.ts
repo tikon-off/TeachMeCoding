@@ -148,6 +148,8 @@ export const skillConfigurationSchema = z.object({
 export type SkillConfiguration = z.infer<typeof skillConfigurationSchema>;
 export const skillInstallSchema = z.object({ source: z.string().trim().min(1),
   skill: z.string().trim().min(1).refine((name) => !name.startsWith('-'), 'A skill name cannot be a command option.').optional(),
+  /** Defaults to true. The skill market installs with false so the learner reads the skill before turning it on. */
+  enabled: z.boolean().optional(),
 }).strict();
 export const skillPathSchema = z.object({ filePath: z.string().min(1) }).strict();
 export const skillLocalSchema = z.object({ path: z.string().trim().min(1) }).strict();

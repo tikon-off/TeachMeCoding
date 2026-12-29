@@ -35,7 +35,7 @@ export function SkillsSettingsForm({ active }: { active: boolean }) {
   const [source, setSource] = useState('')
   const [skillName, setSkillName] = useState('')
   const [editorError, setEditorError] = useState<Error | UiNotice | null>(null)
-  const [details, setDetails] = useState<{ skill: InstalledSkill; check: boolean } | null>(null)
+  const [details, setDetails] = useState<{ skill: InstalledSkill; check: boolean; enable?: boolean } | null>(null)
   const [removing, setRemoving] = useState<InstalledSkill | null>(null)
   const revision = useRef(0)
   const addButton = useRef<HTMLButtonElement | null>(null)
@@ -51,12 +51,19 @@ export function SkillsSettingsForm({ active }: { active: boolean }) {
   useEffect(() => { if (active) void load() }, [active])
   const write = async (path: string, input: unknown) => {
     revision.current++; setBusy(true); setError(null)
-    try { setSettings(await api<SkillSettings>(path, input)) }
+    try { const next = await api<SkillSettings>(path, input); setSettings(next); return next }
     finally { revision.current++; setBusy(false) }
   }
   const install = async (skill: CatalogSkill) => {
     setInstalling(skill.id)
-    try { await write('/settings/skills/install', { source: skill.source, skill: skill.skillId }); return null }
+    // A market skill is installed switched off; the learner reads it in the details dialog and enables it there.
+    const known = new Set(settings?.skills.map((item) => item.filePath))
+    try {
+      const next = await write('/settings/skills/install', { source: skill.source, skill: skill.skillId, enabled: false })
+      const added = next.skills.find((item) => !known.has(item.filePath))
+      if (added) setDetails({ skill: added, check: false, enable: true })
+      return null
+    }
     catch (error) { return message(error) }
     finally { setInstalling(null) }
   }
@@ -131,7 +138,11 @@ export function SkillsSettingsForm({ active }: { active: boolean }) {
           <Button type="submit" form="skill-source" disabled={busy || !source.trim()}>{busy && <Spinner />}{editor === 'link' ? t('skills.install') : t('skills.addDirectory')}</Button></DialogFooter>
       </DialogContent></Dialog>}
       {details && <SkillDetailsDialog filePath={details.skill.filePath} checkInitially={details.check} finalFocus={restoreFocus}
-        onClose={() => setDetails(null)} onUpdated={load} />}
+        onClose={() => setDetails(null)} onUpdated={load}
+        onEnable={details.enable ? async () => {
+          await write('/settings/skills', { ...settings!.configuration, disabled: settings!.configuration.disabled.filter((path) => path !== details.skill.filePath) })
+          setDetails(null)
+        } : undefined} />}
       {removing && <Dialog open onOpenChange={(open) => { if (!open && !busy) setRemoving(null) }}><DialogContent showCloseButton={!busy} finalFocus={restoreFocus}>
         <DialogHeader><DialogTitle>{removing.installation ? t('skills.uninstallTitle', { name: removing.name }) : t('skills.removeTitle', { name: removing.name })}</DialogTitle>
           <DialogDescription>{removing.installation ? t('skills.uninstallDescription') : t('skills.removeDescription')}</DialogDescription></DialogHeader>
