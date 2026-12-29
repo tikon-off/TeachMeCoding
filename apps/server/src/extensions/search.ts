@@ -96,7 +96,9 @@ export class SearchService {
     const { [id]: _removed, ...otherKeys } = this.configuration.apiKeys;
     const apiKeys = input.apiKey === null ? otherKeys : { ...this.configuration.apiKeys, ...(input.apiKey ? { [id]: input.apiKey } : {}) };
     const changedOptions = input.model !== undefined || input.region !== undefined;
-    const next = configurationSchema.parse({ ...this.configuration, enabled: input.enabled ?? this.configuration.enabled, provider: id,
+    // Removing a key never changes the selected provider, so a stale page cannot flip the selection back.
+    const next = configurationSchema.parse({ ...this.configuration, enabled: input.enabled ?? this.configuration.enabled,
+      provider: input.apiKey === null ? this.configuration.provider : id,
       apiKeys,
       ...(changedOptions ? { providerOptions: { ...this.configuration.providerOptions,
         [id]: { ...this.configuration.providerOptions?.[id], ...(input.model !== undefined ? { model: input.model } : {}),
@@ -106,8 +108,10 @@ export class SearchService {
     rmSync(temporary, { force: true });
     writeFileSync(temporary, JSON.stringify(next, null, 2), { mode: 0o600, flag: 'wx' });
     renameSync(temporary, this.path);
+    const removedKey = input.apiKey === null && this.configuration.apiKeys[id] !== undefined;
     this.configuration = next;
-    if (!next.enabled) { this.agentCalls.abort(); this.agentCalls = new AbortController(); }
+    // Disabling search, or deleting a saved key, also stops Agent searches that are already running.
+    if (!next.enabled || removedKey) { this.agentCalls.abort(); this.agentCalls = new AbortController(); }
     return this.settings();
   }
   private run(provider: Provider, key: string | undefined, configuration: Configuration, raw: unknown, signal?: AbortSignal) {
@@ -155,6 +159,8 @@ export class SearchService {
         count: Type.Optional(Type.Integer({ minimum: 1, maximum: 10, default: 5 })) }, { additionalProperties: false }),
       execute: async (_id, args, signal) => {
         if (!this.configuration.enabled) throw new BusinessError(422, { code: 'SEARCH_DISABLED' });
+        // The tool keeps the key it was created with, unless that key has since been deleted.
+        if (provider.authentication === 'api_key' && !this.configuration.apiKeys[provider.id]) throw new BusinessError(422, { code: 'SEARCH_API_KEY_REQUIRED' });
         const result = await this.run(provider, key, configuration, args, AbortSignal.any([this.agentCalls.signal, ...(signal ? [signal] : [])]));
         const capturedAt = Date.now();
         return { content: [{ type: 'text', text: JSON.stringify(result) }], details: {

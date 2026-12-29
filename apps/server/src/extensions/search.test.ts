@@ -165,6 +165,51 @@ test('apiKey null deletes only the selected provider\'s saved key; empty or omit
   } finally { close(); }
 });
 
+test('removing a key stops a running Agent search and keeps a tool created earlier from sending the old key', async () => {
+  const sent: (string | null)[] = [];
+  let entered!: () => void;
+  const ready = new Promise<void>((resolve) => { entered = resolve; });
+  let hang = false;
+  const { service, close } = fixture(async (_url, options) => {
+    sent.push(new Headers(options?.headers).get('Authorization'));
+    if (!hang) return Response.json({ results: [] });
+    return new Promise<Response>((_resolve, reject) => { options?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }); entered(); });
+  });
+  try {
+    await service.save({ provider: 'tavily', apiKey: 'synthetic-old-key', enabled: true });
+    const tool = (await service.tools())[0]!;
+    await tool.execute('works', { query: 'docs' });
+    assert.deepEqual(sent, ['Bearer synthetic-old-key']);
+    // A running call is cancelled when its provider's key is deleted.
+    hang = true; const pending = tool.execute('running', { query: 'docs' }); await ready;
+    await service.save({ apiKey: null });
+    await assert.rejects(pending, { message: 'SEARCH_CANCELLED' });
+    // The tool that was created before the removal must not send the old key again.
+    hang = false; sent.length = 0;
+    await assert.rejects(tool.execute('after', { query: 'docs' }), { message: 'SEARCH_API_KEY_REQUIRED' });
+    assert.deepEqual(sent, [], 'no request may carry the deleted key');
+    // Saving a new key does not revive the old tool's frozen key; a new tool uses the new key.
+    await service.save({ apiKey: 'synthetic-new-key' });
+    await (await service.tools())[0]!.execute('new', { query: 'docs' });
+    assert.deepEqual(sent, ['Bearer synthetic-new-key']);
+  } finally { close(); }
+});
+
+test('removing a key never changes the selected provider, even when another provider is named', async () => {
+  const { service, path, close } = fixture();
+  try {
+    await service.save({ provider: 'brave', apiKey: 'synthetic-brave-secret' });
+    await service.save({ provider: 'tavily', apiKey: 'synthetic-tavily-secret' });
+    await service.save({ provider: 'brave' });
+    // A stale page names Tavily while Brave is selected: only Tavily's key goes, and the selection stays on Brave.
+    const settings = await service.save({ provider: 'tavily', apiKey: null });
+    assert.equal(settings.provider, 'brave');
+    assert.equal(settings.providers.find((entry) => entry.id === 'tavily')?.configured, null);
+    assert.equal(settings.providers.find((entry) => entry.id === 'brave')?.configured, 'saved');
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { enabled: false, provider: 'brave', apiKeys: { brave: 'synthetic-brave-secret' } });
+  } finally { close(); }
+});
+
 test('search defaults off, keeps provider-specific credentials, and writes a private recoverable configuration', async () => {
   const { service, root, path, close } = fixture();
   try {
