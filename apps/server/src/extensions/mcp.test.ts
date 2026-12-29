@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdtempSync, lstatSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, lstatSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -282,5 +282,38 @@ test('legacy environment references fail only their server, reject new reference
     assert.ok(result.content[0]?.type === 'text');
     assert.equal(JSON.parse(result.content[0].text).explicit, 'literal-replacement');
     assert.equal(service.settings().servers.find((server) => server.name === 'legacy')?.error, null);
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a stdio server starts in the default folder or an absolute one, and a relative working directory is refused', async () => {
+  const root = temporary(), path = join(root, 'mcp.json'), data = join(root, 'data'), project = join(root, 'project');
+  mkdirSync(data); mkdirSync(project);
+  const folder = async (service: McpService, name: string) => {
+    const tool = (await service.tools()).find((entry) => entry.name === mcpToolName(name, 'environment'))!;
+    const result = await tool.execute('cwd', {}); assert.ok(result.content[0]?.type === 'text');
+    return JSON.parse(result.content[0].text).cwd;
+  };
+  // The service gets the learner's home folder from the caller; the data folder is never a default.
+  const service = new McpService(path, { cwd: project });
+  try {
+    await service.saveServer({ name: 'plain', configuration: config });
+    assert.equal(await folder(service, 'plain'), project);
+    await service.saveServer({ name: 'explicit', configuration: { ...config, cwd: data } });
+    assert.equal(await folder(service, 'explicit'), data);
+    for (const cwd of ['relative', '../data', './data']) {
+      await assert.rejects(service.saveServer({ name: 'bad', configuration: { ...config, cwd } }), { message: 'MCP_CWD_INVALID' }, cwd);
+    }
+    assert.equal(service.settings().configuration.mcpServers.bad, undefined);
+    // A relative folder saved by an older version fails only that server and can be repaired.
+    await service.close();
+    writeFileSync(path, JSON.stringify({ mcpServers: { legacy: { ...config, cwd: 'old-relative' }, healthy: config } }));
+    const reopened = new McpService(path, { cwd: project });
+    try {
+      assert.equal((await reopened.tools()).length, 4);
+      assert.deepEqual(reopened.settings().servers.find((server) => server.name === 'legacy')!.error, { code: 'MCP_CWD_INVALID' });
+      await reopened.saveServer({ name: 'healthy', configuration: { ...config, timeout: 9 } }, 'healthy');
+      await reopened.saveServer({ name: 'legacy', configuration: { ...config, cwd: data } }, 'legacy');
+      assert.equal(await folder(reopened, 'legacy'), data);
+    } finally { await reopened.close(); }
   } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
 });

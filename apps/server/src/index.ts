@@ -10,6 +10,7 @@ import { FileCredentialStore } from './models/credentials.js';
 import { ModelService } from './models/service.js';
 import { TeachingRuntime } from './agents/runtime.js';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { Terminals } from './runtime/terminals.js';
 import { Actions } from './modules/actions.js';
 import { Executions } from './modules/executions.js';
@@ -36,7 +37,7 @@ try {
     await models.refresh();
   } catch (error) { log.warn('Model configuration is unavailable.', error); /* It must not block saved learning data. */ }
   let mcp: McpService | undefined, skills: SkillService | undefined, search: SearchService | undefined;
-  try { mcp = new McpService(join(data.root, 'mcp.json'), { cwd: data.root }); mcp.start(); }
+  try { mcp = new McpService(join(data.root, 'mcp.json'), { cwd: homedir() }); mcp.start(); }
   catch (error) { log.warn('MCP is unavailable.', error); /* Invalid MCP files remain untouched and their settings API reports unavailable. */ }
   try { skills = new SkillService(data.db, data.root); }
   catch (error) { log.warn('Skills are unavailable.', error); /* Preserve unreadable Skills configuration, rather than resetting it. */ }

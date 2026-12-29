@@ -165,7 +165,7 @@
     "advancedStdio": "Environment, directory, timeout",
     "advancedHttp": "Timeout",
     "directory": "Working directory",
-    "defaultDirectory": "Leave blank to use the default directory",
+    "defaultDirectory": "Leave blank to use your home folder. Otherwise an absolute path or ~/…",
     "timeout": "Request timeout (seconds)",
     "enable": "Enable server",
     "enableAfterAdding": "Enable after adding",

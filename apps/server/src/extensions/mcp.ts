@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { McpClient, StdioTransport, StreamableHttpTransport, toLlmContent, type McpTransport } from '@earendil-works/pi-mcp';
 import { Type } from '@earendil-works/pi-ai';
@@ -13,6 +13,8 @@ const mask = '••••••••';
 function hasEnvironmentReference(config: McpServerConfiguration) {
   return [...Object.values(config.env ?? {}), ...Object.values(config.headers ?? {})].some((value) => /\$\{[A-Za-z_][A-Za-z0-9_]*\}/.test(value));
 }
+/** A stdio server starts in an absolute folder or one under the learner's home; anything relative is refused. */
+const validWorkingDirectory = (cwd?: string) => cwd === undefined || cwd.startsWith('~/') || isAbsolute(cwd);
 type Connection = { config: McpServerConfiguration; status: McpSettings['servers'][number]; client: McpClient;
   tools: AgentTool[]; ready: Promise<void> };
 
@@ -38,7 +40,7 @@ export class McpService {
   private transport(config: McpServerConfiguration): McpTransport {
     if (this.options.transport) return this.options.transport(config);
     if (config.url) return new StreamableHttpTransport({ url: config.url, headers: config.headers });
-    const cwd = config.cwd?.startsWith('~/') ? resolve(homedir(), config.cwd.slice(2)) : resolve(this.options.cwd, config.cwd ?? '.');
+    const cwd = config.cwd?.startsWith('~/') ? resolve(homedir(), config.cwd.slice(2)) : config.cwd ?? this.options.cwd;
     return new StdioTransport({ command: config.command!, args: config.args, cwd, inheritEnv: false,
       env: { ...terminalEnvironment(process.env), ...config.env }, stderr: 'pipe' });
   }
@@ -53,6 +55,10 @@ export class McpService {
       if (config.enabled === false) continue;
       if (hasEnvironmentReference(config)) {
         connection.status.state = 'failed'; connection.status.error = { code: 'MCP_ENV_REFERENCE_UNSUPPORTED' };
+        continue;
+      }
+      if (!validWorkingDirectory(config.cwd)) {
+        connection.status.state = 'failed'; connection.status.error = { code: 'MCP_CWD_INVALID' };
         continue;
       }
       client.onClose(() => {
@@ -135,6 +141,7 @@ export class McpService {
       for (const [name, config] of Object.entries(parsed.mcpServers)) {
         const previous = this.configuration.mcpServers[name];
         this.restoreSecrets(config, previous);
+        if (!validWorkingDirectory(config.cwd) && config.cwd !== previous?.cwd) throw new BusinessError(400, { code: 'MCP_CWD_INVALID' });
         if (hasEnvironmentReference(config) && (JSON.stringify(config.env) !== JSON.stringify(previous?.env)
           || JSON.stringify(config.headers) !== JSON.stringify(previous?.headers))) {
           throw new BusinessError(400, { code: 'MCP_ENV_REFERENCE_UNSUPPORTED' });

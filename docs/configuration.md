@@ -147,7 +147,7 @@ Add MCP servers in **Settings → MCP**, either through the form or by pasting J
 | Field | Applies to | Description |
 | --- | --- | --- |
 | `command`, `args` | stdio | Executable name and arguments, not a shell command string |
-| `cwd` | stdio | Working directory; relative paths are resolved against the data directory |
+| `cwd` | stdio | Working directory; defaults to the learner's home folder. Use an absolute path or one starting with `~/`; other relative paths are refused |
 | `env` | stdio | Additional environment variables |
 | `url`, `headers` | Streamable HTTP | Server address and request headers |
 | `enabled` | All | The server does not start when set to `false` |
