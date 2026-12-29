@@ -127,9 +127,12 @@ export class McpService {
     });
     return selected.filter((entry) => this.connections.get(entry.status.name) === entry && entry.status.state === 'connected').flatMap((entry) => entry.tools);
   }
+  /** A masked value stands for the stored secret only while the server it was saved for is unchanged. */
   private restoreSecrets(config: McpServerConfiguration, previous?: McpServerConfiguration) {
+    const sameTarget = previous !== undefined && config.url === previous.url && config.command === previous.command
+      && JSON.stringify(config.args ?? []) === JSON.stringify(previous.args ?? []);
     for (const field of ['env', 'headers'] as const) for (const [key, value] of Object.entries(config[field] ?? {})) if (value === mask) {
-      const original = previous?.[field]?.[key];
+      const original = sameTarget ? previous[field]?.[key] : undefined;
       if (original === undefined) throw new BusinessError(400, { code: 'MCP_SECRET_REQUIRED' });
       config[field]![key] = original;
     }

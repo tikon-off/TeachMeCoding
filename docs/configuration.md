@@ -154,7 +154,7 @@ Add MCP servers in **Settings → MCP**, either through the form or by pasting J
 | `timeout` | All | In seconds; defaults to 60 |
 
 - `env` and `headers` accept only literal values; `${VAR}` references and command expansion are not supported. Put authentication information in these fields, not in URLs or startup arguments.
-- The configuration is saved in `mcp.json` in the data directory (POSIX mode `0600`). The Settings page hides the values of `env` and `headers`; saving an unchanged mask preserves the original value.
+- The configuration is saved in `mcp.json` in the data directory (POSIX mode `0600`). The Settings page hides the values of `env` and `headers`; saving an unchanged mask preserves the original value only while the server's address (or command and arguments) is unchanged; after changing it, enter the values again.
 - The list of available tools is fixed at the start of each Agent run. Configuration changes apply to subsequent runs.
 - Legacy SSE transport, remote OAuth sign-in, and MCP resources and prompts are not currently supported.
 

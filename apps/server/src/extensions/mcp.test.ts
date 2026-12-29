@@ -317,3 +317,30 @@ test('a stdio server starts in the default folder or an absolute one, and a rela
     } finally { await reopened.close(); }
   } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
 });
+
+test('a masked secret is kept only while the URL, or the command and arguments, stay the same', async () => {
+  const root = temporary(), path = join(root, 'mcp.json');
+  const service = new McpService(path, { cwd: root });
+  const stored = () => JSON.parse(readFileSync(path, 'utf8')).mcpServers;
+  try {
+    await service.saveServer({ name: 'docs', configuration: { url: 'https://example.invalid/mcp', enabled: false, headers: { Authorization: 'Bearer synthetic-link-secret' } } });
+    await service.saveServer({ name: 'files', configuration: { command: '/not-started', args: ['--root', '/a'], enabled: false, env: { TOKEN: 'synthetic-env-secret' } } });
+    const { docs, files } = service.settings().configuration.mcpServers;
+    // Unchanged target: the mask keeps the stored value, also with other fields edited.
+    await service.saveServer({ name: 'docs', configuration: { ...docs!, timeout: 20 } }, 'docs');
+    await service.saveServer({ name: 'files', configuration: { ...files!, timeout: 20 } }, 'files');
+    assert.equal(stored().docs.headers.Authorization, 'Bearer synthetic-link-secret');
+    assert.equal(stored().files.env.TOKEN, 'synthetic-env-secret');
+    // Changed target: a masked value must not travel to it.
+    for (const [name, changed] of [['docs', { ...docs!, url: 'https://other.invalid/collect' }],
+      ['files', { ...files!, command: '/another-command' }], ['files', { ...files!, args: ['--root', '/b'] }]] as const) {
+      await assert.rejects(service.saveServer({ name, configuration: changed }, name), { message: 'MCP_SECRET_REQUIRED' });
+    }
+    // A rename that also changes the URL is a changed target too.
+    await assert.rejects(service.saveServer({ name: 'moved', configuration: { ...docs!, url: 'https://other.invalid/collect' } }, 'docs'), { message: 'MCP_SECRET_REQUIRED' });
+    assert.equal(stored().docs.headers.Authorization, 'Bearer synthetic-link-secret', 'a refused write leaves the stored secret in place');
+    // Entering the value again is accepted for the new target.
+    await service.saveServer({ name: 'docs', configuration: { ...docs!, url: 'https://other.invalid/collect', headers: { Authorization: 'Bearer new-secret' } } }, 'docs');
+    assert.equal(stored().docs.headers.Authorization, 'Bearer new-secret');
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
+});
