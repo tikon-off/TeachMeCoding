@@ -17,14 +17,18 @@ import { openDatabase } from '../storage/database.js';
 const fixture = fileURLToPath(new URL('../../../../tests/fixtures/mcp-server.mjs', import.meta.url));
 const config = { command: process.execPath, args: [fixture] };
 const temporary = () => realpathSync(mkdtempSync(join(tmpdir(), 'rmhtc-mcp-')));
+/** Adds servers one by one through the per-server path the Settings page uses. */
+async function seed(service: McpService, servers: Record<string, object>) {
+  for (const [name, configuration] of Object.entries(servers)) await service.saveServer({ name, configuration });
+}
 
 test('failed MCP connections expose semantic status without stderr or credentials and reconnect clears the error', async () => {
   const root = temporary();
   const service = new McpService(join(root, 'mcp.json'), { cwd: root });
   try {
-    await service.save({ mcpServers: { broken: { command: process.execPath,
+    await seed(service, { broken: { command: process.execPath,
       args: ['-e', 'process.stderr.write("PRIVATE-MCP-RESPONSE " + process.env.TOKEN); process.exit(1)'],
-      env: { TOKEN: 'synthetic-private-mcp-key' } } } });
+      env: { TOKEN: 'synthetic-private-mcp-key' } } });
     assert.deepEqual(await service.tools(), []);
     const failed = service.settings().servers[0]!;
     assert.equal(failed.state, 'failed');
@@ -46,7 +50,7 @@ test('real stdio tools preserve schemas, structured content, error state and can
   const root = temporary();
   const service = new McpService(join(root, 'mcp.json'), { cwd: root });
   try {
-    await service.save({ mcpServers: { arithmetic: config } });
+    await seed(service, { arithmetic: config });
     const tools = await service.tools();
     assert.equal(service.settings().servers[0]!.state, 'connected');
     assert.equal(tools.length, 4);
@@ -91,7 +95,7 @@ test('teaching runtime exposes MCP tools on every turn and records their native 
     return response(reply([{ type: 'text', text: '31 − 14 = 17' }]));
   } });
   try {
-    await mcp.save({ mcpServers: { arithmetic: config } });
+    await seed(mcp, { arithmetic: config });
     const space = agents.createSpace(randomUUID(), { name: 'Arithmetic', goal: 'Use the subtract tool.' });
     const run = space.runs[0]!; await agents.idle(run.id);
     assert.equal(agents.get(space.id, run.id).state, 'succeeded');
@@ -108,8 +112,9 @@ test('configuration survives reopening, masks secrets, and disabled servers neve
   process.env.RMHTC_AMBIENT_SECRET = 'ambient-secret-must-not-reach-child';
   let service = new McpService(path, { cwd: root });
   try {
-    const saved = await service.save({ mcpServers: { local: { ...config, env: { RMHTC_FIXTURE_TOKEN: 'explicit-env-token' } },
-      disabled: { command: '/does/not/exist', env: { KEY: 'synthetic-private-key' }, enabled: false } } });
+    await seed(service, { local: { ...config, env: { RMHTC_FIXTURE_TOKEN: 'explicit-env-token' } },
+      disabled: { command: '/does/not/exist', env: { KEY: 'synthetic-private-key' }, enabled: false } });
+    const saved = service.settings();
     assert.ok(!JSON.stringify(saved).includes('synthetic-private-key'));
     assert.equal(saved.configuration.mcpServers.disabled!.env!.KEY, '••••••••');
     const environment = (await service.tools()).find((tool) => tool.name === mcpToolName('local', 'environment'))!;
@@ -117,15 +122,15 @@ test('configuration survives reopening, masks secrets, and disabled servers neve
     assert.equal(result.content[0]!.type, 'text');
     if (result.content[0]!.type === 'text') assert.deepEqual(JSON.parse(result.content[0]!.text), { explicit: 'explicit-env-token', ambient: null, cwd: root });
     assert.equal(lstatSync(path).mode & 0o777, 0o600);
-    await service.save(service.settings().configuration);
+    for (const [name, configuration] of Object.entries(service.settings().configuration.mcpServers)) await service.saveServer({ name, configuration }, name);
     assert.equal(JSON.parse(readFileSync(path, 'utf8')).mcpServers.disabled.env.KEY, 'synthetic-private-key', 'masked round-trip must not overwrite a credential');
     await service.close();
     service = new McpService(path, { cwd: root });
     assert.equal((await service.tools()).length, 4);
     assert.equal(service.settings().servers.find((server) => server.name === 'disabled')!.state, 'disabled');
-    await assert.rejects(async () => service.save({ mcpServers: { bad: { command: 'node', url: 'http://localhost/mcp' } } }));
+    await assert.rejects(async () => service.saveServer({ name: 'bad', configuration: { command: 'node', url: 'http://localhost/mcp' } }));
     assert.equal((await service.tools()).length, 4, 'failed validation must preserve working configuration');
-    await service.save({ mcpServers: {} });
+    for (const name of Object.keys(service.settings().configuration.mcpServers)) await service.removeServer(name);
     assert.deepEqual(await service.tools(), []);
   } finally {
     if (previousAmbient === undefined) delete process.env.RMHTC_AMBIENT_SECRET; else process.env.RMHTC_AMBIENT_SECRET = previousAmbient;
@@ -151,7 +156,7 @@ test('HTTP authentication, discovery and calls use the real Streamable HTTP tran
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const service = new McpService(join(root, 'mcp.json'), { cwd: root });
   try {
-    await service.save({ mcpServers: { remote: { url: `http://127.0.0.1:${address.port}/mcp`, headers: { Authorization: 'Bearer synthetic-http-key' } } } });
+    await seed(service, { remote: { url: `http://127.0.0.1:${address.port}/mcp`, headers: { Authorization: 'Bearer synthetic-http-key' } } });
     const [tool] = await service.tools(); assert.ok(tool);
     const result = await tool.execute('http', {});
     assert.deepEqual(result.structuredContent, { transport: 'http' });
@@ -169,7 +174,7 @@ test('names remain distinct after sanitization/truncation and owned child proces
   const service = new McpService(join(root, 'mcp.json'), { cwd: root,
     transport: (config) => transport = new StdioTransport({ command: config.command!, args: config.args, cwd: root, inheritEnv: false }) });
   try {
-    await service.save({ mcpServers: { owned: config } }); await service.tools();
+    await seed(service, { owned: config }); await service.tools();
     const pid = transport!.pid!; assert.ok(pid);
     await service.close();
     assert.throws(() => process.kill(pid, 0), /ESRCH/);
@@ -241,7 +246,7 @@ test('stopping during MCP initialization does not wait for the connection timeou
   } });
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    await mcp.save({ mcpServers: { hanging: { ...config, args: [fixture, '--hold-init'], timeout: 5 } } });
+    await seed(mcp, { hanging: { ...config, args: [fixture, '--hold-init'], timeout: 5 } });
     const space = agents.createSpace(randomUUID(), { name: 'Cancel', goal: 'Do not launch a model request.' });
     await new Promise<void>((resolve) => setImmediate(resolve));
     const run = space.runs[0]!;
@@ -266,7 +271,7 @@ test('legacy environment references fail only their server, reject new reference
     assert.deepEqual(initial.servers.find((server) => server.name === 'legacy')?.error, { code: 'MCP_ENV_REFERENCE_UNSUPPORTED' });
     assert.equal(initial.servers.find((server) => server.name === 'disabled')?.state, 'disabled');
     assert.doesNotMatch(JSON.stringify(initial), /SYNTHETIC_TOKEN|HTTP_TOKEN/);
-    await service.save(initial.configuration);
+    for (const [name, configuration] of Object.entries(initial.configuration.mcpServers)) await service.saveServer({ name, configuration }, name);
     await service.saveServer({ name: 'healthy', configuration: { ...config, timeout: 9 } }, 'healthy');
     const before = readFileSync(path, 'utf8');
     for (const configuration of [{ ...config, env: { TOKEN: '${NEW_TOKEN}' } },

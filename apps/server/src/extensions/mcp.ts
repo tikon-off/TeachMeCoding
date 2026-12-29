@@ -166,7 +166,6 @@ export class McpService {
       const parsed = mcpConfigurationSchema.parse(update());
       for (const [name, config] of Object.entries(parsed.mcpServers)) {
         const previous = this.configuration.mcpServers[name];
-        this.restoreSecrets(config, previous);
         if (!validWorkingDirectory(config.cwd) && config.cwd !== previous?.cwd) throw new BusinessError(400, { code: 'MCP_CWD_INVALID' });
         if (hasEnvironmentReference(config) && (JSON.stringify(config.env) !== JSON.stringify(previous?.env)
           || JSON.stringify(config.headers) !== JSON.stringify(previous?.headers))) {
@@ -188,10 +187,6 @@ export class McpService {
     this.writes = operation.catch(() => undefined);
     return operation;
   }
-  save(raw: unknown): Promise<McpSettings> {
-    const parsed = mcpConfigurationSchema.parse(raw);
-    return this.write(() => parsed);
-  }
   saveServer(raw: unknown, previousName?: string): Promise<McpSettings> {
     const entry = mcpServerEntrySchema.parse(raw);
     return this.write(() => {
@@ -212,11 +207,11 @@ export class McpService {
       return { mcpServers: next };
     });
   }
-  reconnect(name?: string): Promise<McpSettings> {
+  reconnect(name: string): Promise<McpSettings> {
     const operation = this.writes.then(async () => {
       if (this.closed) throw new BusinessError(503, { code: 'SERVICE_CLOSING' });
-      if (name !== undefined && !Object.hasOwn(this.configuration.mcpServers, name)) throw new BusinessError(404, { code: 'MCP_SERVER_NOT_FOUND' });
-      const old = [...this.connections].filter(([server]) => name === undefined || server === name);
+      if (!Object.hasOwn(this.configuration.mcpServers, name)) throw new BusinessError(404, { code: 'MCP_SERVER_NOT_FOUND' });
+      const old = [...this.connections].filter(([server]) => server === name);
       await Promise.all(old.map(async ([server, entry]) => { this.connections.delete(server); await entry.client.close(); }));
       this.start(); return this.settings();
     });

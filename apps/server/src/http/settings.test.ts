@@ -112,13 +112,14 @@ test('MCP and Skills work without a model, retain access protection and reject i
     const unavailable = await app.request('/api/settings/model', { headers });
     assert.equal(unavailable.status, 503);
     assert.deepEqual(await unavailable.json(), { code: 'SETTINGS_UNAVAILABLE' });
-    const saved = await app.request('/api/settings/mcp', { method: 'POST', headers, body: JSON.stringify({ mcpServers: {
-      fixture: { command: '/disabled-fixture', enabled: false, env: { TOKEN: 'synthetic-api-secret' } },
-    } }) });
-    assert.equal(saved.status, 200);
+    const saved = await app.request('/api/settings/mcp/servers', { method: 'POST', headers, body: JSON.stringify({ name: 'fixture',
+      configuration: { command: '/disabled-fixture', enabled: false, env: { TOKEN: 'synthetic-api-secret' } } }) });
+    assert.equal(saved.status, 201);
     assert.ok(!(await saved.text()).includes('synthetic-api-secret'));
-    assert.equal((await app.request('/api/settings/mcp', { method: 'POST', headers, body: '{"mcpServers":{"invalid":{}}}' })).status, 400);
-    assert.equal((await app.request('/api/settings/mcp/reconnect', { method: 'POST', headers, body: '{}' })).status, 200);
+    assert.equal((await app.request('/api/settings/mcp/servers', { method: 'POST', headers, body: '{"name":"invalid","configuration":{}}' })).status, 400);
+    assert.equal((await app.request('/api/settings/mcp/servers/fixture/reconnect', { method: 'POST', headers, body: '{}' })).status, 200);
+    // The whole-configuration routes are gone: the Settings page only writes one server at a time.
+    for (const path of ['', '/reconnect']) assert.equal((await app.request(`/api/settings/mcp${path}`, { method: 'POST', headers, body: '{"mcpServers":{}}' })).status, 404);
     assert.equal((await app.request('/api/settings/skills', { headers })).status, 200);
     const relative = await app.request('/api/settings/skills', { method: 'POST', headers, body: '{"paths":["relative"],"disabled":[]}' });
     assert.equal(relative.status, 400);
