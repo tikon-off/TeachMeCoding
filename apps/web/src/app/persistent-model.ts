@@ -189,9 +189,13 @@ export function usePersistentModel(): AppModel {
   const inFlight = useRef(new Map<string, Promise<unknown>>())
   const fileSaves = useRef(new Map<string, Promise<void>>())
   const fileSaveErrors = useRef(new Map<string, UiNotice>())
+  // The disk copy of a file that changed on disk while the editor holds other, unsaved text. Autosave of that file waits for the learner.
+  const fileConflicts = useRef(new Map<string, ProjectFile>())
+  // Every text this tab sent for a file since its baseline was last confirmed: a lost response may hide that one of them landed.
+  const sentContents = useRef(new Map<string, Set<string>>())
   // An unacknowledged write is still unsaved after undoing to the old baseline.
   const unsavedFiles = (s: StoredSpace) => s.ui.files.filter((f) => fileSaves.current.has(`${s.ui.id}:${f.id}`)
-    || fileSaveErrors.current.has(`${s.ui.id}:${f.id}`) || s.files[f.id] && f.content !== s.files[f.id]!.content)
+    || fileSaveErrors.current.has(`${s.ui.id}:${f.id}`) || fileConflicts.current.has(`${s.ui.id}:${f.id}`) || s.files[f.id] && f.content !== s.files[f.id]!.content)
   const pendingEdits = useRef(new Map<string, SessionEdit>())
   const businessRefresh = useRef(new Map<string, number>())
   const invalidateBusiness = (space: string) => {
@@ -708,43 +712,69 @@ export function usePersistentModel(): AppModel {
   const saveFile = (space: string, path: string): Promise<void> => {
     const key = `${space}:${path}`, pending = fileSaves.current.get(key)
     if (pending) return pending
+    if (fileConflicts.current.has(key)) return Promise.reject(new NoticeError(notice('common', 'errors.fileChangedOnDisk', { path })))
     const failure = fileSaveErrors.current.get(key)
     if (failure && failure === errorRef.current) { setError(null); errorRef.current = null }
     fileSaveErrors.current.delete(key)
+    // The disk text is not the editor's own work when it is neither the saved baseline, nor the text in the editor, nor
+    // something this tab sent. Then the editor text must not replace it until the learner decides.
+    const adoptDisk = (disk: ProjectFile) => {
+      const entry = cache.current[space]!, baseline = entry.files[path]!, buffer = entry.ui.files.find((f) => f.id === path)?.content
+      if (disk.content !== baseline.content && disk.content !== buffer && !sentContents.current.get(key)?.has(disk.content)) {
+        fileConflicts.current.set(key, disk)
+        throw new NoticeError(notice('common', 'errors.fileChangedOnDisk', { path }))
+      }
+      change(space, (s) => ({ ...s, files: { ...s.files, [path]: disk } }))
+      sentContents.current.delete(key)
+    }
     // Start immediately, but allow only one write per file. Edits arriving during
     // a request are picked up from the live buffer after its response, not replayed.
     const promise = (async () => {
       // A failed response may hide a successful write. Re-read before deciding
       // that reverting to the cached baseline needs no further disk write.
-      if (failure) {
-        const disk = await api<ProjectFile>(`/spaces/${space}/project/file?path=${encodeURIComponent(path)}`)
-        change(space, (s) => ({ ...s, files: { ...s.files, [path]: disk } }))
-      }
+      if (failure) adoptDisk(await api<ProjectFile>(`/spaces/${space}/project/file?path=${encodeURIComponent(path)}`))
       let conflicts = 0
       while (true) {
         const entry = cache.current[space]!, file = entry.ui.files.find((f) => f.id === path), baseline = entry.files[path]
         if (!file || !baseline || file.content === baseline.content) return
         try {
+          const sent = sentContents.current.get(key) ?? new Set<string>()
+          sentContents.current.set(key, sent.add(file.content))
           const saved = await api<ProjectFile>(`/spaces/${space}/project/save`, { path, content: file.content, version: baseline.version })
           change(space, (s) => ({ ...s, files: { ...s.files, [path]: saved } }))
+          sentContents.current.delete(key)
           conflicts = 0
         } catch (cause) {
           if (!(cause instanceof ApiError) || cause.status !== 409 || ++conflicts > 3) throw cause
-          // Latest editor input wins over an external edit. Keep the buffer and
-          // retry against a fresh disk version; retain the server's atomic writes.
-          const disk = await api<ProjectFile>(`/spaces/${space}/project/file?path=${encodeURIComponent(path)}`)
-          change(space, (s) => ({ ...s, files: { ...s.files, [path]: disk } }))
+          // The disk version moved. A change that is not ours is kept apart from the editor text until the learner chooses;
+          // a version bump that left the same text (or our own earlier write) only needs a fresh version to save against.
+          adoptDisk(await api<ProjectFile>(`/spaces/${space}/project/file?path=${encodeURIComponent(path)}`))
         }
       }
     })().catch((cause: unknown) => {
-      const message = notice('common', 'errors.autosave', { path, error: cause instanceof Error ? cause : notice('common', 'errors.requestFailed') })
-      fileSaveErrors.current.set(key, message)
-      errorRef.current = message; setError(message)
-      retry.current = () => { void saveFile(space, path).catch(() => {}) }
+      // A change on disk is shown beside the file, not as a failed save: the learner's text is intact and nothing was lost.
+      if (!fileConflicts.current.has(key)) {
+        const message = notice('common', 'errors.autosave', { path, error: cause instanceof Error ? cause : notice('common', 'errors.requestFailed') })
+        fileSaveErrors.current.set(key, message)
+        errorRef.current = message; setError(message)
+        retry.current = () => { void saveFile(space, path).catch(() => {}) }
+      }
       throw cause
     }).finally(() => { fileSaves.current.delete(key); publish() })
     fileSaves.current.set(key, promise)
     return promise
+  }
+  /** The learner's choice after a file changed on disk: take the disk text, or keep the editor text and save it over. */
+  const resolveFileConflict = (path: string, keep: 'disk' | 'editor') => {
+    if (!current) return
+    const space = current.id, key = `${space}:${path}`, disk = fileConflicts.current.get(key)
+    if (!disk) return
+    fileConflicts.current.delete(key); sentContents.current.delete(key)
+    if (keep === 'editor') {
+      // Save against the disk version the learner has seen; if the disk moved again the conflict comes back.
+      change(space, (s) => ({ ...s, files: { ...s.files, [path]: disk } }))
+      void saveFile(space, path).catch(() => {})
+    } else void run(`file:${key}`, () => readFile(space, path))
   }
   const flushFiles = async (space: string) => {
     while (true) {
@@ -1129,6 +1159,13 @@ export function usePersistentModel(): AppModel {
       assessmentDirty: !!current?.draft && !same(answers(current.draft), answers(selected!.units[current.draft.unitId]!.draft)),
       fileDirty: !!activeFile && !!selected && unsavedFiles(selected).some((f) => f.id === activeFile.id),
       fileSaveError: activeFile ? fileSaveErrors.current.get(`${currentId}:${activeFile.id}`) ?? null : null,
+      fileConflict: !!activeFile && fileConflicts.current.has(`${currentId}:${activeFile.id}`),
+      resolveFileConflict,
+      // Files whose latest text is not on disk and the learner has to act on: shown in the tab and the tree until fixed.
+      fileIssues: Object.fromEntries((current?.files ?? []).flatMap((f): [string, 'failed' | 'conflict'][] => {
+        const key = `${currentId}:${f.id}`
+        return fileConflicts.current.has(key) ? [[f.id, 'conflict']] : fileSaveErrors.current.has(key) ? [[f.id, 'failed']] : []
+      })),
       fileRenaming: !!activeFile && !!selected?.renamingPath && (activeFile.id === selected.renamingPath || activeFile.id.startsWith(`${selected.renamingPath}/`)),
       filesPending: !!selected && unsavedFiles(selected).length > 0,
       saveAssessment: () => { if (!current?.draft || !selected) return; const id = current.id, draft = current.draft, revision = selected.units[draft.unitId]!.draft.revision

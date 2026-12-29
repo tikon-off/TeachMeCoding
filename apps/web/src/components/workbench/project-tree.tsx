@@ -22,6 +22,7 @@ import { isComposing } from '@/components/shared'
 import { entryPath, projectChildren } from '@/app/selectors'
 import { useApp, useSpace } from '@/app/context'
 import { cn } from '@/lib/utils'
+import { SaveIssueDot } from './save-issue-dot'
 
 type Edit = { parentId: string | null; kind: 'file' | 'directory'; id?: string }
 
@@ -194,6 +195,7 @@ export function ProjectTree() {
                     className={cn('size-3.5 shrink-0', folder ? 'text-muted-foreground' : 'text-primary/80')}
                   />
                   <span className="min-w-0 flex-1 truncate font-mono">{entry.name}</span>
+                  {!folder && <SaveIssueDot issue={persistence.fileIssues[entry.id]} />}
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       render={

@@ -387,7 +387,7 @@ test('inline route review keeps learned history, blocks every composer, and appl
   await otherTab.close();
 });
 
-test('IDE saves on input, retries failures without losing edits and replaces external content without comparison', async ({ page }, info) => {
+test('IDE saves on input, retries failures without losing edits and keeps external content until the learner chooses', async ({ page }, info) => {
   const data = seed(info);
   const path = join(data.root, 'projects', data.spaceId, 'autosave.rs');
   writeFileSync(path, '// initial');
@@ -415,12 +415,20 @@ test('IDE saves on input, retries failures without losing edits and replaces ext
   expect(readFileSync(path, 'utf8')).toBe('external edit 42');
   await shot(page, info, 'autosave-error');
   outage = false;
+  // The disk text is not what this editor saved, so the retry must not write over it.
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(ide.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
+  await expect(ide.getByRole('status').filter({ hasText: /^Changed on disk$/ })).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'Autosave failed for autosave.rs' })).toHaveCount(0);
+  expect(readFileSync(path, 'utf8')).toBe('external edit 42');
+  await expect(editor).toHaveText('// local editing survives', { useInnerText: true });
+  await ide.getByRole('button', { name: 'Keep mine', exact: true }).click();
+  await expect(ide.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
   expect(readFileSync(path, 'utf8')).toBe('// local editing survives');
   writeFileSync(path, 'external newer 64');
   await editor.press('End'); await editor.pressSequentially('!');
+  await expect(ide.getByRole('status').filter({ hasText: /^Changed on disk$/ })).toBeVisible();
+  expect(readFileSync(path, 'utf8')).toBe('external newer 64');
+  await ide.getByRole('button', { name: 'Keep mine', exact: true }).click();
   await expect.poll(() => readFileSync(path, 'utf8')).toBe('// local editing survives!');
   await editor.press('Backspace');
   await expect.poll(() => readFileSync(path, 'utf8')).toBe('// local editing survives');

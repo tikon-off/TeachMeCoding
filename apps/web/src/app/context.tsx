@@ -83,6 +83,10 @@ export interface AppModel {
     assessmentDirty: boolean
     fileDirty: boolean
     fileSaveError: NoticeValue
+    fileConflict: boolean
+    resolveFileConflict: (path: string, keep: 'disk' | 'editor') => void
+    /** Files whose latest text is not on disk and need the learner's attention. */
+    fileIssues: Record<string, 'failed' | 'conflict'>
     fileRenaming: boolean
     filesPending: boolean
     saveAssessment: Action

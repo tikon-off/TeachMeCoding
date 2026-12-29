@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useApp, useSpace } from '@/app/context'
 import { cn } from '@/lib/utils'
 import { LocalTerminalView } from './local-terminal'
+import { SaveIssueDot } from './save-issue-dot'
 
 export { CodeEditor } from '@/components/code-editor'
 
@@ -141,6 +142,7 @@ export function IdePanel() {
                   >
                     <FileCode2 data-icon="inline-start" />
                     {f.name}
+                    <SaveIssueDot issue={persistence.fileIssues[f.id]} />
                     {space.openFileIds.some(
                       (id) => id !== f.id && space.files.find((other) => other.id === id)?.name === f.name,
                     ) && (
@@ -161,7 +163,14 @@ export function IdePanel() {
             })}
         </div>
         {!space.ideFullscreen && <EnvChip />}
-        {file && (
+        {file && persistence.fileConflict && (
+          <div className="flex shrink-0 items-center gap-1">
+            <span role="status" className="text-[10px] text-destructive">{t('ide.changedOnDisk')}</span>
+            <Button size="xs" variant="outline" onClick={() => persistence.resolveFileConflict(file.id, 'disk')}>{t('ide.reloadFromDisk')}</Button>
+            <Button size="xs" variant="outline" onClick={() => persistence.resolveFileConflict(file.id, 'editor')}>{t('ide.keepMine')}</Button>
+          </div>
+        )}
+        {file && !persistence.fileConflict && (
           <span role="status" title={formatNotice(persistence.fileSaveError) || undefined} className="shrink-0 text-[10px] text-muted-foreground">
             {persistence.fileSaveError ? t('ide.saveFailed') : persistence.fileDirty ? t('ide.saving') : t('ide.saved')}
           </span>

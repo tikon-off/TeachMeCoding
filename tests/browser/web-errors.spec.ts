@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { expect, test, type TestInfo } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { seedWorkspaces } from '../seed-workspaces';
 
 test.use({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
@@ -23,4 +24,80 @@ test('a run that cannot be followed shows an error with Retry, and the error goe
   await expect(alert.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
   down = false;
   await expect(alert).toHaveCount(0, { timeout: 15_000 });
+});
+
+const visible = (page: Page, label: string) => page.getByRole('textbox', { name: label, exact: true }).filter({ visible: true });
+
+async function openIde(page: Page, info: TestInfo, files: Record<string, string>) {
+  const data = seed(info), root = join(data.root, 'projects', data.spaceId);
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(root, name), content);
+  await page.goto(`/?space=${data.spaceId}&tab=route`);
+  const row = page.getByRole('main').locator('li').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: 'Ownership and borrowing' }) });
+  await row.getByRole('button', { name: /^(Enter|Continue|Review)$/ }).click();
+  await page.getByRole('button', { name: 'IDE and terminal', exact: true }).click();
+  return { root, tree: page.getByRole('tree', { name: 'Project file tree', exact: true }), ide: page.getByRole('region', { name: 'IDE and terminal', exact: true }) };
+}
+
+test('a file that changed on disk is kept apart from the editor text until the learner chooses', async ({ page }, info) => {
+  const { root, tree, ide } = await openIde(page, info, { 'changed-after-failure.rs': '// base', 'changed-in-time.rs': '// base' });
+  const status = (text: RegExp) => ide.getByRole('status').filter({ hasText: text });
+  // The disk moved while a save was failing, for example an Agent change the learner accepted.
+  let outage = true;
+  await page.route('**/project/save', (route) => outage ? route.fulfill({ status: 503, json: { error: 'Test write failure' } }) : route.continue());
+  await tree.getByRole('treeitem', { name: 'changed-after-failure.rs', exact: true }).click();
+  const editor = visible(page, 'Edit changed-after-failure.rs');
+  const file = join(root, 'changed-after-failure.rs');
+  await editor.fill('// mine 1');
+  await expect(status(/^Save failed$/)).toBeVisible();
+  writeFileSync(file, '// accepted agent change');
+  outage = false;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(status(/^Changed on disk$/)).toBeVisible();
+  await expect(ide.getByRole('tab', { name: /changed-after-failure\.rs/ }).getByRole('img', { name: 'Changed on disk' })).toBeVisible();
+  await expect(tree.getByRole('treeitem', { name: 'changed-after-failure.rs', exact: true }).getByRole('img', { name: 'Changed on disk' })).toBeVisible();
+  await editor.pressSequentially(' and more');
+  await expect(editor).toHaveText('// mine 1 and more', { useInnerText: true });
+  await page.waitForTimeout(1500);
+  expect(readFileSync(file, 'utf8')).toBe('// accepted agent change');
+  await ide.getByRole('button', { name: 'Reload from disk', exact: true }).click();
+  await expect(editor).toHaveText('// accepted agent change', { useInnerText: true });
+  await expect(status(/^Saved$/)).toBeVisible();
+  await expect(page.locator('[data-save-issue]')).toHaveCount(0);
+  expect(readFileSync(file, 'utf8')).toBe('// accepted agent change');
+  // The disk moved without any earlier failure: the save is refused as out of date, and the same choice applies.
+  await tree.getByRole('treeitem', { name: 'changed-in-time.rs', exact: true }).click();
+  const second = visible(page, 'Edit changed-in-time.rs');
+  const other = join(root, 'changed-in-time.rs');
+  await expect(second).toHaveText('// base', { useInnerText: true });
+  writeFileSync(other, '// accepted agent change 2');
+  await second.press('End'); await second.pressSequentially('!');
+  await expect(status(/^Changed on disk$/)).toBeVisible();
+  expect(readFileSync(other, 'utf8')).toBe('// accepted agent change 2');
+  await ide.getByRole('button', { name: 'Keep mine', exact: true }).click();
+  await expect.poll(() => readFileSync(other, 'utf8')).toBe('// base!');
+  await expect(status(/^Saved$/)).toBeVisible();
+  await expect(page.locator('[data-save-issue]')).toHaveCount(0);
+});
+
+test('a file whose autosave failed keeps its mark after another action hides the error banner', async ({ page }, info) => {
+  const { root, tree, ide } = await openIde(page, info, { 'unsaved-mark.rs': '// base', 'unsaved-other.rs': '// other' });
+  let outage = true;
+  await page.route('**/project/save', (route) => outage ? route.fulfill({ status: 503, json: { error: 'Test write failure' } }) : route.continue());
+  await tree.getByRole('treeitem', { name: 'unsaved-mark.rs', exact: true }).click();
+  const editor = visible(page, 'Edit unsaved-mark.rs');
+  await editor.fill('// not saved');
+  const banner = page.getByRole('alert').filter({ hasText: 'Autosave failed for unsaved-mark.rs' });
+  await expect(banner).toBeVisible();
+  await tree.getByRole('treeitem', { name: 'unsaved-other.rs', exact: true }).click();
+  await expect(visible(page, 'Edit unsaved-other.rs')).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  const mark = (scope: ReturnType<Page['locator']>) => scope.getByRole('img', { name: 'Save failed' });
+  await expect(mark(ide.getByRole('tab', { name: /unsaved-mark\.rs/ }))).toBeVisible();
+  await expect(mark(tree.getByRole('treeitem', { name: 'unsaved-mark.rs', exact: true }))).toBeVisible();
+  await expect(mark(tree.getByRole('treeitem', { name: 'unsaved-other.rs', exact: true }))).toHaveCount(0);
+  outage = false;
+  await tree.getByRole('treeitem', { name: 'unsaved-mark.rs', exact: true }).click();
+  await editor.press('End'); await editor.pressSequentially('!');
+  await expect.poll(() => readFileSync(join(root, 'unsaved-mark.rs'), 'utf8')).toBe('// not saved!');
+  await expect(page.locator('[data-save-issue]')).toHaveCount(0);
 });
