@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { loadSkills } from '@earendil-works/pi-coding-agent';
@@ -28,7 +29,7 @@ const wellKnownLockSchema = z.object({ version: z.literal(1), skills: z.record(z
 const acquiredSchema = z.array(z.object({
   name: z.string().optional(), status: z.string(), source: z.string().optional(), ref: z.string().nullable().optional(),
   hash: z.string().nullable().optional(), path: z.string().optional(), scope: z.string().optional(),
-  agents: z.array(z.string()).optional(), mode: z.string().optional(),
+  agents: z.array(z.string()).optional(), mode: z.string().optional(), error: z.string().optional(),
 }));
 const require = createRequire(import.meta.url);
 const packageFile = require.resolve('skills/package.json');
@@ -168,8 +169,10 @@ export class SkillLibrary {
     // skills@1.7.0 acquires publisher bundles, but its well-known add does not support JSON stdout.
     const wellKnown = source.startsWith('https://') && (new URL(source).pathname === '/' || new URL(source).pathname.startsWith('/.well-known/agent-skills'));
     const args = [cli, 'add', source, ...(skill ? ['--skill', skill] : []), '--agent', 'pi', '--copy', '--yes', ...(wellKnown ? [] : ['--json'])];
-    const home = join(project, 'home'), temporary = join(project, 'tmp');
-    mkdirSync(home); mkdirSync(temporary);
+    // The clone goes to a folder under the system temporary directory, not the data directory, so a relative link in a
+    // repository cannot climb to a fixed place in the learner's home. The copy and the later rename stay in staging.
+    const home = join(project, 'home'), temporary = mkdtempSync(join(tmpdir(), 'rmhtc-skill-'));
+    mkdirSync(home);
     const gitConfig = join(project, 'git-config'); writeFileSync(gitConfig, '');
     // Public acquisition never inherits provider keys, Git helpers, SSH agent sockets or real agent homes.
     const env: NodeJS.ProcessEnv = {
@@ -200,6 +203,8 @@ export class SkillLibrary {
         try { json = JSON.parse(stdout || '[]'); } catch { throw new BusinessError(503, { code: 'SKILL_INSTALL_RESULT_INVALID' }); }
       }
       const entries = acquiredSchema.safeParse(json);
+      // The patched CLI names this refusal itself; nothing from the source is part of the message.
+      if (entries.success && entries.data.some((entry) => entry.error?.startsWith('SKILL_SYMLINK_UNSUPPORTED'))) throw new BusinessError(409, { code: 'SKILL_SYMLINK_UNSUPPORTED' });
       if (code !== 0 || !entries.success || entries.data.some((entry) => entry.status !== 'installed')) throw new BusinessError(503, { code: 'SKILL_ACQUISITION_FAILED' });
       if (entries.data.length !== 1) throw new BusinessError(422, { code: 'SKILL_NAME_REQUIRED' });
       const entry = entries.data[0]!;
@@ -215,11 +220,13 @@ export class SkillLibrary {
         ...(typeof lock.sourceUrl === 'string' ? { sourceUrl: lock.sourceUrl } : {}),
         ...(typeof lock.skillPath === 'string' ? { skillPath: lock.skillPath } : {}) };
       return { folder, name: basename(folder), installation };
-    } finally { clearTimeout(timer); signal.removeEventListener('abort', stop); }
+    } finally { clearTimeout(timer); signal.removeEventListener('abort', stop); rmSync(temporary, { recursive: true, force: true }); }
   }
   private async acquire<T>(source: string, skill: string | undefined, use: (bundle: Awaited<ReturnType<SkillLibrary['run']>>) => T): Promise<T> {
     if (this.closed) throw new BusinessError(503, { code: 'SERVICE_CLOSING' });
     if (this.pending.size) throw new BusinessError(409, { code: 'SKILL_OPERATION_RUNNING' });
+    // A local source that is itself a link would be followed to wherever it points; the learner can give the real path.
+    if (isAbsolute(source) && lstatSync(source, { throwIfNoEntry: false })?.isSymbolicLink()) throw new BusinessError(409, { code: 'SKILL_SYMLINK_UNSUPPORTED' });
     const controller = new AbortController(); this.running.add(controller);
     const project = mkdtempSync(join(this.staging, 'acquire-'));
     const operation = this.run(project, source, skill, controller.signal).then(use);

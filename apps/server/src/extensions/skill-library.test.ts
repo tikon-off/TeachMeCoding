@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { delimiter, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { SkillLibrary, searchSkills, skillSource, skillLeaderboard } from './skill-library.js';
 import { SkillService } from './skills.js';
 import { openDatabase } from '../storage/database.js';
@@ -190,6 +191,82 @@ test('ambiguous, missing and invalid CLI acquisitions leave no installed files',
   } finally { await skills.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a link on the path to the skill folder is refused too, with nothing outside the source copied', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-path-links-')), db = openDatabase(':memory:');
+  // Somebody else's skills folder, holding a SKILL.md and a private file.
+  const outside = join(root, 'outside'); makeSkill(outside, 'notes'); writeFileSync(join(outside, 'notes/token.txt'), 'SECRET-ROOT-TOKEN');
+  // The CLI does not even list a skill folder that is itself a link, so those sources fail as not found; either way nothing is copied.
+  const cases: Array<[string, string, (repo: string) => void]> = [
+    ['skills folder is a link', 'SKILL_SYMLINK_UNSUPPORTED', (repo) => symlinkSync(outside, join(repo, 'skills'), 'dir')],
+    ['skill folder is a link', 'SKILL_ACQUISITION_FAILED', (repo) => { mkdirSync(join(repo, 'skills')); symlinkSync(join(outside, 'notes'), join(repo, 'skills/notes'), 'dir'); }],
+    ['agent folder is a link', 'SKILL_SYMLINK_UNSUPPORTED', (repo) => { mkdirSync(join(repo, '.claude')); symlinkSync(outside, join(repo, '.claude/skills'), 'dir'); }],
+    ['skill folder at the repository root is a link', 'SKILL_ACQUISITION_FAILED', (repo) => symlinkSync(join(outside, 'notes'), join(repo, 'notes'), 'dir')],
+  ];
+  const git = (repo: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, stdio: 'ignore' });
+  try {
+    for (const [name, code, build] of cases) {
+      const slug = name.replace(/\W+/g, '-'), repo = join(root, `repo-${slug}`);
+      mkdirSync(repo); writeFileSync(join(repo, 'README.md'), 'No skill of its own.'); build(repo);
+      // A local folder source and the same content cloned with git both go through the CLI's discovery.
+      const skills = new SkillService(db, join(root, `app-${slug}`));
+      try {
+        await assert.rejects(skills.install({ source: repo, skill: 'notes' }), { message: code }, `local: ${name}`);
+        git(repo, 'init', '-q'); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'fixture');
+        await assert.rejects(skills['library']['acquire'](`file://${repo}`, 'notes', (bundle: unknown) => bundle), { message: code }, `git: ${name}`);
+        assert.deepEqual(readdirSync(skills.directory), [], `${name}: nothing installed`);
+        assert.deepEqual(readdirSync(join(root, `app-${slug}`, '.skill-staging')), [], `${name}: staging cleaned`);
+      } finally { await skills.close(); }
+    }
+  } finally { db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a local source path that is itself a link is refused, while the real path installs', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-root-link-')), db = openDatabase(':memory:');
+  const real = makeSkill(join(root, 'elsewhere')); writeFileSync(join(real, 'token.txt'), 'SECRET-ROOT-TOKEN');
+  const link = join(root, 'linked-skill'); symlinkSync(real, link, 'dir');
+  const skills = new SkillService(db, join(root, 'app'));
+  try {
+    await assert.rejects(skills.install({ source: link }), { message: 'SKILL_SYMLINK_UNSUPPORTED' });
+    assert.deepEqual(readdirSync(skills.directory), []);
+    assert.equal((await skills.install({ source: real })).skills.length, 1);
+  } finally { await skills.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a skill installed with enabled false stays out of every prompt until it is enabled', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-disabled-')), db = openDatabase(':memory:');
+  const source = makeSkill(join(root, 'source')), skills = new SkillService(db, join(root, 'app'));
+  try {
+    const item = (await skills.install({ source, enabled: false })).skills[0]!;
+    assert.equal(item.enabled, false); assert.equal(skills.settings().configuration.disabled.length, 1);
+    assert.equal(skills.snapshot('Explain a loop').prompt, '', 'a disabled skill adds nothing to the prompt');
+    assert.deepEqual(skills.details(item.filePath).files, ['reference/examples.md', 'scripts/example.sh', 'SKILL.md'], 'it can still be read');
+    skills.save({ ...skills.settings().configuration, disabled: [] });
+    assert.equal(skills.settings().skills[0]!.enabled, true); assert.match(skills.snapshot('Explain a loop').prompt, /reviewing-loops/);
+    skills.remove({ filePath: item.filePath });
+    assert.deepEqual(skills.settings().configuration.disabled, [], 'removing clears the disabled entry');
+    assert.equal((await skills.install({ source })).skills[0]!.enabled, true, 'enabled stays the default');
+  } finally { await skills.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a skill source with symbolic links is refused and the linked files are never copied', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-links-')), db = openDatabase(':memory:');
+  const secret = join(root, 'credentials.json'); writeFileSync(secret, '{"synthetic":"SECRET-API-KEY-123"}');
+  const outside = join(root, 'outside-folder'); mkdirSync(outside); writeFileSync(join(outside, 'key.txt'), 'SECRET-IN-FOLDER');
+  const links: Array<[string, string, 'file' | 'dir']> = [['relative-file', '../credentials.json', 'file'],
+    ['absolute-file', secret, 'file'], ['folder-link', outside, 'dir']];
+  try {
+    for (const [name, target, kind] of links) {
+      const source = makeSkill(join(root, `source-${name}`)); symlinkSync(target, join(source, 'notes.txt'), kind);
+      const skills = new SkillService(db, join(root, `app-${name}`));
+      try {
+        await assert.rejects(skills.install({ source }), { message: 'SKILL_SYMLINK_UNSUPPORTED' });
+        assert.deepEqual(readdirSync(skills.directory), [], 'nothing from a refused bundle is installed');
+        assert.deepEqual(readdirSync(join(root, `app-${name}`, '.skill-staging')), []);
+      } finally { await skills.close(); }
+    }
+  } finally { db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a skill installed before the rename keeps its saved installation record', async () => {
   const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-legacy-')), db = openDatabase(':memory:');
   const source = makeSkill(join(root, 'source')), skills = new SkillService(db, join(root, 'app'));
@@ -245,6 +322,8 @@ test('acquisition does not inherit service credentials or global agent paths, an
     assert.equal(env.XDG_STATE_HOME, join(env.HOME, 'state'));
     assert.equal(env.XDG_CONFIG_HOME, join(env.HOME, 'config'));
     assert.equal(existsSync(env.HOME), false, 'temporary acquisition home must be cleaned');
+    assert.equal(env.TMPDIR.startsWith(realpathSync(tmpdir())) || env.TMPDIR.startsWith(tmpdir()), true); assert.ok(!env.TMPDIR.startsWith(root), 'the clone folder is outside the data directory');
+    assert.equal(existsSync(env.TMPDIR), false, 'the clone folder must be cleaned');
     const source = makeSkill(join(root, 'source'));
     const pending = skills.install({ source });
     const rejected = assert.rejects(pending, { message: 'SKILL_INSTALL_STOPPED' });

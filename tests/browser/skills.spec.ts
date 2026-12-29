@@ -46,6 +46,16 @@ test('Skills discovery installs a real bundle, preserves drafts and manages upda
   await expect(settings.getByRole('heading', { name: 'reviewing-arrays', exact: true })).toBeVisible();
   await expect(settings.getByLabel('1,379 installs', { exact: true })).toBeVisible();
   await settings.getByRole('button', { name: 'Install reviewing-arrays', exact: true }).click();
+  // A market skill arrives switched off: the learner reads it first and presses Enable.
+  const reading = page.getByRole('dialog', { name: 'reviewing-arrays', exact: true });
+  await expect(reading.getByText('This skill is installed but off. Read it, then enable it.', { exact: true })).toBeVisible();
+  await expect(reading.getByLabel('Skill file content', { exact: true })).toContainText('Read reference/indexing.md before explaining an index.');
+  await reading.getByRole('combobox', { name: 'Skill file', exact: true }).click();
+  await expect(page.getByRole('option', { name: 'reference/indexing.md', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: `artifacts/skills-market-read-before-enable-${info.project.name}.png`, animations: 'disabled' });
+  await reading.getByRole('button', { name: 'Enable skill', exact: true }).click();
+  await expect(reading).toHaveCount(0);
   await expect(settings.getByText('Installed', { exact: true }).last()).toBeVisible();
   await expect(settings.getByRole('button', { name: 'Install reviewing-arrays', exact: true })).toHaveCount(0);
   const installedFile = join(seed.root, 'skills/reviewing-arrays/SKILL.md');
@@ -246,10 +256,10 @@ test('market installs by skill identifier and fits light/dark desktop and mobile
   await page.route('**/api/settings/skills/leaderboard?*', (route) => route.fulfill({ json: { skills, page: 0, hasMore: false, total: skills.length } }));
   let installationOutage = true;
   await page.route('**/api/settings/skills/install', async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ source: 'uizze.sh', skill: 'stable-skill-id' });
+    expect(route.request().postDataJSON()).toEqual({ source: 'uizze.sh', skill: 'stable-skill-id', enabled: false });
     if (installationOutage) return route.fulfill({ status: 503, json: { code: 'SKILL_ACQUISITION_FAILED' } });
     await route.fulfill({ status: 201, json: { directory: '/fixture/skills', configuration: { paths: [], disabled: [], excluded: [] }, diagnostics: [], skills: [{
-      name: 'stable-skill-id', description: 'Fixture', enabled: true, automatic: true, filePath: '/fixture/skills/stable-skill-id/SKILL.md',
+      name: 'stable-skill-id', description: 'Fixture', enabled: false, automatic: true, filePath: '/fixture/skills/stable-skill-id/SKILL.md',
       installation: { source: 'https://uizze.sh/', skill: 'stable-skill-id', ref: null, upstreamHash: null, cliVersion: '1.7.0', contentHash: 'fixture' },
     }] } });
   });
@@ -260,8 +270,18 @@ test('market installs by skill identifier and fits light/dark desktop and mobile
   await settings.getByRole('button', { name: 'Install ui-taste', exact: true }).click();
   await expect(settings.getByRole('row', { name: 'ui-taste', exact: true }).getByRole('alert')).toHaveText('Unable to get this skill. Check the source and skill name, then try again.');
   await page.screenshot({ path: `artifacts/skills-market-install-failure-${info.project.name}.png`, animations: 'disabled' });
+  await page.route('**/api/settings/skills/details?*', (route) => route.fulfill({ json: { name: 'stable-skill-id', filePath: '/fixture/skills/stable-skill-id/SKILL.md',
+    installation: null, files: ['SKILL.md'], content: 'Fixture instructions.' } }));
   installationOutage = false; await settings.getByRole('button', { name: 'Install ui-taste', exact: true }).click();
+  // Closing the details dialog without enabling leaves the skill installed and off.
+  const reading = page.getByRole('dialog', { name: 'stable-skill-id', exact: true });
+  await expect(reading.getByLabel('Skill file content', { exact: true })).toHaveText('Fixture instructions.');
+  await reading.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await expect(reading).toHaveCount(0);
   await expect(settings.getByRole('row', { name: 'ui-taste', exact: true })).toContainText('Installed');
+  await settings.getByRole('tab', { name: /^Installed/ }).click();
+  await expect(settings.getByRole('switch', { name: 'Enable stable-skill-id', exact: true })).not.toBeChecked();
+  await settings.getByRole('tab', { name: 'Skill marketplace', exact: true }).click();
   await expect(settings.getByRole('row', { name: 'ui-taste', exact: true }).getByRole('alert')).toHaveCount(0);
   await expect(settings.getByRole('button', { name: 'Install ui-taste', exact: true })).toHaveCount(0);
   for (const size of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 'mobile', width: 390, height: 844 }]) {
@@ -275,4 +295,37 @@ test('market installs by skill identifier and fits light/dark desktop and mobile
       await page.screenshot({ path: `artifacts/skills-market-${size.name}-${theme}-${info.project.name}.png`, animations: 'disabled' });
     }
   }
+});
+
+test('a skill installed from a link arrives switched off and opens for reading, while a local import stays on', async ({ page }, info) => {
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const skill = (name: string) => {
+    const folder = join(seed.root, 'link-fixture', name); mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'SKILL.md'), `---\nname: ${name}\ndescription: Fixture for the link form.\n---\nRead this before it runs.`);
+    return folder;
+  };
+  const linked = skill('linked-skill'), imported = skill('imported-skill');
+  const bodies: unknown[] = [];
+  await page.route('**/api/settings/skills/install', (route) => { bodies.push(route.request().postDataJSON()); return route.fallback(); });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Application settings', exact: true }).click();
+  const settings = page.getByRole('region', { name: 'Application settings', exact: true });
+  await settings.getByRole('tab', { name: 'Skills', exact: true }).click();
+  await settings.getByRole('button', { name: 'Install from link', exact: true }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Source link', { exact: true }).fill(linked);
+  await form.getByRole('button', { name: 'Install skill', exact: true }).click();
+  await expect.poll(() => bodies).toEqual([{ source: linked, enabled: false }]);
+  const reading = page.getByRole('dialog', { name: 'linked-skill', exact: true });
+  await expect(reading.getByText('This skill is installed but off. Read it, then enable it.', { exact: true })).toBeVisible();
+  await expect(reading.getByLabel('Skill file content', { exact: true })).toContainText('Read this before it runs.');
+  await reading.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await expect(settings.getByRole('switch', { name: 'Enable linked-skill', exact: true })).not.toBeChecked();
+  // Importing the learner's own local folder is only a reference and stays enabled.
+  await settings.getByRole('button', { name: 'Import local directory', exact: true }).click();
+  await form.getByLabel('Directory or SKILL.md path', { exact: true }).fill(imported);
+  await form.getByRole('button', { name: 'Add directory', exact: true }).click();
+  await expect(settings.getByRole('switch', { name: 'Enable imported-skill', exact: true })).toBeChecked();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

@@ -121,7 +121,7 @@ export const mcpServerSchema = z.object({
   cwd: z.string().min(1).optional(), env: stringMap.optional(),
   url: z.url().refine((value) => /^https?:/.test(value), 'Use an HTTP or HTTPS URL.').optional(),
   headers: stringMap.optional(), enabled: z.boolean().optional(),
-  timeout: z.number().positive().finite().optional(),
+  timeout: z.number().positive().max(86_400).optional(),
 }).strict().superRefine((value, ctx) => {
   if (!!value.command === !!value.url || value.command && (value.type === 'http' || value.type === 'streamable-http' || value.headers)
     || value.url && (value.type === 'stdio' || value.args || value.cwd || value.env)) {
@@ -148,6 +148,8 @@ export const skillConfigurationSchema = z.object({
 export type SkillConfiguration = z.infer<typeof skillConfigurationSchema>;
 export const skillInstallSchema = z.object({ source: z.string().trim().min(1),
   skill: z.string().trim().min(1).refine((name) => !name.startsWith('-'), 'A skill name cannot be a command option.').optional(),
+  /** Defaults to true. The skill market installs with false so the learner reads the skill before turning it on. */
+  enabled: z.boolean().optional(),
 }).strict();
 export const skillPathSchema = z.object({ filePath: z.string().min(1) }).strict();
 export const skillLocalSchema = z.object({ path: z.string().trim().min(1) }).strict();

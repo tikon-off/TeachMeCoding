@@ -540,7 +540,8 @@ export class TeachingRuntime {
       };
       const prepared = await prepareTools({ scenarioTools: scenario.tools,
         cwd: projectCwd, scope: readScope, hasSkills: !!skills?.skills.length,
-        mcp: this.options.mcp, search: this.options.search, webFetch: this.options.webFetch, webFetchAccess, library: this.options.library, bash, signal: entry.controller.signal });
+        // MCP calls need no approval, so only a conversation the learner is following may use them; background tasks get none.
+        mcp: conversation ? this.options.mcp : undefined, search: this.options.search, webFetch: this.options.webFetch, webFetchAccess, library: this.options.library, bash, signal: entry.controller.signal });
       const modelRuntime = await this.models!.sessionRuntime(choice.model);
       if (entry.ended) return;
       const cwd = projectCwd();

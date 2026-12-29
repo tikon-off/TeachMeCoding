@@ -147,15 +147,17 @@ Add MCP servers in **Settings → MCP**, either through the form or by pasting J
 | Field | Applies to | Description |
 | --- | --- | --- |
 | `command`, `args` | stdio | Executable name and arguments, not a shell command string |
-| `cwd` | stdio | Working directory; relative paths are resolved against the data directory |
+| `cwd` | stdio | Working directory; defaults to the learner's home folder. Use an absolute path or one starting with `~/`; other relative paths are refused |
 | `env` | stdio | Additional environment variables |
 | `url`, `headers` | Streamable HTTP | Server address and request headers |
 | `enabled` | All | The server does not start when set to `false` |
-| `timeout` | All | In seconds; defaults to 60 |
+| `timeout` | All | In seconds, up to 86,400; defaults to 60 |
 
 - `env` and `headers` accept only literal values; `${VAR}` references and command expansion are not supported. Put authentication information in these fields, not in URLs or startup arguments.
-- The configuration is saved in `mcp.json` in the data directory (POSIX mode `0600`). The Settings page hides the values of `env` and `headers`; saving an unchanged mask preserves the original value.
-- The list of available tools is fixed at the start of each Agent run. Configuration changes apply to subsequent runs.
+- The configuration is saved in `mcp.json` in the data directory (POSIX mode `0600`). The Settings page hides the values of `env` and `headers`; saving an unchanged mask preserves the original value only while the server's address (or command, arguments, working directory and the other environment entries) is unchanged; after changing any of them, enter the values again.
+- A tool result is cut to its first 50,000 characters of text (the result is marked as cut), and images larger than 1 MB, or beyond 2 MB per result, are dropped.
+- The list of available tools is fixed at the start of each Agent run. Configuration changes apply to subsequent runs. A run waits at most about 5 seconds for servers that are still connecting and uses the ones that are ready; the others join later runs, and a server that was still connecting after one such wait is not waited for again.
+- MCP tools are available in conversations only. Background tasks (lesson, assessment and evaluation generation) do not get them, because nobody is there to watch their calls.
 - Legacy SSE transport, remote OAuth sign-in, and MCP resources and prompts are not currently supported.
 
 > [!WARNING]
@@ -166,10 +168,10 @@ Add MCP servers in **Settings → MCP**, either through the form or by pasting J
 Manage skills in **Settings → Skills**:
 
 - **Skill marketplace**: browse the All Time, Trending, and Hot leaderboards on [skills.sh](https://skills.sh), or search all skills.
-- **Install from link**: supports skills.sh skill pages, HTTPS repositories or publishing sites, and `owner/repo` shorthand. Specify the skill name when a source contains multiple skills.
+- **Install from link**: supports skills.sh skill pages, HTTPS repositories or publishing sites, and `owner/repo` shorthand. Specify the skill name when a source contains multiple skills. A skill installed from the marketplace or from a link arrives switched off and its details open at once, so you can read `SKILL.md` and the file list before pressing **Enable skill**.
 - **Import local directory**: reference a local skill directory or a single Markdown file (using an absolute path or a path starting with `~/`).
 - **Installed**: view details, enable or disable, check for updates, and uninstall.
 
-Installation uses a pinned version of the [Skills CLI](https://github.com/vercel-labs/skills) to fetch files in a separate temporary directory, without passing through model credentials, SSH agent access, or Git configuration. Files are validated before being placed in `skills/` in the data directory. Installation does not run scripts in the package or install dependencies, but fetching still runs with local account permissions. Local modifications detected during an update check are not overwritten. Removing a local reference only hides the skill; it does not delete the original files.
+Installation uses a pinned version of the [Skills CLI](https://github.com/vercel-labs/skills) to fetch files in a separate temporary directory, without passing through model credentials, SSH agent access, or Git configuration. Files are validated before being placed in `skills/` in the data directory; a skill source that contains a symbolic link, or that reaches its skill folder through one, is refused, and so is a local source path that is itself a link. The repository is cloned into a folder under the system temporary directory (removed afterwards); only the copy and the move into `skills/` happen in the data directory. Installation does not run scripts in the package or install dependencies, but fetching still runs with local account permissions. Local modifications detected during an update check are not overwritten. Removing a local reference only hides the skill; it does not delete the original files.
 
 Enabled skills are listed by name and description in the system prompt, and the model uses the `read` tool to read their full content when needed. Skills declaring `disable-model-invocation: true` are not listed automatically. Any enabled skill can be invoked explicitly by starting a message with `/skill:name your request`. Skill changes apply to runs started afterward.

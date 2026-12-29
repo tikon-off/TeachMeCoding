@@ -124,7 +124,7 @@
     "sources": "Sources"
   },
   "mcp": {
-    "description": "Connect external tools for the Agent to call as needed.",
+    "description": "Connect external tools for the Agent to call as needed. The Agent calls enabled tools without asking you first.",
     "addServer": "Add MCP Server",
     "loading": "Loading MCP settings…",
     "empty": "No MCP servers configured yet.",
@@ -165,7 +165,7 @@
     "advancedStdio": "Environment, directory, timeout",
     "advancedHttp": "Timeout",
     "directory": "Working directory",
-    "defaultDirectory": "Leave blank to use the default directory",
+    "defaultDirectory": "Leave blank to use your home folder. Otherwise an absolute path or ~/…",
     "timeout": "Request timeout (seconds)",
     "enable": "Enable server",
     "enableAfterAdding": "Enable after adding",
@@ -191,7 +191,7 @@
       "singleServer": "Please add one MCP Server at a time. The configuration must contain only one server.",
       "invalidName": "The server name must not be empty and can contain only letters, numbers, underscores, and hyphens.",
       "invalidUrl": "Please enter a valid HTTP or HTTPS address.",
-      "invalidTimeout": "The timeout must be a number of seconds greater than 0.",
+      "invalidTimeout": "The timeout must be a number of seconds greater than 0 and at most 86,400.",
       "mixedTransport": "Invalid configuration: enter a launch command for stdio or a server address for HTTP. Do not mix connection fields.",
       "invalidJson": "The configuration is not valid JSON. Please check it before saving."
     }
@@ -281,6 +281,8 @@
     "file": "Skill file",
     "loadingFile": "Loading file…",
     "content": "Skill file content",
-    "loading": "Loading skill…"
+    "loading": "Loading skill…",
+    "disabledNotice": "This skill is installed but off. Read it, then enable it.",
+    "enable": "Enable skill"
   }
 }

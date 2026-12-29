@@ -27,8 +27,6 @@ export function settingsApi(models?: ModelService, mcp?: McpService, skills?: Sk
   api.post('/settings/search', async (c) => c.json(await search!.save(await c.req.json())));
   api.post('/settings/search/test', async (c) => c.json(await search!.test(await c.req.json(), c.req.raw.signal)));
   api.get('/settings/mcp', (c) => c.json(mcp!.settings()));
-  api.post('/settings/mcp', async (c) => c.json(await mcp!.save(await c.req.json())));
-  api.post('/settings/mcp/reconnect', async (c) => c.json(await mcp!.reconnect()));
   api.post('/settings/mcp/servers', async (c) => c.json(await mcp!.saveServer(await c.req.json()), 201));
   api.post('/settings/mcp/servers/:server', async (c) => c.json(await mcp!.saveServer(await c.req.json(), c.req.param('server'))));
   api.post('/settings/mcp/servers/:server/delete', async (c) => c.json(await mcp!.removeServer(c.req.param('server'))));
