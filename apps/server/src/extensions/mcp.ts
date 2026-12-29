@@ -156,8 +156,14 @@ export class McpService {
   }
   /** A masked value stands for the stored secret only while the server it was saved for is unchanged. */
   private restoreSecrets(config: McpServerConfiguration, previous?: McpServerConfiguration) {
+    // The target is what the secret would be handed to: the address, or the command with its arguments, folder and any other
+    // environment entry (a changed PATH or NODE_OPTIONS runs different code with the same token).
+    const hidden = new Set(Object.entries(config.env ?? {}).filter(([, value]) => value === mask).map(([key]) => key));
+    const visibleEnv = (env?: Record<string, string>) => JSON.stringify(Object.entries(env ?? {})
+      .filter(([key, value]) => !hidden.has(key) && value !== mask).sort(([a], [b]) => a.localeCompare(b)));
     const sameTarget = previous !== undefined && config.url === previous.url && config.command === previous.command
-      && JSON.stringify(config.args ?? []) === JSON.stringify(previous.args ?? []);
+      && JSON.stringify(config.args ?? []) === JSON.stringify(previous.args ?? []) && config.cwd === previous.cwd
+      && visibleEnv(config.env) === visibleEnv(previous.env);
     for (const field of ['env', 'headers'] as const) for (const [key, value] of Object.entries(config[field] ?? {})) if (value === mask) {
       const original = sameTarget ? previous[field]?.[key] : undefined;
       if (original === undefined) throw new BusinessError(400, { code: 'MCP_SECRET_REQUIRED' });

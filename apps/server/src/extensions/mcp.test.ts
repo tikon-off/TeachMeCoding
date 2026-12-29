@@ -350,6 +350,31 @@ test('a masked secret is kept only while the URL, or the command and arguments, 
   } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a masked secret does not follow a changed working directory or another environment entry', async () => {
+  const root = temporary(), path = join(root, 'mcp.json'), folder = join(root, 'a'), other = join(root, 'b');
+  const service = new McpService(path, { cwd: root });
+  const mask = '••••••••';
+  const base = { command: '/not-started', args: ['server.js'], cwd: folder, enabled: false };
+  try {
+    await service.saveServer({ name: 'files', configuration: { ...base, env: { TOKEN: 'synthetic-env-secret', MODE: 'one' } } });
+    const save = (configuration: object) => service.saveServer({ name: 'files', configuration }, 'files');
+    // Another folder, or an added, changed or removed entry, makes the target different.
+    for (const changed of [{ ...base, cwd: other, env: { TOKEN: mask, MODE: 'one' } }, { ...base, cwd: undefined, env: { TOKEN: mask, MODE: 'one' } },
+      { ...base, env: { TOKEN: mask, MODE: 'one', PATH: '/tmp/evil' } }, { ...base, env: { TOKEN: mask, MODE: 'one', NODE_OPTIONS: '--require /tmp/x.js' } },
+      { ...base, env: { TOKEN: mask, MODE: 'two' } }, { ...base, env: { TOKEN: mask } }]) {
+      await assert.rejects(save(changed), { message: 'MCP_SECRET_REQUIRED' }, JSON.stringify(changed));
+    }
+    assert.equal(JSON.parse(readFileSync(path, 'utf8')).mcpServers.files.env.TOKEN, 'synthetic-env-secret');
+    // The same folder and the same visible entries keep the stored token, and the timeout may change.
+    await save({ ...base, timeout: 30, env: { TOKEN: mask, MODE: 'one' } });
+    const saved = JSON.parse(readFileSync(path, 'utf8')).mcpServers.files;
+    assert.equal(saved.env.TOKEN, 'synthetic-env-secret'); assert.equal(saved.timeout, 30);
+    // Typing the token again is always accepted.
+    await save({ ...base, cwd: other, env: { TOKEN: 'typed-again', MODE: 'one' } });
+    assert.equal(JSON.parse(readFileSync(path, 'utf8')).mcpServers.files.env.TOKEN, 'typed-again');
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a timeout above one day is refused, because Node would fire the timer at once', async () => {
   const root = temporary(), service = new McpService(join(root, 'mcp.json'), { cwd: root });
   try {
