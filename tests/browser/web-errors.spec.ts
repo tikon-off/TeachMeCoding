@@ -102,3 +102,90 @@ test('a file whose autosave failed keeps its mark after another action hides the
   await expect.poll(() => readFileSync(join(root, 'unsaved-mark.rs'), 'utf8')).toBe('// not saved!');
   await expect(page.locator('[data-save-issue]')).toHaveCount(0);
 });
+
+/** A workspace with one running task whose stream and events the test controls. */
+async function followRun(page: Page, spaceId: string, behave: { events: () => 'down' | 'failed' }) {
+  const run = (state: 'running' | 'failed') => ({ id: 'run-controlled', unitId: null, sessionId: null, kind: 'lesson', state, error: null, cancelled: false, createdAt: 1 });
+  // An open stream never ends, like the real one; a route cannot hold a response open, so the page's fetch answers for it.
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = (input, init) => String(input instanceof Request ? input.url : input).includes('/runs/run-controlled/stream') && (window as unknown as { streamOpen?: boolean }).streamOpen
+      ? Promise.resolve(new Response(new ReadableStream({ start(stream) { stream.enqueue(new TextEncoder().encode(': keep-alive\n\n')); } }), { headers: { 'Content-Type': 'text/event-stream' } }))
+      : original(input, init);
+  });
+  await page.route(`**/api/spaces/${spaceId}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, runs: [...body.runs, run(behave.events() === 'failed' ? 'failed' : 'running')] } });
+  });
+  await page.route(/\/runs\/run-controlled\/stream/, (route) => route.fulfill({ status: 503, json: { code: 'LOCAL_DATA_UNAVAILABLE' } }));
+  await page.route(/\/runs\/run-controlled\/events/, (route) => behave.events() === 'down'
+    ? route.fulfill({ status: 503, json: { code: 'LOCAL_DATA_UNAVAILABLE' } })
+    : route.fulfill({ json: { run: { ...run('failed'), error: { code: 'LOCAL_ACTION_FAILED' } }, events: [{ runId: 'run-controlled', seq: 1, data: { type: 'state', state: 'failed', error: { code: 'LOCAL_ACTION_FAILED' } } }] } }));
+}
+
+test('the error about a run goes away as soon as its stream is open again, not only after the next disconnect', async ({ page }, info) => {
+  const data = seed(info);
+  await followRun(page, data.spaceId, { events: () => 'down' });
+  await page.goto(`/?space=${data.spaceId}&tab=route`);
+  const alert = page.getByRole('alert').filter({ hasText: 'Unable to save or read local data' });
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  // The service answers the stream again and keeps it open; reading the events stays broken.
+  await page.evaluate(() => { (window as unknown as { streamOpen: boolean }).streamOpen = true; });
+  await expect(alert).toHaveCount(0, { timeout: 10_000 });
+  await page.waitForTimeout(2500);
+  await expect(alert).toHaveCount(0);
+});
+
+test('an unrelated error that arrives while the stream error is shown is not wiped when the stream recovers', async ({ page }, info) => {
+  const data = seed(info);
+  let phase: 'down' | 'failed' = 'down';
+  await followRun(page, data.spaceId, { events: () => phase });
+  await page.goto(`/?space=${data.spaceId}&tab=route`);
+  await expect(page.getByRole('alert').filter({ hasText: 'Unable to save or read local data' })).toBeVisible({ timeout: 15_000 });
+  // The run ends with its own failure, read while recovering.
+  phase = 'failed';
+  const failed = page.getByRole('alert').filter({ hasText: 'The local action failed' });
+  await expect(failed).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(2500);
+  await expect(failed).toBeVisible();
+  await expect(failed.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+});
+
+test('a failed Reload from disk keeps the choice open, and Keep mine removes the message that sent the learner there', async ({ page }, info) => {
+  const { root, tree, ide } = await openIde(page, info, { 'conflict-reload.rs': '// base' });
+  const file = join(root, 'conflict-reload.rs');
+  await tree.getByRole('treeitem', { name: 'conflict-reload.rs', exact: true }).click();
+  const editor = visible(page, 'Edit conflict-reload.rs');
+  await expect(editor).toHaveText('// base', { useInnerText: true });
+  writeFileSync(file, '// accepted agent change');
+  await editor.press('End'); await editor.pressSequentially('!');
+  const changed = ide.getByRole('status').filter({ hasText: /^Changed on disk$/ });
+  await expect(changed).toBeVisible();
+  let broken = true;
+  await page.route(/\/project\/file\?path=conflict-reload\.rs/, (route) => broken ? route.fulfill({ status: 503, json: { code: 'LOCAL_DATA_UNAVAILABLE' } }) : route.continue());
+  await ide.getByRole('button', { name: 'Reload from disk', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Unable to save or read local data' })).toBeVisible();
+  await expect(changed).toBeVisible();
+  await expect(ide.getByRole('button', { name: 'Keep mine', exact: true })).toBeVisible();
+  await expect(page.locator('[data-save-issue="conflict"]').first()).toBeVisible();
+  await expect(editor).toHaveText('// base!', { useInnerText: true });
+  broken = false;
+  await ide.getByRole('button', { name: 'Reload from disk', exact: true }).click();
+  await expect(editor).toHaveText('// accepted agent change', { useInnerText: true });
+  await expect(page.locator('[data-save-issue]')).toHaveCount(0);
+  // Renaming needs everything saved, so a conflicted file stops it with a message; choosing removes that message.
+  await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially('?');
+  await expect.poll(() => readFileSync(file, 'utf8')).toBe('// accepted agent change?');
+  writeFileSync(file, '// changed again');
+  await editor.pressSequentially('?');
+  await expect(changed).toBeVisible();
+  await tree.getByRole('treeitem', { name: 'conflict-reload.rs', exact: true }).press('F2');
+  await visible(page, 'Rename').fill('conflict-renamed.rs');
+  await visible(page, 'Rename').press('Enter');
+  const message = page.getByRole('alert').filter({ hasText: 'conflict-reload.rs changed on disk' });
+  await expect(message.first()).toBeVisible();
+  await visible(page, 'Rename').press('Escape');
+  await ide.getByRole('button', { name: 'Keep mine', exact: true }).click();
+  await expect(message).toHaveCount(0);
+});

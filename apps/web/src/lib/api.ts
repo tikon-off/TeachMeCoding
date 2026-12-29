@@ -83,13 +83,14 @@ export async function downloadLibraryFile(file: LibraryDocument) {
 }
 
 /** A subscription only reads durable events. Aborting it never stops the server run. */
-export async function streamRun(path: string, after: number, signal: AbortSignal, receive: (event: RunEvent) => void) {
+export async function streamRun(path: string, after: number, signal: AbortSignal, receive: (event: RunEvent) => void, opened?: () => void) {
   const idle = new AbortController()
   let timer = setTimeout(() => idle.abort(), 20_000)
   let reader: ReadableStreamDefaultReader<string> | undefined;
   try {
     const response = await authorizedFetch(`${path}/stream?after=${after}`, { signal: AbortSignal.any([signal, idle.signal]) });
     if (!response.ok || !response.body) throw new ApiError(response.status, undefined, notice('common', 'errors.stream'));
+    opened?.()
     reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
     while (true) {

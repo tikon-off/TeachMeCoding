@@ -70,3 +70,13 @@ test('a business error keeps its code', async () => {
   serve(() => Response.json({ code: 'LOCAL_DATA_UNAVAILABLE' }, { status: 503 }))
   assert.deepEqual(noticeOf(await failure(() => api('/ping'))), { code: 'LOCAL_DATA_UNAVAILABLE', params: undefined })
 })
+
+test('a stream reports that it is open only once the service has accepted it', async () => {
+  let opened = 0
+  serve(() => new Response(new ReadableStream({ start(stream) { stream.enqueue(new TextEncoder().encode(': keep-alive\n\n')); stream.close() } })))
+  await streamRun('/runs/1', 0, new AbortController().signal, () => {}, () => { opened++ })
+  assert.equal(opened, 1)
+  serve(() => new Response('{}', { status: 503 }))
+  await failure(() => streamRun('/runs/1', 0, new AbortController().signal, () => {}, () => { opened++ }))
+  assert.equal(opened, 1)
+})

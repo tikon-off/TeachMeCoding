@@ -179,12 +179,14 @@ export function usePersistentModel(): AppModel {
   const [globalView, setGlobalView] = useState<GlobalView>('home')
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<NoticeValue>(null)
+  const [error, setErrorState] = useState<NoticeValue>(null)
   const [capabilities, setCapabilities] = useState({ agent: false, terminal: false, assessment: false })
   const refreshCapabilities = () => { void api<AppModel['capabilities']>('/capabilities').then(setCapabilities).catch(() => {}) }
   const subscriptions = useRef(new Map<string, AbortController>())
   const terminals = useRef(new Map<string, LocalTerminal>())
   const errorRef = useRef<NoticeValue>(null)
+  // The ref always holds what is on screen, so code that clears "its own" error can tell whether it is still showing.
+  const setError = (value: NoticeValue) => { errorRef.current = value; setErrorState(value) }
   const retry = useRef<() => void>(() => {})
   const inFlight = useRef(new Map<string, Promise<unknown>>())
   const fileSaves = useRef(new Map<string, Promise<void>>())
@@ -531,7 +533,8 @@ export function usePersistentModel(): AppModel {
         while (!controller.signal.aborted) {
           let finalizing = false
           try {
-            if (!terminal) await streamRun(`/spaces/${space}/runs/${work.id}`, cursor, controller.signal, receive)
+            // An open stream means the service answers again, so a failure message about it is out of date.
+            if (!terminal) await streamRun(`/spaces/${space}/runs/${work.id}`, cursor, controller.signal, receive, () => { failures = 0; clearStreamError() })
             if (controller.signal.aborted) return
             if (terminal) {
               finalizing = true
@@ -769,12 +772,21 @@ export function usePersistentModel(): AppModel {
     if (!current) return
     const space = current.id, key = `${space}:${path}`, disk = fileConflicts.current.get(key)
     if (!disk) return
-    fileConflicts.current.delete(key); sentContents.current.delete(key)
+    const resolved = () => {
+      fileConflicts.current.delete(key); sentContents.current.delete(key)
+      // The message that sent the learner here (from a rename, a confirmation or the terminal) is out of date now.
+      const shown = errorRef.current
+      if (shown instanceof NoticeError && 'key' in shown.notice && shown.notice.key === 'errors.fileChangedOnDisk' && shown.notice.values.path === path) setError(null)
+    }
     if (keep === 'editor') {
       // Save against the disk version the learner has seen; if the disk moved again the conflict comes back.
+      resolved()
       change(space, (s) => ({ ...s, files: { ...s.files, [path]: disk } }))
       void saveFile(space, path).catch(() => {})
-    } else void run(`file:${key}`, () => readFile(space, path))
+    } else {
+      // The conflict stays until the file is read: autosave stays off meanwhile, and a failed read leaves the choice open.
+      void run(`file:${key}`, async () => { await readFile(space, path); resolved(); publish() })
+    }
   }
   const flushFiles = async (space: string) => {
     while (true) {
