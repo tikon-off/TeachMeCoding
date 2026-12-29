@@ -355,3 +355,52 @@ test('a timeout above one day is refused, because Node would fire the timer at o
     assert.equal(service.settings().configuration.mcpServers.slow!.timeout, 86_400);
   } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
 });
+
+test('a large tool result is cut to 50,000 characters, large images are dropped, and the result is marked as cut', async () => {
+  const root = temporary(), small = Buffer.alloc(1000, 1).toString('base64'), large = Buffer.alloc(1_100_000, 1).toString('base64');
+  const server = createServer(async (req, res) => {
+    if (req.method === 'GET' || req.method === 'DELETE') { res.writeHead(405).end(); return; }
+    let body = ''; for await (const part of req) body += part;
+    const message = JSON.parse(body);
+    if (!('id' in message)) { res.writeHead(202).end(); return; }
+    const tool = (name: string) => ({ name, inputSchema: { type: 'object', properties: {} } });
+    const text = (length: number) => ({ type: 'text', text: 'x'.repeat(length) });
+    const results: Record<string, unknown> = {
+      big: { content: [text(8_000_000)], structuredContent: { rows: 'y'.repeat(200_000) } },
+      two: { content: [text(30_000), text(30_000), text(10)] },
+      exact: { content: [text(50_000)] },
+      images: { content: [{ type: 'image', data: small, mimeType: 'image/png' }, { type: 'image', data: large, mimeType: 'image/png' }] },
+    };
+    const result = message.method === 'initialize' ? { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'size-fixture', version: '1' } }
+      : message.method === 'tools/list' ? { tools: Object.keys(results).map(tool) } : results[message.params.name];
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address(); assert.ok(address && typeof address !== 'string');
+  const service = new McpService(join(root, 'mcp.json'), { cwd: root });
+  try {
+    await service.saveServer({ name: 'sizes', configuration: { url: `http://127.0.0.1:${address.port}/mcp` } });
+    const tools = await service.tools();
+    const run = (name: string) => tools.find((tool) => tool.name === mcpToolName('sizes', name))!.execute(name, {});
+    const textLength = (content: { type: string; text?: string }[]) => content.filter((block) => block.type === 'text').map((block) => block.text!).join('').length;
+    const big = await run('big');
+    assert.equal(big.content[0]!.type, 'text');
+    assert.equal(big.content.length, 2); assert.equal((big.content[0] as { text: string }).text.length, 50_000);
+    assert.match((big.content[1] as { text: string }).text, /cut: only the first 50,000 characters/);
+    assert.equal(big.structuredContent, undefined, 'a huge structured copy is not kept');
+    assert.deepEqual((big.details as { truncated?: boolean }).truncated, true);
+    // The limit is shared by all text blocks of one result.
+    const two = await run('two');
+    assert.deepEqual(two.content.slice(0, 2).map((block) => (block as { text: string }).text.length), [30_000, 20_000]);
+    assert.equal((two.details as { truncated?: boolean }).truncated, true);
+    // A result of exactly 50,000 characters is complete and unmarked.
+    const exact = await run('exact');
+    assert.equal(exact.content.length, 1); assert.equal(textLength(exact.content as never), 50_000);
+    assert.equal((exact.details as { truncated?: boolean }).truncated, undefined);
+    const images = await run('images');
+    assert.equal(images.content[0]!.type, 'image');
+    assert.deepEqual(images.content[1], { type: 'text', text: '[An image larger than 1 MB was omitted.]' });
+    assert.equal((images.details as { truncated?: boolean }).truncated, true);
+    assert.ok(JSON.stringify(images).length < 10_000, 'the large image is not carried along');
+  } finally { await service.close(); await new Promise<void>((resolve) => server.close(() => resolve())); rmSync(root, { recursive: true, force: true }); }
+});

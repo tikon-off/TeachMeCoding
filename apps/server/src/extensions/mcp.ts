@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { homedir } from 'node:os';
-import { McpClient, StdioTransport, StreamableHttpTransport, toLlmContent, type McpTransport } from '@earendil-works/pi-mcp';
+import { McpClient, StdioTransport, StreamableHttpTransport, toLlmContent, type LlmContent, type McpTransport } from '@earendil-works/pi-mcp';
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { mcpConfigurationSchema, mcpServerEntrySchema, type McpConfiguration, type McpSettings, type McpServerConfiguration } from '@remind-me-how-to-code/contracts';
@@ -15,6 +15,28 @@ function hasEnvironmentReference(config: McpServerConfiguration) {
 }
 /** A stdio server starts in an absolute folder or one under the learner's home; anything relative is refused. */
 const validWorkingDirectory = (cwd?: string) => cwd === undefined || cwd.startsWith('~/') || isAbsolute(cwd);
+const maxResultText = 50_000;
+const maxResultImageBytes = 1_000_000;
+/** One tool result must not fill the model's context: keep the first 50,000 characters and drop large images. */
+function limitResult(content: LlmContent[], structured: Record<string, unknown> | undefined) {
+  let remaining = maxResultText, cut = false;
+  const kept: LlmContent[] = [];
+  for (const block of content) {
+    if (block.type === 'image') {
+      if (block.data.length * 0.75 > maxResultImageBytes) { cut = true; kept.push({ type: 'text', text: '[An image larger than 1 MB was omitted.]' }); }
+      else kept.push(block);
+    } else if (block.text.length <= remaining) { remaining -= block.text.length; kept.push(block); }
+    else {
+      cut = true;
+      if (remaining > 0) kept.push({ type: 'text', text: block.text.slice(0, remaining) });
+      remaining = 0;
+    }
+  }
+  const structuredContent = structured && JSON.stringify(structured).length <= maxResultText ? structured : undefined;
+  if (structured && !structuredContent) cut = true;
+  if (cut) kept.push({ type: 'text', text: `[The MCP result was cut: only the first ${maxResultText.toLocaleString('en-US')} characters of text were kept.]` });
+  return { content: kept, structuredContent, cut };
+}
 type Connection = { config: McpServerConfiguration; status: McpSettings['servers'][number]; client: McpClient;
   tools: AgentTool[]; ready: Promise<void> };
 
@@ -78,8 +100,9 @@ export class McpService {
             try {
               const result = await client.callTool(tool.name, args as Record<string, unknown>, { signal, timeoutMs: (config.timeout ?? 60) * 1000,
                 onProgress: (progress) => onUpdate?.({ content: [{ type: 'text', text: progress.message ?? 'The MCP tool is running.' }], details: {} }) });
-              return { content: toLlmContent(result), ...(result.structuredContent ? { structuredContent: JSON.parse(JSON.stringify(result.structuredContent)) } : {}),
-                isError: result.isError === true, details: { sources: [{ kind: 'mcp', server: name, tool: tool.name }] } };
+              const limited = limitResult(toLlmContent(result), result.structuredContent);
+              return { content: limited.content, ...(limited.structuredContent ? { structuredContent: JSON.parse(JSON.stringify(limited.structuredContent)) } : {}),
+                isError: result.isError === true, details: { sources: [{ kind: 'mcp', server: name, tool: tool.name }], ...(limited.cut ? { truncated: true } : {}) } };
             } catch {
               // Never copy transport error bodies, headers, env or stderr into a transcript.
               throw new Error(signal?.aborted ? 'The MCP call was cancelled.' : `MCP ${name}/${tool.name} call failed; check the server connection.`);
