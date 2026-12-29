@@ -387,7 +387,7 @@ test('a timeout above one day is refused, because Node would fire the timer at o
 });
 
 test('a large tool result is cut to 50,000 characters, large images are dropped, and the result is marked as cut', async () => {
-  const root = temporary(), small = Buffer.alloc(1000, 1).toString('base64'), large = Buffer.alloc(1_100_000, 1).toString('base64');
+  const root = temporary(), small = Buffer.alloc(1000, 1).toString('base64'), large = Buffer.alloc(1_100_000, 1).toString('base64'), medium = Buffer.alloc(900_000, 1).toString('base64');
   const server = createServer(async (req, res) => {
     if (req.method === 'GET' || req.method === 'DELETE') { res.writeHead(405).end(); return; }
     let body = ''; for await (const part of req) body += part;
@@ -400,6 +400,8 @@ test('a large tool result is cut to 50,000 characters, large images are dropped,
       two: { content: [text(30_000), text(30_000), text(10)] },
       exact: { content: [text(50_000)] },
       images: { content: [{ type: 'image', data: small, mimeType: 'image/png' }, { type: 'image', data: large, mimeType: 'image/png' }] },
+      gallery: { content: [1, 2, 3].map(() => ({ type: 'image', data: medium, mimeType: 'image/png' })) },
+      bigstructure: { content: [text(10)], structuredContent: { rows: 'y'.repeat(60_000) } },
     };
     const result = message.method === 'initialize' ? { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'size-fixture', version: '1' } }
       : message.method === 'tools/list' ? { tools: Object.keys(results).map(tool) } : results[message.params.name];
@@ -429,9 +431,21 @@ test('a large tool result is cut to 50,000 characters, large images are dropped,
     assert.equal((exact.details as { truncated?: boolean }).truncated, undefined);
     const images = await run('images');
     assert.equal(images.content[0]!.type, 'image');
-    assert.deepEqual(images.content[1], { type: 'text', text: '[An image larger than 1 MB was omitted.]' });
+    assert.deepEqual(images.content[1], { type: 'text', text: '[An image was omitted: images are limited to 1 MB each and 2 MB per result.]' });
+    assert.equal(images.content.length, 2, 'only images were cut, so there is no note about characters');
     assert.equal((images.details as { truncated?: boolean }).truncated, true);
     assert.ok(JSON.stringify(images).length < 10_000, 'the large image is not carried along');
+    // Images share one budget of 2 MB per result: two of 0.9 MB fit, the third does not.
+    const gallery = await run('gallery');
+    assert.deepEqual(gallery.content.map((block) => block.type), ['image', 'image', 'text']);
+    assert.match((gallery.content[2] as { text: string }).text, /images are limited to 1 MB each and 2 MB per result/);
+    assert.doesNotMatch(JSON.stringify(gallery.content.map((block) => block.type === 'text' ? block.text : '')), /characters/);
+    assert.equal((gallery.details as { truncated?: boolean }).truncated, true);
+    // Only the structured copy is too long: the note says so, not that text was cut.
+    const structure = await run('bigstructure');
+    assert.equal(structure.structuredContent, undefined);
+    assert.match((structure.content.at(-1) as { text: string }).text, /structured copy .* left out/);
+    assert.equal((structure.content[0] as { text: string }).text.length, 10);
   } finally { await service.close(); await new Promise<void>((resolve) => server.close(() => resolve())); rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -446,5 +460,8 @@ test('a server that hangs while starting does not delay the tools of the ready o
     assert.equal(tools.length, 4);
     const states = Object.fromEntries(service.settings().servers.map((server) => [server.name, server.state]));
     assert.deepEqual(states, { hanging: 'connecting', ready: 'connected' });
+    // The server that outlived one wait window is not waited for again.
+    const again = Date.now(); assert.equal((await service.tools()).length, 4);
+    assert.ok(Date.now() - again < 250, `the second call waited ${Date.now() - again} ms`);
   } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
 });

@@ -16,29 +16,33 @@ function hasEnvironmentReference(config: McpServerConfiguration) {
 /** A stdio server starts in an absolute folder or one under the learner's home; anything relative is refused. */
 const validWorkingDirectory = (cwd?: string) => cwd === undefined || cwd.startsWith('~/') || isAbsolute(cwd);
 const maxResultText = 50_000;
-const maxResultImageBytes = 1_000_000;
-/** One tool result must not fill the model's context: keep the first 50,000 characters and drop large images. */
+const maxImageBytes = 1_000_000, maxImagesTotalBytes = 2_000_000;
+/** One tool result must not fill the model's context: keep the first 50,000 characters, and images up to 1 MB each and 2 MB together. */
 function limitResult(content: LlmContent[], structured: Record<string, unknown> | undefined) {
-  let remaining = maxResultText, cut = false;
+  let remaining = maxResultText, imageBudget = maxImagesTotalBytes, textCut = false, imageCut = false;
   const kept: LlmContent[] = [];
   for (const block of content) {
     if (block.type === 'image') {
-      if (block.data.length * 0.75 > maxResultImageBytes) { cut = true; kept.push({ type: 'text', text: '[An image larger than 1 MB was omitted.]' }); }
-      else kept.push(block);
+      const bytes = block.data.length * 0.75;
+      if (bytes > maxImageBytes || bytes > imageBudget) { imageCut = true; kept.push({ type: 'text', text: '[An image was omitted: images are limited to 1 MB each and 2 MB per result.]' }); }
+      else { imageBudget -= bytes; kept.push(block); }
     } else if (block.text.length <= remaining) { remaining -= block.text.length; kept.push(block); }
     else {
-      cut = true;
+      textCut = true;
       if (remaining > 0) kept.push({ type: 'text', text: block.text.slice(0, remaining) });
       remaining = 0;
     }
   }
   const structuredContent = structured && JSON.stringify(structured).length <= maxResultText ? structured : undefined;
-  if (structured && !structuredContent) cut = true;
-  if (cut) kept.push({ type: 'text', text: `[The MCP result was cut: only the first ${maxResultText.toLocaleString('en-US')} characters of text were kept.]` });
-  return { content: kept, structuredContent, cut };
+  const structuredCut = structured !== undefined && !structuredContent;
+  if (textCut) kept.push({ type: 'text', text: `[The MCP result was cut: only the first ${maxResultText.toLocaleString('en-US')} characters of text were kept.]` });
+  else if (structuredCut) kept.push({ type: 'text', text: `[The structured copy of the MCP result was left out because it is longer than ${maxResultText.toLocaleString('en-US')} characters.]` });
+  return { content: kept, structuredContent, cut: textCut || imageCut || structuredCut };
 }
 type Connection = { config: McpServerConfiguration; status: McpSettings['servers'][number]; client: McpClient;
-  tools: AgentTool[]; ready: Promise<void> };
+  tools: AgentTool[]; ready: Promise<void>;
+  /** Still connecting after a run's wait window ended: later runs do not wait for it again. */
+  slow?: boolean };
 
 export function mcpToolName(server: string, tool: string) {
   const identity = JSON.stringify([server, tool]);
@@ -145,12 +149,18 @@ export class McpService {
     const selected = [...this.connections.values()];
     signal?.throwIfAborted();
     // A server that hangs while starting must not hold up the run: use the ones that are ready, the rest join later runs.
+    // One that already outlived a wait window is not waited for again.
+    const waiting = selected.filter((entry) => !entry.slow);
     await new Promise<void>((resolve, reject) => {
-      const cancel = () => reject(signal?.reason);
-      const timer = setTimeout(resolve, this.options.connectWaitMs ?? 5000);
+      const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); };
+      const cancel = () => { done(); reject(signal?.reason); };
+      const timer = setTimeout(() => {
+        done();
+        for (const entry of waiting) if (entry.status.state === 'connecting') entry.slow = true;
+        resolve();
+      }, this.options.connectWaitMs ?? 5000);
       signal?.addEventListener('abort', cancel, { once: true });
-      void Promise.all(selected.map((entry) => entry.ready)).then(() => resolve(), reject)
-        .finally(() => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); });
+      void Promise.all(waiting.map((entry) => entry.ready)).then(() => { done(); resolve(); }, (error) => { done(); reject(error); });
     });
     return selected.filter((entry) => this.connections.get(entry.status.name) === entry && entry.status.state === 'connected').flatMap((entry) => entry.tools);
   }
