@@ -228,7 +228,8 @@ test('unknown, unstructured and native request failures never expose raw server 
   for (const value of ['unknown', 'unstructured', 'network'] as const) {
     failure = value;
     await page.goto('/library');
-    await expect(page.getByRole('alert')).toContainText('Request failed. Please try again.');
+    // A server answer without a known code is a failed request; no answer at all means the local service is unreachable.
+    await expect(page.getByRole('alert')).toContainText(value === 'network' ? 'Cannot connect to the local service. Please try again.' : 'Request failed. Please try again.');
     await expect(page.locator('body')).not.toContainText('Legacy raw text must never be displayed');
   }
   await page.unroute('**/api/library');
