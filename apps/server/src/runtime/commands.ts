@@ -42,11 +42,12 @@ export async function runCommand(command: string, cwd: string, signal: AbortSign
       if (limits.overflow === 'tail') {
         // Ring buffer: only the newest bytes of each stream survive, the process keeps running.
         output = Buffer.concat([output, value]); stdout = channel === 'stdout' ? Buffer.concat([stdout, value]) : stdout; stderr = channel === 'stderr' ? Buffer.concat([stderr, value]) : stderr;
+        // Note it before trimming: a trim leaves at most the limit, and the stream may end right after it.
+        if (output.length > limits.outputBytes) truncated = true;
         if (output.length > limits.outputBytes * 2 || stdout.length > limits.outputBytes * 2 || stderr.length > limits.outputBytes * 2) {
           // Trim lazily so a fast writer does not copy on every chunk.
           output = tailOf(output, limits.outputBytes); stdout = tailOf(stdout, limits.outputBytes); stderr = tailOf(stderr, limits.outputBytes);
         }
-        if (output.length > limits.outputBytes) truncated = true;
         return;
       }
       const remaining = limits.outputBytes - output.length;

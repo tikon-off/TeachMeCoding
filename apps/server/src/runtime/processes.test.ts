@@ -190,10 +190,13 @@ test('a stop resolves only after the killed processes are gone, not merely after
     const shell = s.shell('sleep 30 & sleep 31 & wait'), pid = shell.pid!;
     await started(pid, 3);
     const victims = descendants(pid);
-    // The kernel takes 250 ms to deliver the KILL (a loaded machine, a slow reaper).
-    const kill = process.kill.bind(process);
+    // The kernel takes 250 ms to deliver the KILL (a loaded machine, a slow reaper). A CONT sent after the KILL
+    // arrives after it too, as the kernel would order them: otherwise the frozen shell would resume and exit by itself.
+    const kill = process.kill.bind(process), killing = new Set<number>();
+    const later = (target: number, signal: NodeJS.Signals) => setTimeout(() => { try { kill(target, signal); } catch { /* gone */ } }, 250);
     mock.method(process, 'kill', (target: number, signal?: string | number) => {
-      if (signal === 'SIGKILL') { setTimeout(() => { try { kill(target, 'SIGKILL'); } catch { /* gone */ } }, 250); return true; }
+      if (signal === 'SIGKILL') { killing.add(target); later(target, 'SIGKILL'); return true; }
+      if (signal === 'SIGCONT' && killing.has(target)) { later(target, 'SIGCONT'); return true; }
       return kill(target, signal as NodeJS.Signals);
     });
     const begin = Date.now();

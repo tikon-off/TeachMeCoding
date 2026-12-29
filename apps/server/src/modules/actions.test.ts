@@ -256,6 +256,9 @@ test('approved agent commands get their own limits: a long log keeps its tail in
     // Cutting the front must not leave half of a multi-byte character.
     const utf8 = await runCommand(`i=0; while [ $i -lt 3000 ]; do printf 'é'; i=$((i+1)); done`, dir, signal, { milliseconds: 20_000, outputBytes: 999, overflow: 'tail' });
     assert.equal(utf8.output.includes('\ufffd'), false); assert.match(utf8.output, /^(é)+$/);
+    // A stream that ends right after the buffer was trimmed is still marked as cut.
+    const trimmedLast = await runCommand(`head -c 2001 /dev/zero | tr '\\0' y`, dir, signal, { milliseconds: 20_000, outputBytes: 1000, overflow: 'tail' });
+    assert.equal(Buffer.byteLength(trimmedLast.output), 1000); assert.equal(trimmedLast.truncated, true);
     const small = await runCommand('printf small', dir, signal, { milliseconds: 20_000, outputBytes: 1000, overflow: 'tail' });
     assert.equal(small.truncated, undefined); assert.equal(small.output, 'small');
     // Default behaviour (assessments) still kills at the limit.
