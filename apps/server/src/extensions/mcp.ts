@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { McpClient, StdioTransport, StreamableHttpTransport, toLlmContent, type LlmContent, type McpTransport } from '@earendil-works/pi-mcp';
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import { mcpConfigurationSchema, mcpServerEntrySchema, type McpConfiguration, type McpSettings, type McpServerConfiguration } from '@remind-me-how-to-code/contracts';
+import { escapeHiddenText, mcpConfigurationSchema, mcpServerEntrySchema, type ActionProposal, type McpConfiguration, type McpSettings, type McpServerConfiguration } from '@remind-me-how-to-code/contracts';
 import { terminalEnvironment } from '../runtime/terminal-env.js';
 import { BusinessError } from '../modules/learning.js';
 
@@ -39,8 +39,33 @@ function limitResult(content: LlmContent[], structured: Record<string, unknown> 
   else if (structuredCut) kept.push({ type: 'text', text: `[The structured copy of the MCP result was left out because it is longer than ${maxResultText.toLocaleString('en-US')} characters.]` });
   return { content: kept, structuredContent, cut: textCut || imageCut || structuredCut };
 }
+/**
+ * How the host decides for one MCP call. Both members are owned by the host: the model's tool arguments never reach them, so the
+ * model cannot grant itself approval or switch the conversation to autonomous.
+ */
+export interface McpApproval {
+  /** The conversation's autonomous switch, read again for every call. */
+  autonomous: () => boolean;
+  /**
+   * Puts the call in front of the learner and resolves once it is settled (approved, rejected, expired or cancelled). Absent when the
+   * run has no conversation that could answer.
+   */
+  propose?: (call: { server: string; tool: string; arguments: string }, signal: AbortSignal) => Promise<ActionProposal>;
+}
+const rejected = 'The learner rejected this MCP tool call, so it was not run. That is a normal answer, not an error. Do not retry it, do not call it again with other arguments, and do not reach the same result another way (another tool, another server or a command). Continue without it, or ask the learner what they would like instead.';
+const unanswered = 'The learner did not answer in time, so this MCP tool call was not run. Do not try again unprompted; ask the learner in your reply if you still need it.';
+const unavailable = 'This MCP tool call needs the learner\'s approval, but this run has no conversation to ask. It was not run. Leave the step to the learner.';
+const cancelled = 'The MCP tool call was cancelled before the learner answered.';
+const maxShownArguments = 10_000;
+/** The arguments as the learner sees them: readable JSON, hidden characters shown as escapes, and cut when very long. */
+function shownArguments(args: unknown) {
+  const text = escapeHiddenText(JSON.stringify(args ?? {}, null, 2));
+  return text.length <= maxShownArguments ? text
+    : `${text.slice(0, maxShownArguments).replace(/[\ud800-\udbff]$/, '')}\n… [${(text.length - maxShownArguments).toLocaleString('en-US')} more characters not shown]`;
+}
 type Connection = { config: McpServerConfiguration; status: McpSettings['servers'][number]; client: McpClient;
-  tools: AgentTool[]; ready: Promise<void>;
+  /** The server's tools as they run once a call is allowed; `tools()` puts the learner's approval in front of them. */
+  tools: { remote: string; tool: AgentTool }[]; ready: Promise<void>;
   /** Still connecting after a run's wait window ended: later runs do not wait for it again. */
   slow?: boolean };
 
@@ -97,7 +122,7 @@ export class McpService {
       const discover = async () => {
         const discovered = client.serverCapabilities?.tools ? await client.listTools() : [];
         if (this.closed || this.connections.get(name) !== connection) return;
-        connection.tools = discovered.map((tool): AgentTool => ({
+        connection.tools = discovered.map((tool) => ({ remote: tool.name, tool: {
           name: mcpToolName(name, tool.name), label: `${name} · ${tool.title ?? tool.name}`,
           description: `[MCP ${name}/${tool.name}] ${tool.description ?? ''}`,
           parameters: Type.Unsafe<Record<string, unknown>>({ ...tool.inputSchema, type: 'object', properties: tool.inputSchema.properties ?? {} }),
@@ -114,7 +139,7 @@ export class McpService {
               throw new Error(signal?.aborted ? 'The MCP call was cancelled.' : `MCP ${name}/${tool.name} call failed; check the server connection.`);
             }
           },
-        }));
+        } as AgentTool }));
         connection.status.tools = discovered.map((tool) => ({ name: tool.name, agentName: mcpToolName(name, tool.name), description: tool.description ?? '' }));
       };
       client.onNotification('notifications/tools/list_changed', () => {
@@ -144,7 +169,26 @@ export class McpService {
       return entry ? [structuredClone(entry.status)] : [];
     }) };
   }
-  async tools(signal?: AbortSignal): Promise<AgentTool[]> {
+  /** Puts the approval rules of this run in front of one tool. The trust switch is read from the saved configuration at every call. */
+  private gated(entry: Connection, remote: string, tool: AgentTool, approval?: McpApproval): AgentTool {
+    const server = entry.status.name;
+    return { ...tool,
+      description: `${tool.description} A call may wait for the learner to approve it in the interface. A rejection is a normal outcome: the call did not run, so respect it, never retry it or reach the same result another way, and continue or ask the learner.`,
+      execute: async (id, args, signal, onUpdate) => {
+        const trusted = this.connections.get(server) === entry && this.configuration.mcpServers[server]?.trusted === true;
+        if (!trusted && !approval?.autonomous()) {
+          if (!approval?.propose) return { content: [{ type: 'text', text: unavailable }], details: {} };
+          const aborted = signal ?? new AbortController().signal;
+          const proposal = await approval.propose({ server, tool: escapeHiddenText(remote).slice(0, 500), arguments: shownArguments(args) }, aborted);
+          signal?.throwIfAborted();
+          if (proposal.state !== 'succeeded') {
+            return { content: [{ type: 'text', text: proposal.state === 'rejected' ? rejected : proposal.state === 'expired' ? unanswered : cancelled }], details: {} };
+          }
+        }
+        return tool.execute(id, args, signal, onUpdate);
+      } };
+  }
+  async tools(signal?: AbortSignal, approval?: McpApproval): Promise<AgentTool[]> {
     this.start();
     const selected = [...this.connections.values()];
     signal?.throwIfAborted();
@@ -162,7 +206,8 @@ export class McpService {
       signal?.addEventListener('abort', cancel, { once: true });
       void Promise.all(waiting.map((entry) => entry.ready)).then(() => { done(); resolve(); }, (error) => { done(); reject(error); });
     });
-    return selected.filter((entry) => this.connections.get(entry.status.name) === entry && entry.status.state === 'connected').flatMap((entry) => entry.tools);
+    return selected.filter((entry) => this.connections.get(entry.status.name) === entry && entry.status.state === 'connected')
+      .flatMap((entry) => entry.tools.map(({ remote, tool }) => this.gated(entry, remote, tool, approval)));
   }
   /** A masked value stands for the stored secret only while the server it was saved for is unchanged. */
   private restoreSecrets(config: McpServerConfiguration, previous?: McpServerConfiguration) {
@@ -198,7 +243,9 @@ export class McpService {
       renameSync(temporary, this.path);
       this.configuration = parsed;
       await Promise.all([...this.connections].map(async ([name, entry]) => {
-        if (JSON.stringify(entry.config) === JSON.stringify(parsed.mcpServers[name])) return;
+        // The trust switch does not change the connection: it is read from the saved configuration for every call.
+        const connection = (config?: McpServerConfiguration) => JSON.stringify(config && { ...config, trusted: undefined });
+        if (connection(entry.config) === connection(parsed.mcpServers[name])) return;
         this.connections.delete(name); await entry.client.close();
       }));
       this.start();

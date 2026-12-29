@@ -19,12 +19,18 @@ const shown = (max: number) => z.string().max(max).refine((value) => !hiddenText
 export const commandProposalSchema = z.object({ command: shown(20_000).min(1), reason: shown(2000) }).strict();
 // A web page the Agent wants to read from a site the learner has not met in this conversation. The address is shown whole.
 export const fetchProposalSchema = z.object({ url: shown(2048).min(1), reason: shown(2000) }).strict();
+// An MCP tool the Agent wants to call on a server the learner has not trusted. The server and tool names are the real names, and the
+// arguments are the model's JSON as the host formats it (hidden characters shown as escapes, cut when very long), so the card can show them whole.
+export const toolProposalSchema = z.object({ server: shown(200).min(1), tool: shown(500).min(1), arguments: shown(10_200), reason: shown(2000) }).strict();
+/** Shows hidden and bidirectional characters as `\u{...}` escapes, so text the learner approves cannot hide what it says. */
+export const escapeHiddenText = (text: string) => text.replace(new RegExp(hiddenText.source, 'gu'), (char) => `\\u{${char.codePointAt(0)!.toString(16)}}`);
 export interface ActionProposal {
   id: string; sessionId: string; runId: string; digest: string; createdAt: number; expiresAt: number;
   state: 'pending' | 'running' | 'succeeded' | 'failed' | 'rejected' | 'expired' | 'cancelled' | 'interrupted';
   action: ({ kind: 'file'; path: string; before: string | null; version: string | null; content: string }
     | { kind: 'command'; command: string }
-    | { kind: 'fetch'; url: string }) & { reason: string; cwd: string };
+    | { kind: 'fetch'; url: string }
+    | { kind: 'tool'; server: string; tool: string; arguments: string }) & { reason: string; cwd: string };
   result: CommandResult | null;
   receiptId?: string;
 }

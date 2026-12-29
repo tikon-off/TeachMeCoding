@@ -121,6 +121,8 @@ export const mcpServerSchema = z.object({
   cwd: z.string().min(1).optional(), env: stringMap.optional(),
   url: z.url().refine((value) => /^https?:/.test(value), 'Use an HTTP or HTTPS URL.').optional(),
   headers: stringMap.optional(), enabled: z.boolean().optional(),
+  /** The learner trusts this server: its tools run without asking first. A configuration without the field is untrusted. */
+  trusted: z.boolean().optional(),
   timeout: z.number().positive().max(86_400).optional(),
 }).strict().superRefine((value, ctx) => {
   if (!!value.command === !!value.url || value.command && (value.type === 'http' || value.type === 'streamable-http' || value.headers)

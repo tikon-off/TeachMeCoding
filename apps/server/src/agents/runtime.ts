@@ -20,7 +20,7 @@ import type { Executions } from '../modules/executions.js';
 import { sealToolCalls } from '../storage/agent-messages.js';
 import { RunStore } from './run-store.js';
 import { restoreAgentSession } from '../storage/agent-sessions.js';
-import type { McpService } from '../extensions/mcp.js';
+import type { McpApproval, McpService } from '../extensions/mcp.js';
 import type { SkillService } from '../extensions/skills.js';
 import type { SearchService } from '../extensions/search.js';
 import type { WebFetchOptions } from '../extensions/web-fetch.js';
@@ -538,17 +538,26 @@ export class TeachingRuntime {
           return this.actions!.settled(space, proposal.id, signal);
         } } : {}),
       };
+      // Host-owned like the two above: a call to an MCP server the learner has not trusted waits for the learner unless the conversation is autonomous.
+      const mcpApproval: McpApproval = {
+        autonomous: () => !this.closing && !!conversation && this.learning.sessionSettings(space, conversation).autonomousCommands,
+        ...(conversation && this.actions ? { propose: (call: { server: string; tool: string; arguments: string }, signal: AbortSignal) => {
+          const proposal = this.actions!.prepare(space, conversation, id, 'tool', { ...call, reason: '' });
+          this.actions!.save(space, proposal);
+          return this.actions!.settled(space, proposal.id, signal);
+        } } : {}),
+      };
       const prepared = await prepareTools({ scenarioTools: scenario.tools,
         cwd: projectCwd, scope: readScope, hasSkills: !!skills?.skills.length,
-        // MCP calls need no approval, so only a conversation the learner is following may use them; background tasks get none.
-        mcp: conversation ? this.options.mcp : undefined, search: this.options.search, webFetch: this.options.webFetch, webFetchAccess, library: this.options.library, bash, signal: entry.controller.signal });
+        // An MCP call can wait for the learner, so only a conversation the learner is following may use them; background tasks get none.
+        mcp: conversation ? this.options.mcp : undefined, mcpApproval, search: this.options.search, webFetch: this.options.webFetch, webFetchAccess, library: this.options.library, bash, signal: entry.controller.signal });
       const modelRuntime = await this.models!.sessionRuntime(choice.model);
       if (entry.ended) return;
       const cwd = projectCwd();
       const saved = restoreAgentSession(this.learning.db, space, frozen.sessionId, id, cwd);
       const approvalSession = frozen.sessionId ?? frozen.approvalSessionId;
       const yolo = approvalSession && this.learning.sessionSettings(space, approvalSession).yolo;
-      const approvalPrompt = yolo ? '<approval_mode>YOLO is on for this conversation. Keep submitting results through the existing tools; after a normal finish the host automatically accepts the requirement, route, lesson, file changes and learning conclusions, so do not ask the user to click for approval. This mode overrides the default manual-confirmation requirement, but it does not mean anything was executed successfully, and it does not bypass version, ownership, write or assessment checks. Shell commands and web pages from new sites are not covered: they still wait for the learner unless the learner switched on autonomous commands. Clarifying questions still need the user\'s real answer; never make one up.</approval_mode>' : '';
+      const approvalPrompt = yolo ? '<approval_mode>YOLO is on for this conversation. Keep submitting results through the existing tools; after a normal finish the host automatically accepts the requirement, route, lesson, file changes and learning conclusions, so do not ask the user to click for approval. This mode overrides the default manual-confirmation requirement, but it does not mean anything was executed successfully, and it does not bypass version, ownership, write or assessment checks. Shell commands, web pages from new sites and calls to MCP tools the learner has not trusted are not covered: they still wait for the learner unless the learner switched on autonomous commands. Clarifying questions still need the user\'s real answer; never make one up.</approval_mode>' : '';
       const compiled = compileRequest(frozen, saved.history, [], prepared.declarations, `${skills?.prompt ?? ''}${approvalPrompt}`);
       for (const message of compiled.messages.slice(2)) saved.manager.appendMessage(message);
       // The current frozen business baseline replaces the previous baseline, not

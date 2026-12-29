@@ -1,6 +1,6 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { Tool } from '@earendil-works/pi-ai';
-import type { McpService } from '../extensions/mcp.js';
+import type { McpApproval, McpService } from '../extensions/mcp.js';
 import type { SearchService } from '../extensions/search.js';
 import { createWebFetchTool, type WebFetchOptions } from '../extensions/web-fetch.js';
 import type { WebFetchAccess } from '../extensions/web-access.js';
@@ -23,6 +23,8 @@ export async function prepareTools(input: {
   scope?: ReadScope;
   hasSkills: boolean;
   mcp?: Pick<McpService, 'tools'>;
+  /** How calls to servers the learner has not trusted are decided, owned by the host for this run's conversation. */
+  mcpApproval?: McpApproval;
   search?: Pick<SearchService, 'tools'>;
   webFetch?: WebFetchOptions;
   /** Which sites `web_fetch` may open without asking, decided by the host for this run's conversation. */
@@ -33,7 +35,7 @@ export async function prepareTools(input: {
   signal: AbortSignal;
 }): Promise<PreparedTools> {
   input.signal.throwIfAborted();
-  const external = await input.mcp?.tools(input.signal) ?? [];
+  const external = await input.mcp?.tools(input.signal, input.mcpApproval) ?? [];
   input.signal.throwIfAborted();
   const reads = input.hasSkills || input.library ? readTools(input.cwd(), input.scope)
     .filter((tool) => !input.scenarioTools.some((existing) => existing.name === tool.name)) : [];

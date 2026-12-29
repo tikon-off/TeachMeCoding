@@ -15,7 +15,8 @@ import { Learning } from '../modules/learning.js';
 import { openDatabase } from '../storage/database.js';
 
 const fixture = fileURLToPath(new URL('../../../../tests/fixtures/mcp-server.mjs', import.meta.url));
-const config = { command: process.execPath, args: [fixture] };
+/** Most tests here are about the connection, not about asking: the server is trusted, so its calls run at once. */
+const config = { command: process.execPath, args: [fixture], trusted: true };
 const temporary = () => realpathSync(mkdtempSync(join(tmpdir(), 'rmhtc-mcp-')));
 /** Adds servers one by one through the per-server path the Settings page uses. */
 async function seed(service: McpService, servers: Record<string, object>) {
@@ -156,7 +157,7 @@ test('HTTP authentication, discovery and calls use the real Streamable HTTP tran
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const service = new McpService(join(root, 'mcp.json'), { cwd: root });
   try {
-    await seed(service, { remote: { url: `http://127.0.0.1:${address.port}/mcp`, headers: { Authorization: 'Bearer synthetic-http-key' } } });
+    await seed(service, { remote: { url: `http://127.0.0.1:${address.port}/mcp`, headers: { Authorization: 'Bearer synthetic-http-key' }, trusted: true } });
     const [tool] = await service.tools(); assert.ok(tool);
     const result = await tool.execute('http', {});
     assert.deepEqual(result.structuredContent, { transport: 'http' });
@@ -411,7 +412,7 @@ test('a large tool result is cut to 50,000 characters, large images are dropped,
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const service = new McpService(join(root, 'mcp.json'), { cwd: root });
   try {
-    await service.saveServer({ name: 'sizes', configuration: { url: `http://127.0.0.1:${address.port}/mcp` } });
+    await service.saveServer({ name: 'sizes', configuration: { url: `http://127.0.0.1:${address.port}/mcp`, trusted: true } });
     const tools = await service.tools();
     const run = (name: string) => tools.find((tool) => tool.name === mcpToolName('sizes', name))!.execute(name, {});
     const textLength = (content: { type: string; text?: string }[]) => content.filter((block) => block.type === 'text').map((block) => block.text!).join('').length;
