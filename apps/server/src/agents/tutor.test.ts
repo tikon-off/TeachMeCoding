@@ -8,7 +8,7 @@ import { Type, validateToolArguments, type JsonObject, type ToolCall } from '@ea
 import { applyAgentEvent, type AgentDisplayPart } from '@remind-me-how-to-code/contracts';
 import { Learning } from '../modules/learning.js';
 import { openDatabase } from '../storage/database.js';
-import { McpService } from '../extensions/mcp.js';
+import { SearchService } from '../extensions/search.js';
 import { TeachingRuntime } from './runtime.js';
 import { approveLesson, populated, reply, response, syntheticSource } from './test-support.js';
 import { readTools } from './read-tools.js';
@@ -63,18 +63,19 @@ test('tool errors reach the model and remain visible without discarding a valid 
       const root = mkdtempSync(join(tmpdir(), 'rmhtc-tool-error-'));
       const db = openDatabase(':memory:'), l = new Learning(db), { space, units } = populated(l), unit = units[0]!.id;
       const lesson = { title: 'Handling errors', content: '## Reading files\n\nKeep the useful result and explain a failed lookup.\n' };
-      const mcp = new McpService(join(root, 'mcp.json'), { cwd: root });
-      mcp.tools = async () => [{ name: 'mcp__fixture__lookup', label: 'Lookup', description: 'Synthetic lookup',
+      // Background tasks get no MCP tools; the search tool is another external tool they do receive.
+      const search = new SearchService(join(root, 'search.json'));
+      search.tools = async () => [{ name: 'fixture_lookup', label: 'Lookup', description: 'Synthetic lookup',
         parameters: Type.Object({ count: Type.Number() }), async execute() {
           if (error !== 'result') throw new Error('Lookup unavailable.');
           return { content: [{ type: 'text', text: 'Lookup unavailable.' }], isError: true, details: {} };
         } }];
-      let rejected: ToolCall = { type: 'toolCall', id: 'rejected', name: 'mcp__fixture__lookup', arguments: { count: error === 'validation' ? 'invalid' : 1 } };
+      let rejected: ToolCall = { type: 'toolCall', id: 'rejected', name: 'fixture_lookup', arguments: { count: error === 'validation' ? 'invalid' : 1 } };
       if (error === 'fetch') rejected = { ...rejected, name: 'web_fetch', arguments: { url: 'http://127.0.0.1/private' } };
       if (error === 'replacement') rejected = { ...rejected, name: 'submit_lesson', arguments: { title: 'Rejected replacement', content: '  \r\n ' } };
       const accepted: ToolCall = { type: 'toolCall', id: 'accepted', name: 'submit_lesson', arguments: lesson };
       let requests = 0;
-      const runtime = new TeachingRuntime(l, syntheticSource, { mcp, stream: (_m, context) => {
+      const runtime = new TeachingRuntime(l, syntheticSource, { search, stream: (_m, context) => {
         assert.equal(l.unit(space.id, unit).lesson, null, 'No publication before normal completion');
         if (requests++ === 0) return response(reply(order === 'before' ? [rejected, accepted] : [accepted, rejected], 'toolUse'));
         const result = context.messages.find((m) => m.role === 'toolResult' && m.toolCallId === 'rejected');
@@ -94,7 +95,7 @@ test('tool errors reach the model and remain visible without discarding a valid 
         const retained = (db.prepare('SELECT value FROM task_messages WHERE run_id=? ORDER BY seq').all(task.id) as { value: string }[])
           .map((row) => JSON.parse(row.value)).find((m) => m.role === 'toolResult' && m.toolCallId === 'rejected');
         assert.equal(retained.isError, true);
-      } finally { await Promise.all([runtime.close(), mcp.close()]); db.close(); rmSync(root, { recursive: true, force: true }); }
+      } finally { await runtime.close(); search.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
     }
   }
 });
