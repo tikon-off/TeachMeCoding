@@ -157,6 +157,7 @@ Add MCP servers in **Settings → MCP**, either through the form or by pasting J
 - The configuration is saved in `mcp.json` in the data directory (POSIX mode `0600`). The Settings page hides the values of `env` and `headers`; saving an unchanged mask preserves the original value only while the server's address (or command and arguments) is unchanged; after changing it, enter the values again.
 - A tool result is cut to its first 50,000 characters of text (the result is marked as cut), and images larger than 1 MB are dropped.
 - The list of available tools is fixed at the start of each Agent run. Configuration changes apply to subsequent runs.
+- MCP tools are available in conversations only. Background tasks (lesson, assessment and evaluation generation) do not get them, because nobody is there to watch their calls.
 - Legacy SSE transport, remote OAuth sign-in, and MCP resources and prompts are not currently supported.
 
 > [!WARNING]

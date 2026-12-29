@@ -48,7 +48,7 @@ All scenarios also receive these shared tools:
 - `bash`: Pi's Bash tool with the current space's project directory as its working directory, wrapped by the host (`agents/bash-tool.ts`). A single read-only command from an allowlist runs at once; every other command becomes a command proposal that waits for the user's confirmation (see [Agent Bash](#agent-bash)).
 - `list_library_files`: List library files for on-demand consultation with the read tools.
 - `web_fetch`: Read public web pages, asking the learner first for a site that is new to the conversation (see [Web fetch approval](#web-fetch-approval)); `web_search` is also available when a search service is enabled.
-- Enabled MCP tools, named in the form `mcp__<server>__<tool>`.
+- Enabled MCP tools, named in the form `mcp__<server>__<tool>`, in conversations only: lesson, assessment and evaluation generation (background tasks) do not receive them.
 
 Enabled Skills are not tools. Instead, they are listed as a catalog in the system prompt, and the model loads their contents with `read`. A tool name conflict causes the run to fail immediately rather than allowing tools to overwrite one another.
 

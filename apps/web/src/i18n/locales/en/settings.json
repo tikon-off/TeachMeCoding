@@ -124,7 +124,7 @@
     "sources": "Sources"
   },
   "mcp": {
-    "description": "Connect external tools for the Agent to call as needed.",
+    "description": "Connect external tools for the Agent to call as needed. The Agent calls enabled tools without asking you first.",
     "addServer": "Add MCP Server",
     "loading": "Loading MCP settings…",
     "empty": "No MCP servers configured yet.",

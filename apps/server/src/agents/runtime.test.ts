@@ -27,7 +27,7 @@ import { holdLogs } from '../logging/test-support.js';
 import { providerStream } from './model.js';
 import type { ModelSelection } from '@remind-me-how-to-code/contracts';
 import type { ModelSource } from '../models/service.js';
-import { reply, response, syntheticSource, teachingModel } from './test-support.js';
+import { populated, reply, response, syntheticSource, teachingModel } from './test-support.js';
 
 
 function setup() {
@@ -954,6 +954,35 @@ test('each request records the same run tool inventory while provider selection 
       [['fixed-mcp'], ['fixed-mcp', 'fixed-search'], ['fixed-mcp', 'fixed-search']]);
     assert.doesNotMatch(JSON.stringify(db.prepare('SELECT value FROM agent_messages').all()), /PRIVATE-MCP-BODY|PRIVATE-SEARCH-BODY|PRIVATE-SKILL-BODY/);
   } finally { await Promise.all([runtime.close(), mcp.close(), skills.close()]); search.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('background generation never receives MCP tools, while a conversation does', async () => {
+  const db = openDatabase(':memory:'), learning = new Learning(db), { space, units } = populated(learning), unit = units[0]!.id;
+  learning.saveLesson(space.id, unit, { title: 'Arguments', content: 'Public lesson' });
+  const session = learning.createSession(space.id, { scope: 'unit', unitId: unit, title: 'Tutoring' });
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-mcp-background-'));
+  const mcp = new McpService(join(root, 'mcp.json'), { cwd: root });
+  const mcpTool: AgentTool = { name: 'mcp__fixture__read', label: 'Read', description: 'Fixture', parameters: Type.Object({}),
+    async execute() { return { content: [{ type: 'text', text: 'ok' }], details: {} }; } };
+  let selections = 0; mcp.tools = async () => { selections++; return [mcpTool]; };
+  const seen: { tools: string[] }[] = [];
+  const runtime = new TeachingRuntime(learning, syntheticSource, { mcp, stream: (_model, context) => {
+    const system = context.messages.find((m) => m.role === 'system'); assert.ok(system?.role === 'system');
+    seen.push({ tools: system.toolsAdded?.map((t) => t.name) ?? [] });
+    return response(reply([{ type: 'text', text: 'Done.' }]));
+  } });
+  try {
+    for (const input of [{ kind: 'assessment', revision: 0 }, { kind: 'lesson', revision: 1 }] as const) {
+      const run = runtime.generate(space.id, unit, randomUUID(), input); await runtime.idle(run.id);
+    }
+    assert.equal(selections, 0, 'background tasks do not even ask for MCP tools');
+    assert.equal(seen.length, 2); for (const request of seen) assert.ok(!request.tools.includes(mcpTool.name), request.tools.join());
+    const manifests = (db.prepare('SELECT value FROM task_manifests').all() as { value: string }[]).map((row) => JSON.parse(row.value));
+    assert.ok(manifests.length >= 2); for (const manifest of manifests) assert.deepEqual(manifest.extensions.mcpTools, []);
+    const request = runtime.submit(space.id, session.id, randomUUID(), message('Use the tool'));
+    await runtime.idle(request.run.id);
+    assert.equal(selections, 1); assert.ok(seen.at(-1)!.tools.includes(mcpTool.name));
+  } finally { await Promise.all([runtime.close(), mcp.close()]); db.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
 test('stopping during search tool selection rejects late tools without a model request or commit', async () => {
