@@ -54,6 +54,8 @@ export class McpService {
   private closed = false;
   constructor(private path: string, private options: {
     cwd: string; transport?: (config: McpServerConfiguration) => McpTransport;
+    /** How long a run waits for servers that are still connecting before it goes on without them. */
+    connectWaitMs?: number;
   }) {
     const info = lstatSync(path, { throwIfNoEntry: false });
     if (info && (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1)) throw new Error('MCP config must be a regular file.');
@@ -142,11 +144,13 @@ export class McpService {
     this.start();
     const selected = [...this.connections.values()];
     signal?.throwIfAborted();
+    // A server that hangs while starting must not hold up the run: use the ones that are ready, the rest join later runs.
     await new Promise<void>((resolve, reject) => {
       const cancel = () => reject(signal?.reason);
+      const timer = setTimeout(resolve, this.options.connectWaitMs ?? 5000);
       signal?.addEventListener('abort', cancel, { once: true });
       void Promise.all(selected.map((entry) => entry.ready)).then(() => resolve(), reject)
-        .finally(() => signal?.removeEventListener('abort', cancel));
+        .finally(() => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); });
     });
     return selected.filter((entry) => this.connections.get(entry.status.name) === entry && entry.status.state === 'connected').flatMap((entry) => entry.tools);
   }

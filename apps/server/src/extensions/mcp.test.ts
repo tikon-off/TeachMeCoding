@@ -409,3 +409,17 @@ test('a large tool result is cut to 50,000 characters, large images are dropped,
     assert.ok(JSON.stringify(images).length < 10_000, 'the large image is not carried along');
   } finally { await service.close(); await new Promise<void>((resolve) => server.close(() => resolve())); rmSync(root, { recursive: true, force: true }); }
 });
+
+test('a server that hangs while starting does not delay the tools of the ready ones', async () => {
+  const root = temporary(), service = new McpService(join(root, 'mcp.json'), { cwd: root, connectWaitMs: 400 });
+  try {
+    await seed(service, { hanging: { ...config, args: [fixture, '--hold-init'], timeout: 30 }, ready: config });
+    const started = Date.now();
+    const tools = await service.tools();
+    assert.ok(Date.now() - started < 5000, 'the call returned long before the 30 s server timeout');
+    assert.deepEqual([...new Set(tools.map((tool) => tool.name.split('__')[1]))], ['ready']);
+    assert.equal(tools.length, 4);
+    const states = Object.fromEntries(service.settings().servers.map((server) => [server.name, server.state]));
+    assert.deepEqual(states, { hanging: 'connecting', ready: 'connected' });
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
+});
