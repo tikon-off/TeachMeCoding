@@ -124,7 +124,7 @@
     "sources": "Sources"
   },
   "mcp": {
-    "description": "Connect external tools for the Agent to call as needed. The Agent calls enabled tools without asking you first.",
+    "description": "Connect external tools for the Agent to call as needed. Before each call, the Agent waits for your approval unless the server is set to run tools without asking.",
     "addServer": "Add MCP Server",
     "loading": "Loading MCP settings…",
     "empty": "No MCP servers configured yet.",
@@ -169,6 +169,7 @@
     "timeout": "Request timeout (seconds)",
     "enable": "Enable server",
     "enableAfterAdding": "Enable after adding",
+    "trusted": "Run tools without asking",
     "serverJson": "Server configuration JSON",
     "jsonDescription": "Supports a single server configuration, or an mcpServers configuration containing only one server.",
     "save": "Save changes",

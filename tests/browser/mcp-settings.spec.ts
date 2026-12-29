@@ -180,3 +180,47 @@ test('MCP failed writes retain configuration and drafts, while late polling cann
   await expect(toggle).not.toBeChecked();
   await expect(region.getByText('Disabled', { exact: true })).toBeVisible();
 });
+
+test('the trust switch of an MCP server is off by default, is saved with the server and can be turned off again', async ({ page }, info) => {
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const saved = () => JSON.parse(readFileSync(join(seed.root, 'mcp.json'), 'utf8')).mcpServers['trust-check'] as { trusted?: boolean; enabled?: boolean };
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Application settings', exact: true }).click();
+  const settings = page.getByRole('region', { name: 'Application settings', exact: true });
+  await settings.getByRole('tab', { name: 'MCP', exact: true }).click();
+  await expect(settings.getByText('Before each call, the Agent waits for your approval unless the server is set to run tools without asking.')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await settings.getByRole('button', { name: 'Add MCP Server', exact: true }).click();
+  await dialog.getByLabel('Server name', { exact: true }).fill('trust-check');
+  await dialog.getByLabel('Launch command', { exact: true }).fill('node');
+  await dialog.getByRole('switch', { name: 'Enable after adding', exact: true }).click(); // Keep the server from starting.
+  const trusted = dialog.getByRole('switch', { name: 'Run tools without asking', exact: true });
+  await expect(trusted).not.toBeChecked();
+  await page.screenshot({ path: `artifacts/mcp-trust-off-${info.project.name}.png`, animations: 'disabled' });
+  await trusted.click(); await expect(trusted).toBeChecked();
+  await dialog.getByRole('tab', { name: 'JSON', exact: true }).click();
+  expect(JSON.parse(await dialog.getByLabel('Server configuration JSON', { exact: true }).inputValue()).trusted).toBe(true);
+  await dialog.getByRole('button', { name: 'Add server', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => saved()?.trusted).toBe(true);
+  // The setting comes back from the host after a reload.
+  await page.reload();
+  await settings.getByRole('tab', { name: 'MCP', exact: true }).click();
+  await settings.getByRole('button', { name: 'Configure trust-check', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await expect(trusted).toBeChecked();
+  await trusted.click(); await expect(trusted).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => saved()?.trusted).toBeUndefined();
+  expect(saved().enabled).toBe(false);
+  await settings.getByRole('button', { name: 'Configure trust-check', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await expect(trusted).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await settings.getByRole('button', { name: 'Configure trust-check', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Delete server', exact: true }).click();
+  await expect(settings.getByText('No MCP servers configured yet.', { exact: true })).toBeVisible();
+});

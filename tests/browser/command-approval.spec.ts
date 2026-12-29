@@ -33,7 +33,7 @@ test('a command outside the read-only allowlist waits for approval and runs only
   const goal = `Command approval ${info.project.name}`;
   const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
   const { send } = await openUnitAgent(page, goal);
-  const autonomous = page.getByRole('switch', { name: 'Auto-run commands and web pages', exact: true });
+  const autonomous = page.getByRole('switch', { name: 'Auto-run commands, web pages and tools', exact: true });
   await expect(autonomous).not.toBeChecked();
   await send('COMMAND-APPROVAL run it');
   const action = page.getByTestId('local-action').last();
@@ -56,7 +56,7 @@ test('rejecting a command runs nothing and the autonomous switch skips the quest
   test.setTimeout(60000);
   const goal = `Command autonomy ${info.project.name}`;
   const { send } = await openUnitAgent(page, goal);
-  const autonomous = page.getByRole('switch', { name: 'Auto-run commands and web pages', exact: true });
+  const autonomous = page.getByRole('switch', { name: 'Auto-run commands, web pages and tools', exact: true });
   await send('COMMAND-APPROVAL first');
   const action = page.getByTestId('local-action').last();
   await action.getByRole('button', { name: 'Reject', exact: true }).click();

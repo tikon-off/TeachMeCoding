@@ -151,17 +151,19 @@ Add MCP servers in **Settings → MCP**, either through the form or by pasting J
 | `env` | stdio | Additional environment variables |
 | `url`, `headers` | Streamable HTTP | Server address and request headers |
 | `enabled` | All | The server does not start when set to `false` |
+| `trusted` | All | `true` lets the server's tools run without asking you first (**Run tools without asking** in the server's settings). Without the field, or `false`, every call waits for your approval; servers saved before this field existed are untrusted |
 | `timeout` | All | In seconds, up to 86,400; defaults to 60 |
 
 - `env` and `headers` accept only literal values; `${VAR}` references and command expansion are not supported. Put authentication information in these fields, not in URLs or startup arguments.
 - The configuration is saved in `mcp.json` in the data directory (POSIX mode `0600`). The Settings page hides the values of `env` and `headers`; saving an unchanged mask preserves the original value only while the server's address (or command, arguments, working directory and the other environment entries) is unchanged; after changing any of them, enter the values again.
 - A tool result is cut to its first 50,000 characters of text (the result is marked as cut), and images larger than 1 MB, or beyond 2 MB per result, are dropped.
 - The list of available tools is fixed at the start of each Agent run. Configuration changes apply to subsequent runs. A run waits at most about 5 seconds for servers that are still connecting and uses the ones that are ready; the others join later runs, and a server that was still connecting after one such wait is not waited for again.
+- Before a tool of an untrusted server runs, the conversation shows the server, the tool and its arguments and waits for **Approve** or **Reject**; a call nobody answers expires after 30 minutes and does not run. The **Auto-run commands, web pages and tools** switch in the Agent panel skips the question for the conversation. Changing `trusted` does not restart the server and applies to the next call, also inside a run that is already working.
 - MCP tools are available in conversations only. Background tasks (lesson, assessment and evaluation generation) do not get them, because nobody is there to watch their calls.
 - Legacy SSE transport, remote OAuth sign-in, and MCP resources and prompts are not currently supported.
 
 > [!WARNING]
-> Enabled MCP tools can be called directly by the Agent without per-call confirmation. They may read learning materials or cause external side effects. stdio servers run with the local account's permissions. Add only servers you trust.
+> Tools of a server you mark **Run tools without asking** are called by the Agent without per-call confirmation, and so are all tools when the conversation's auto-run switch is on. They may read learning materials or cause external side effects. stdio servers run with the local account's permissions. Turn the switch on only for servers you trust.
 
 ## Skills
 

@@ -89,6 +89,7 @@ export function McpServerDialog({ entry, onClose, onSave, finalFocus }: {
   const [headers, setHeaders] = useState<Values>(Object.entries(initial.headers ?? {}))
   const [timeout, setTimeout] = useState(initial.timeout?.toString() ?? '')
   const [enabled, setEnabled] = useState(initial.enabled !== false)
+  const [trusted, setTrusted] = useState(initial.trusted === true)
   const [mode, setMode] = useState('form')
   const [json, setJson] = useState('')
   const [busy, setBusy] = useState(false)
@@ -97,13 +98,13 @@ export function McpServerDialog({ entry, onClose, onSave, finalFocus }: {
   const configuration = (): McpServerConfiguration => ({
     ...(transport === 'http' ? { type: initial.url ? initial.type : 'http', url: url.trim(), headers: values(headers, 'headers') }
       : { type: 'stdio', command: command.trim(), args, ...(cwd.trim() ? { cwd: cwd.trim() } : {}), env: values(env, 'environment') }),
-    ...(timeout ? { timeout: Number(timeout) } : {}), enabled,
+    ...(timeout ? { timeout: Number(timeout) } : {}), enabled, ...(trusted ? { trusted } : {}),
   })
   const load = (next: McpServerEntry) => {
     const config = next.configuration
     setName(next.name); setTransport(config.url ? 'http' : 'stdio'); setCommand(config.command ?? ''); setArgs(config.args ?? [])
     setUrl(config.url ?? ''); setCwd(config.cwd ?? ''); setEnv(Object.entries(config.env ?? {})); setHeaders(Object.entries(config.headers ?? {}))
-    setTimeout(config.timeout?.toString() ?? ''); setEnabled(config.enabled !== false)
+    setTimeout(config.timeout?.toString() ?? ''); setEnabled(config.enabled !== false); setTrusted(config.trusted === true)
   }
   const changeMode = (next: string) => {
     try {
@@ -179,6 +180,8 @@ export function McpServerDialog({ entry, onClose, onSave, finalFocus }: {
                   </Collapsible>
                   <Field orientation="horizontal"><FieldLabel htmlFor="mcp-enabled">{entry ? t('mcpEditor.enable') : t('mcpEditor.enableAfterAdding')}</FieldLabel>
                     <Switch id="mcp-enabled" checked={enabled} onCheckedChange={setEnabled} /></Field>
+                  <Field orientation="horizontal"><FieldLabel htmlFor="mcp-trusted">{t('mcpEditor.trusted')}</FieldLabel>
+                    <Switch id="mcp-trusted" checked={trusted} onCheckedChange={setTrusted} /></Field>
                 </TabsContent>
                 <TabsContent value="json">
                   <Field><FieldLabel htmlFor="mcp-server-json">{t('mcpEditor.serverJson')}</FieldLabel>

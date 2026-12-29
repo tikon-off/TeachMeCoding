@@ -100,5 +100,7 @@ test('host receipt and caption presentation preserves captured text, authored na
     'Command execution failed. Exit code 7.\nThe file has changed. Generate a new proposal.')
   assert.equal(localizedActionReceipt({ ...proposal, result: { ...proposal.result!, error: { code: 'FUTURE_ERROR' } as never } }),
     'Command execution failed. Exit code 7.\nRequest failed. Please try again.', 'Unknown host failures never fall back to raw strings')
+  assert.equal(localizedActionReceipt({ ...proposal, state: 'rejected', result: null, action: { kind: 'tool', server: 'notes', tool: 'ping', arguments: '{}', reason: '', cwd: '/project' } }),
+    'MCP tool call rejected: notes / ping.', 'An MCP call receipt names the server and the tool, not the arguments')
   assert.deepEqual({ quote, proposal }, original)
 })

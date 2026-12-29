@@ -48,7 +48,7 @@ test('a web page from a new site shows its full address, is fetched only after A
 test('the auto-run switch lets the Agent open a new site without a question', async ({ page }, info) => {
   test.setTimeout(60000);
   const { send } = await openUnitAgent(page, `Fetch autonomy ${info.project.name}`);
-  const autonomous = page.getByRole('switch', { name: 'Auto-run commands and web pages', exact: true });
+  const autonomous = page.getByRole('switch', { name: 'Auto-run commands, web pages and tools', exact: true });
   await autonomous.click(); await expect(autonomous).toBeChecked();
   await send('FETCH-APPROVAL now');
   await expect(page.getByText(/The fetch result was: .*FETCHED-AFTER-APPROVAL/)).toBeVisible();

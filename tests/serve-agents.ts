@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { serve } from '../apps/server/node_modules/@hono/node-server/dist/index.mjs';
 import { syntheticSource } from '../apps/server/src/agents/test-support.js';
 import { commandApprovalTransport } from './command-approval-transport.js';
@@ -19,6 +20,7 @@ const { Library } = await import(`../apps/server/${directory}/modules/library.js
 const { Executions } = await import(`../apps/server/${directory}/modules/executions.js`) as typeof import('../apps/server/src/modules/executions.js');
 const { createLocalAccess, terminalUpgradeGate } = await import(`../apps/server/${directory}/http/local-access.js`) as typeof import('../apps/server/src/http/local-access.js');
 const { Terminals } = await import(`../apps/server/${directory}/runtime/terminals.js`) as typeof import('../apps/server/src/runtime/terminals.js');
+const { McpService } = await import(`../apps/server/${directory}/extensions/mcp.js`) as typeof import('../apps/server/src/extensions/mcp.js');
 const { listenHost, serverConfig } = await import(`../apps/server/${directory}/config/server.js`) as typeof import('../apps/server/src/config/server.js');
 const root = mkdtempSync(join(tmpdir(), `rmhtc-teaching-browser-${mode}-`));
 const data = openDataDirectory(root), learning = new Learning(data.db);
@@ -27,7 +29,10 @@ const actions = new Actions(learning, projects);
 const executions = new Executions(learning);
 // The library hosts the Agent's Bash tool; the command-approval spec needs it.
 const library = new Library(root);
-const agents = new TeachingRuntime(learning, syntheticSource, { stream: commandApprovalTransport, projectDirectory: (space) => projects.root(space), actions, executions, library,
+// One MCP server the learner has not trusted: its calls wait for approval (mcp-approval.spec.ts).
+const mcp = new McpService(join(root, 'mcp.json'), { cwd: root });
+await mcp.saveServer({ name: 'arithmetic', configuration: { command: process.execPath, args: [fileURLToPath(new URL('./fixtures/mcp-server.mjs', import.meta.url))] } });
+const agents = new TeachingRuntime(learning, syntheticSource, { mcp, stream: commandApprovalTransport, projectDirectory: (space) => projects.root(space), actions, executions, library,
   // Small retained tails let the browser exercise native compaction with short,
   // readable fixtures. Production keeps Pi's default 20,000 recent tokens.
   compaction: { keepRecentTokens: 64 },
@@ -50,5 +55,5 @@ const access = createLocalAccess(config);
 const server = serve({ hostname: listenHost, port: config.port, fetch: createApp(access, learning, projects, agents).fetch });
 server.on('upgrade', terminalUpgradeGate(access, terminals, (space) => learning.space(space)));
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => {
-  void Promise.all([agents.close(), terminals.close(), actions.close(), executions.close(), library.close()]).finally(() => server.close(() => { data.close(); rmSync(root, { recursive: true, force: true }); }));
+  void Promise.all([agents.close(), mcp.close(), terminals.close(), actions.close(), executions.close(), library.close()]).finally(() => server.close(() => { data.close(); rmSync(root, { recursive: true, force: true }); }));
 });

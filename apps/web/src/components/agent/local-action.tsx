@@ -5,7 +5,7 @@ import { formatNotice } from '@/i18n/notice'
 import { LanguageDescription } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { structuredPatch } from 'diff'
-import { Check, FileCode2, Globe, LoaderCircle, SquareTerminal } from 'lucide-react'
+import { Check, FileCode2, Globe, LoaderCircle, SquareTerminal, Wrench } from 'lucide-react'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { bundledLanguages, type BundledLanguage } from 'shiki/langs'
@@ -127,18 +127,30 @@ function WebAddress({ url }: { url: string }) {
   </>
 }
 
+// The learner approves exactly this call, so the arguments are shown as the host formatted them: whole, wrapping, never in an inner scroll.
+function ToolCall({ action }: { action: Extract<ActionProposal['action'], { kind: 'tool' }> }) {
+  const { t } = useTranslation('workbench')
+  return <>
+    <p className="break-all text-xs font-medium text-foreground">
+      <span data-testid="tool-server">{t('action.toolServer', { server: action.server })}</span>{' · '}<span data-testid="tool-name">{t('action.toolName', { tool: action.tool })}</span>
+    </p>
+    <pre data-testid="tool-arguments" className="whitespace-pre-wrap break-all rounded-lg bg-ide px-3 py-3 font-mono text-[13px] leading-6 text-ide-foreground ring-1 ring-foreground/10"
+      aria-label={t('action.toolArguments')}><code>{action.arguments}</code></pre>
+  </>
+}
+
 export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
   const { t } = useTranslation('workbench')
   const { persistence } = useApp()
-  const file = p.action.kind === 'file', web = p.action.kind === 'fetch'
-  const title = file ? t('action.fileTitle') : web ? t('action.fetchTitle') : t('action.commandTitle')
-  const Icon = file ? FileCode2 : web ? Globe : SquareTerminal
+  const file = p.action.kind === 'file', web = p.action.kind === 'fetch', tool = p.action.kind === 'tool'
+  const title = file ? t('action.fileTitle') : web ? t('action.fetchTitle') : tool ? t('action.toolTitle') : t('action.commandTitle')
+  const Icon = file ? FileCode2 : web ? Globe : tool ? Wrench : SquareTerminal
   const status = p.state === 'failed' && p.result ? {
     succeeded: t('action.completed'), failed: file ? t('action.fileFailed') : t('action.commandFailed'), 'timed-out': t('action.timedOut'),
     cancelled: t('action.cancelled'), 'output-limit': t('action.outputLimit'), unavailable: t('action.unavailable'),
   }[p.result.status] : {
     pending: '', running: file ? t('action.fileRunning') : t('action.running'),
-    succeeded: file ? t('action.fileSucceeded') : web ? t('action.fetchSucceeded') : t('action.commandSucceeded'),
+    succeeded: file ? t('action.fileSucceeded') : web ? t('action.fetchSucceeded') : tool ? t('action.toolSucceeded') : t('action.commandSucceeded'),
     failed: file ? t('action.fileFailed') : t('action.commandFailed'), rejected: t('action.rejected'), expired: t('action.expired'), cancelled: t('action.cancelled'), interrupted: t('action.interrupted'),
   }[p.state]
   return <section className="min-w-0 space-y-3 py-1" aria-label={title} data-testid="local-action">
@@ -147,10 +159,10 @@ export function LocalAction({ proposal: p }: { proposal: ActionProposal }) {
     {p.action.kind === 'file' ? <FileChange action={p.action} /> : p.action.kind === 'fetch' ? <>
       <WebAddress url={p.action.url} />
       {p.state === 'pending' && <p className="text-xs text-muted-foreground">{t('action.fetchNote')}</p>}
-    </> : <Command command={p.action.command} />}
+    </> : p.action.kind === 'tool' ? <ToolCall action={p.action} /> : <Command command={p.action.command} />}
     <div className="flex flex-wrap items-center gap-2">
       {p.state === 'pending' ? <>
-        <Button disabled={persistence.busy || persistence.filesPending} onClick={() => persistence.decideAction(p.id, 'confirm')}>{web && p.action.kind === 'fetch' ? t('action.fetchConfirm', { host: siteName(p.action.url) }) : t('action.confirm')}</Button>
+        <Button disabled={persistence.busy || persistence.filesPending} onClick={() => persistence.decideAction(p.id, 'confirm')}>{web && p.action.kind === 'fetch' ? t('action.fetchConfirm', { host: siteName(p.action.url) }) : tool ? t('action.toolConfirm') : t('action.confirm')}</Button>
         <Button variant="outline" disabled={persistence.busy} onClick={() => persistence.decideAction(p.id, 'reject')}>{t('controls.reject')}</Button>
         {persistence.filesPending && <span role="status" className="text-xs text-muted-foreground">{t('action.autosave')}</span>}
       </> : <>
