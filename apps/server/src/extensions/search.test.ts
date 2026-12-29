@@ -188,8 +188,10 @@ test('removing a key stops a running Agent search and keeps a tool created earli
     hang = false; sent.length = 0;
     await assert.rejects(tool.execute('after', { query: 'docs' }), { message: 'SEARCH_API_KEY_REQUIRED' });
     assert.deepEqual(sent, [], 'no request may carry the deleted key');
-    // Saving a new key does not revive the old tool's frozen key; a new tool uses the new key.
+    // Saving a new key does not revive the old tool, which would otherwise send the deleted key again.
     await service.save({ apiKey: 'synthetic-new-key' });
+    await assert.rejects(tool.execute('after-new-key', { query: 'docs' }), { message: 'SEARCH_API_KEY_REQUIRED' });
+    assert.deepEqual(sent, [], 'the old tool must not send any key once its key was deleted');
     await (await service.tools())[0]!.execute('new', { query: 'docs' });
     assert.deepEqual(sent, ['Bearer synthetic-new-key']);
   } finally { close(); }
