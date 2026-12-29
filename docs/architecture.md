@@ -121,7 +121,7 @@ What the Agent may open on its own is limited by one object, `ReadScope` (`agent
 
 ### Project files
 
-The browser's project file API can access only application-managed project directories. It supports reading, creating, renaming, and saving, but not deletion. Each file must be UTF-8 text no larger than 1 MB. Path traversal, symbolic links, hard links, and non-regular files are rejected. The editor autosaves after each input and retries version conflicts using the current editor contents.
+The browser's project file API can access only application-managed project directories. It supports reading, creating, renaming, and saving, but not deletion. Each file must be UTF-8 text no larger than 1 MB. Path traversal, symbolic links, hard links, and non-regular files are rejected. The editor autosaves after each input. When a save meets a version conflict and the text on disk is not the saved baseline, the editor text, or a text this tab sent (for example an accepted Agent change), the editor keeps its text, stops autosaving that file, and offers Reload from disk or Keep mine. Otherwise it retries with the current editor contents. A file whose latest text is not on disk keeps a mark in its tab and in the file tree.
 
 ### Code assessments
 
