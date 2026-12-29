@@ -9,7 +9,7 @@ patchedDependencies:
   '@earendil-works/pi-ai@1.0.0': 632bb4a04355a4dbe4da55c1cbb2e9956602009f4a2f4954e445cac23bd9b8cd
   '@earendil-works/pi-coding-agent@1.0.0': 11bfade566a92fe623057add6aa3b1be51d9ad2f37af4eb5f2cefda56b595882
   node-pty@1.1.0: c83919050a38e776c92e3d5820e76e73e62822d877ce08f64a631a6dd3ad3e0a
-  skills@1.7.0: 264827d3eef5a4ec4517eb28a93a919ebe678c22aca03ba66dec52fa97cc423d
+  skills@1.7.0: e7532b2a39ef5b86e98d3e916144f8af3a53661497e5f6c7504843d8f4fff231
 
 importers:
 
@@ -74,7 +74,7 @@ importers:
         version: 1.1.0(patch_hash=c83919050a38e776c92e3d5820e76e73e62822d877ce08f64a631a6dd3ad3e0a)
       skills:
         specifier: 1.7.0
-        version: 1.7.0(patch_hash=264827d3eef5a4ec4517eb28a93a919ebe678c22aca03ba66dec52fa97cc423d)
+        version: 1.7.0(patch_hash=e7532b2a39ef5b86e98d3e916144f8af3a53661497e5f6c7504843d8f4fff231)
       turndown:
         specifier: 7.2.4
         version: 7.2.4
@@ -8531,7 +8531,7 @@ snapshots:
 
   sisteransi@1.0.5: {}
 
-  skills@1.7.0(patch_hash=264827d3eef5a4ec4517eb28a93a919ebe678c22aca03ba66dec52fa97cc423d):
+  skills@1.7.0(patch_hash=e7532b2a39ef5b86e98d3e916144f8af3a53661497e5f6c7504843d8f4fff231):
     dependencies:
       tar: 7.5.22
       yaml: 2.9.0

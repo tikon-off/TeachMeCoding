@@ -1,8 +1,25 @@
 diff --git a/dist/cli.mjs b/dist/cli.mjs
-index 8737c985cd4964342946fd10c8a18dcbe0b926bd..e540eb0a68fc86fdf6361906b52c3e94098ff509 100755
+index 8737c985cd4964342946fd10c8a18dcbe0b926bd..09bd63dbcd74ad60c610bedd65beeeed9519b457 100755
 --- a/dist/cli.mjs
 +++ b/dist/cli.mjs
-@@ -2395,6 +2395,10 @@ async function copyDirectory(src, dest, agentType) {
+@@ -1298,6 +1298,16 @@ function isSubpathSafe(basePath, subpath) {
+ 	return normalizedTarget.startsWith(normalizedBase + sep) || normalizedTarget === normalizedBase;
+ }
+ async function discoverSkills(basePath, subpath, options) {
++	const skills = await discoverSkillsUnchecked(basePath, subpath, options);
++	// A link on the way to a skill folder would make the copy read files outside the source. Refuse instead of following it.
++	const root = await realpath(basePath);
++	for (const skill of skills) {
++		const real = await realpath(skill.path);
++		if (real !== root && !real.startsWith(root + sep)) throw new Error("SKILL_SYMLINK_UNSUPPORTED: a skill folder is reached through a symbolic link that leaves the source.");
++	}
++	return skills;
++}
++async function discoverSkillsUnchecked(basePath, subpath, options) {
+ 	const skills = [];
+ 	const seenNames = /* @__PURE__ */ new Set();
+ 	const parsedSkillPaths = /* @__PURE__ */ new Set();
+@@ -2395,6 +2405,10 @@ async function copyDirectory(src, dest, agentType) {
  		const srcPath = join(src, entry.name);
  		const destPath = join(dest, entry.name);
  		if (entry.isDirectory()) await copyDirectory(srcPath, destPath, agentType);
@@ -13,7 +30,7 @@ index 8737c985cd4964342946fd10c8a18dcbe0b926bd..e540eb0a68fc86fdf6361906b52c3e94
  		else try {
  			if (agentType === "eve" && entry.name.toLowerCase() === "skill.md") {
  				await writeFile(destPath, stripIgnoredEveFrontmatter(await readFile(srcPath, "utf-8")));
-@@ -8044,18 +8048,11 @@ async function copySkillDirectory(src, dest) {
+@@ -8044,18 +8058,11 @@ async function copySkillDirectory(src, dest) {
  			await copySkillDirectory(srcPath, destPath);
  			return;
  		}
