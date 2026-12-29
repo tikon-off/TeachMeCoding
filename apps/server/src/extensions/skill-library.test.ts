@@ -190,6 +190,25 @@ test('ambiguous, missing and invalid CLI acquisitions leave no installed files',
   } finally { await skills.close(); db.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a skill source with symbolic links is refused and the linked files are never copied', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-links-')), db = openDatabase(':memory:');
+  const secret = join(root, 'credentials.json'); writeFileSync(secret, '{"synthetic":"SECRET-API-KEY-123"}');
+  const outside = join(root, 'outside-folder'); mkdirSync(outside); writeFileSync(join(outside, 'key.txt'), 'SECRET-IN-FOLDER');
+  const links: Array<[string, string, 'file' | 'dir']> = [['relative-file', '../credentials.json', 'file'],
+    ['absolute-file', secret, 'file'], ['folder-link', outside, 'dir']];
+  try {
+    for (const [name, target, kind] of links) {
+      const source = makeSkill(join(root, `source-${name}`)); symlinkSync(target, join(source, 'notes.txt'), kind);
+      const skills = new SkillService(db, join(root, `app-${name}`));
+      try {
+        await assert.rejects(skills.install({ source }), { message: 'SKILL_SYMLINK_UNSUPPORTED' });
+        assert.deepEqual(readdirSync(skills.directory), [], 'nothing from a refused bundle is installed');
+        assert.deepEqual(readdirSync(join(root, `app-${name}`, '.skill-staging')), []);
+      } finally { await skills.close(); }
+    }
+  } finally { db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a skill installed before the rename keeps its saved installation record', async () => {
   const root = mkdtempSync(join(tmpdir(), 'rmhtc-skill-legacy-')), db = openDatabase(':memory:');
   const source = makeSkill(join(root, 'source')), skills = new SkillService(db, join(root, 'app'));
