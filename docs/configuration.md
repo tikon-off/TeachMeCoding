@@ -105,10 +105,9 @@ RMHTC_PREVIEW_ORIGIN=http://127.0.0.1:54492 pnpm dev   # Replace the port with t
 
 In **Settings → Search services**, choose a provider and turn on the master switch (off by default). Once enabled, all teaching scenarios can search through the `web_search` tool; the teaching model does not need native search support.
 
-There are 14 supported providers: Brave Search, Tavily, Exa, Firecrawl, Parallel, Perplexity Search, MiniMax Search, Gemini, Grok, Kimi, Codex Hosted Search, DuckDuckGo, Firecrawl Free, and Ollama Web Search.
+There are 13 supported providers: Brave Search, Tavily, Exa, Firecrawl, Parallel, Perplexity Search, MiniMax Search, Gemini, Grok, Kimi, DuckDuckGo, Firecrawl Free, and Ollama Web Search.
 
 - **No API Key required**: DuckDuckGo and Firecrawl Free. Anonymous searches may encounter rate limits or CAPTCHAs.
-- **Codex Hosted Search**: uses the ChatGPT account signed in under **Settings → Model configuration**. It runs a pinned version of Codex app-server in a dedicated temporary directory with a minimal environment, with command execution, file modification, and MCP disabled, for search only. These are capability restrictions, not operating-system-level isolation. Signing out of that account also affects any teaching model that uses it.
 - **Other providers**: use their own API Keys. Gemini, Grok, and Kimi allow a separate search model to be specified; MiniMax and Kimi offer Global or China regions; MiniMax Search requires a Coding Plan that supports the search API; Ollama Web Search calls the hosted service at `ollama.com`, not a local Ollama instance.
 
 Usage notes:
@@ -117,7 +116,7 @@ Usage notes:
 - **Test search** calls the current provider directly, without going through the teaching model. Both tests and Agent searches may incur charges, and query content is sent to the provider.
 - Turning off the master switch blocks subsequent searches and cancels in-flight requests, but does not affect other ways of accessing the network, such as web fetching or MCP.
 - Provider failures are reported directly; there is no automatic fallback to another provider.
-- Standard searches return result snippets with titles and links (5 by default, up to 10); Gemini, Grok, Kimi, and Codex return answers with sources. Search does not fetch full page content.
+- Standard searches return result snippets with titles and links (5 by default, up to 10); Gemini, Grok, and Kimi return answers with sources. Search does not fetch full page content.
 
 ## Web fetching
 

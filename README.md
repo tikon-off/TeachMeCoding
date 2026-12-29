@@ -51,7 +51,7 @@ Remind Me How To Code creates a separate learning space for each learning goal. 
 - **Approve changes before they take effect**: roadmap adjustments, lesson rewrites, file edits, and learning conclusions are presented as proposals. You can also enable YOLO mode per conversation to accept them automatically.
 - **Multiple model providers**: connect through [Pi](https://github.com/earendil-works/pi), with API key or OAuth sign-in and visible context usage.
 - **Reference library**: upload reference materials in any format for the agent to read as needed.
-- **Web access**: 14 optional search services (including DuckDuckGo, which requires no API key), plus built-in web fetching.
+- **Web access**: 13 optional search services (including DuckDuckGo, which requires no API key), plus built-in web fetching.
 - **MCP and Skills**: add MCP servers in Settings, and browse and install Skills from [skills.sh](https://skills.sh).
 - **English interface**, with light and dark themes.
 
