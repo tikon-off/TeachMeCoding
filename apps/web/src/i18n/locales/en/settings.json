@@ -191,7 +191,7 @@
       "singleServer": "Please add one MCP Server at a time. The configuration must contain only one server.",
       "invalidName": "The server name must not be empty and can contain only letters, numbers, underscores, and hyphens.",
       "invalidUrl": "Please enter a valid HTTP or HTTPS address.",
-      "invalidTimeout": "The timeout must be a number of seconds greater than 0.",
+      "invalidTimeout": "The timeout must be a number of seconds greater than 0 and at most 86,400.",
       "mixedTransport": "Invalid configuration: enter a launch command for stdio or a server address for HTTP. Do not mix connection fields.",
       "invalidJson": "The configuration is not valid JSON. Please check it before saving."
     }

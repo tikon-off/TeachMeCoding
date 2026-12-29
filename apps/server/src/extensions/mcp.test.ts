@@ -344,3 +344,14 @@ test('a masked secret is kept only while the URL, or the command and arguments, 
     assert.equal(stored().docs.headers.Authorization, 'Bearer new-secret');
   } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
 });
+
+test('a timeout above one day is refused, because Node would fire the timer at once', async () => {
+  const root = temporary(), service = new McpService(join(root, 'mcp.json'), { cwd: root });
+  try {
+    for (const timeout of [86_401, 3e6, Infinity]) {
+      await assert.rejects(async () => service.saveServer({ name: 'slow', configuration: { ...config, enabled: false, timeout } }), { name: 'ZodError' }, String(timeout));
+    }
+    await service.saveServer({ name: 'slow', configuration: { ...config, enabled: false, timeout: 86_400 } });
+    assert.equal(service.settings().configuration.mcpServers.slow!.timeout, 86_400);
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
+});

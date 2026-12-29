@@ -173,7 +173,7 @@ export function McpServerDialog({ entry, onClose, onSave, finalFocus }: {
                           <ConnectionValues label={t('mcpEditor.environment')} item={t('mcpEditor.environmentItem')} rows={env} onChange={setEnv} />
                         </>}
                         <Field><FieldLabel htmlFor="mcp-timeout">{t('mcpEditor.timeout')}</FieldLabel>
-                          <Input id="mcp-timeout" type="number" min="0" step="any" placeholder="60" value={timeout} onChange={(e) => setTimeout(e.target.value)} /></Field>
+                          <Input id="mcp-timeout" type="number" min="0" max="86400" step="any" placeholder="60" value={timeout} onChange={(e) => setTimeout(e.target.value)} /></Field>
                       </FieldGroup>
                     </CollapsibleContent>
                   </Collapsible>

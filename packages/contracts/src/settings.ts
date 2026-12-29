@@ -121,7 +121,7 @@ export const mcpServerSchema = z.object({
   cwd: z.string().min(1).optional(), env: stringMap.optional(),
   url: z.url().refine((value) => /^https?:/.test(value), 'Use an HTTP or HTTPS URL.').optional(),
   headers: stringMap.optional(), enabled: z.boolean().optional(),
-  timeout: z.number().positive().finite().optional(),
+  timeout: z.number().positive().max(86_400).optional(),
 }).strict().superRefine((value, ctx) => {
   if (!!value.command === !!value.url || value.command && (value.type === 'http' || value.type === 'streamable-http' || value.headers)
     || value.url && (value.type === 'stdio' || value.args || value.cwd || value.env)) {
