@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Codex Hosted Search was removed.** It was the only search provider that needed a signed-in ChatGPT account and the large `@openai/codex` package, and the only one that browsed pages on its own with no question to the learner. The server no longer depends on `@openai/codex`, so installs are smaller (the package brought roughly 340–430 MB per platform). There are now 13 search providers. Signing in to ChatGPT for the teaching model is unchanged.
+- **Codex Hosted Search was removed.** It was the only search provider that needed a signed-in ChatGPT account and the large `@openai/codex` package. The server no longer depends on `@openai/codex`, so installs are smaller (the package brought roughly 340–430 MB per platform). There are now 13 search providers. Signing in to ChatGPT for the teaching model is unchanged.
 - **A saved search selection of Codex Hosted Search is reset, not an error.** On the first start, a `search.json` that selected it loads with the default provider (Brave Search) and search switched off; its Codex entries are dropped from the file the next time settings are saved, and the keys and options of every other provider stay as saved. Open **Settings → Search services** and pick another provider: DuckDuckGo needs no API key, or use one with your own key (Brave Search, Tavily, Exa and others), then turn search on again.
 - The web app's `ai` package is now a development dependency, because it is only used for types.
 - **Renamed to Remind Me How To Code.** The display name, packages (`@remind-me-how-to-code/*`), repository (`github.com/tikon-off/remind-me-how-to-code`) and release archive (`remind-me-how-to-code-<version>.tar.gz`) use the new name. The project began as TeachMeCoding by lxiao; see [NOTICE](NOTICE).

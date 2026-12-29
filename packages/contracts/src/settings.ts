@@ -53,7 +53,7 @@ export type SearchProvider = z.infer<typeof searchProviderSchema>;
  * `web_fetch` open an index result without asking and asks about an answer result like any new site.
  * `Record` makes the compiler require a decision for every new provider; an unknown value is treated as `answer`.
  * - perplexity: the Search API (`/search`), ranked index results, not the chat endpoint. minimax: `coding_plan/search`, organic results.
- * - gemini (grounding), grok (`url_citation`), kimi (`$web_search` arguments) are model-written.
+ * - gemini (grounding), grok (`url_citation`) and kimi (`$web_search` arguments) are model-written.
  */
 export const searchResultKinds: Record<SearchProvider, 'index' | 'answer'> = {
   brave: 'index', tavily: 'index', exa: 'index', firecrawl: 'index', 'firecrawl-free': 'index', parallel: 'index', perplexity: 'index',
