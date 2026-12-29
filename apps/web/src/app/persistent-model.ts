@@ -517,13 +517,20 @@ export function usePersistentModel(): AppModel {
         return { ...session, messages }
       }) }))
     }
+    // A dropped stream while the service still answers is routine. A round counts as failed when nothing can be read from the
+    // service, or when the run is over but its results cannot be loaded. Three failed rounds, about three seconds with the
+    // pause below, tell a blip such as a restart from a service that stays down.
+    let failures = 0, streamError: UiNotice | Error | undefined, wake = () => {}
+    const clearStreamError = () => { if (streamError && errorRef.current === streamError) { errorRef.current = null; setError(null) } streamError = undefined }
     void (async () => {
       try {
         while (!controller.signal.aborted) {
+          let finalizing = false
           try {
             if (!terminal) await streamRun(`/spaces/${space}/runs/${work.id}`, cursor, controller.signal, receive)
             if (controller.signal.aborted) return
             if (terminal) {
+              finalizing = true
               refreshCapabilities()
               await refreshBusiness(space)
               await refreshFiles(space)
@@ -536,8 +543,9 @@ export function usePersistentModel(): AppModel {
               return
             }
             throw new Error('Disconnected before final event')
-          } catch {
+          } catch (cause) {
             if (controller.signal.aborted) return
+            let failure: unknown = finalizing ? cause : undefined
             // A dead SSE connection must not hide a durable terminal state. Drain
             // every page before using the run state; a backlog can exceed 500 events.
             try {
@@ -548,11 +556,19 @@ export function usePersistentModel(): AppModel {
                 page.events.forEach(receive)
               } while (!terminal && page.events.length === 500)
               terminal ||= !['pending', 'running'].includes(page.run.state)
-            } catch { /* The next subscription/poll resumes from the same cursor. */ }
-            await new Promise((resolve) => setTimeout(resolve, 1000))
+            } catch (unreadable) { failure = unreadable } // The next subscription/poll resumes from the same cursor.
+            if (controller.signal.aborted) return
+            if (failure === undefined) { failures = 0; clearStreamError() }
+            else if (++failures >= 3 && !errorRef.current) {
+              streamError = failure instanceof NoticeError ? failure : notice('common', 'errors.stream')
+              errorRef.current = streamError; setError(streamError)
+              // Retry forgets the count and tries again at once. If the service is still down the message comes back in a few seconds.
+              retry.current = () => { failures = 0; clearStreamError(); wake() }
+            }
+            await new Promise<void>((resolve) => { const timer = setTimeout(resolve, 1000); wake = () => { clearTimeout(timer); resolve() } })
           }
         }
-      } finally { subscriptions.current.delete(work.id) }
+      } finally { subscriptions.current.delete(work.id); clearStreamError() }
     })()
   }
   const acceptSession = (space: string, fresh: SessionDetail, work?: AgentRun, consumed?: { text: string; quote: Session['composerQuote'] }) => {
