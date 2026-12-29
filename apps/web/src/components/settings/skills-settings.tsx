@@ -54,16 +54,16 @@ export function SkillsSettingsForm({ active }: { active: boolean }) {
     try { const next = await api<SkillSettings>(path, input); setSettings(next); return next }
     finally { revision.current++; setBusy(false) }
   }
+  // A downloaded skill (market or link) is installed switched off; the learner reads it in the details dialog and enables it there.
+  const installOff = async (input: { source: string; skill?: string }) => {
+    const known = new Set(settings?.skills.map((item) => item.filePath))
+    const next = await write('/settings/skills/install', { ...input, enabled: false })
+    const added = next.skills.find((item) => !known.has(item.filePath))
+    if (added) setDetails({ skill: added, check: false, enable: true })
+  }
   const install = async (skill: CatalogSkill) => {
     setInstalling(skill.id)
-    // A market skill is installed switched off; the learner reads it in the details dialog and enables it there.
-    const known = new Set(settings?.skills.map((item) => item.filePath))
-    try {
-      const next = await write('/settings/skills/install', { source: skill.source, skill: skill.skillId, enabled: false })
-      const added = next.skills.find((item) => !known.has(item.filePath))
-      if (added) setDetails({ skill: added, check: false, enable: true })
-      return null
-    }
+    try { await installOff({ source: skill.source, skill: skill.skillId }); return null }
     catch (error) { return message(error) }
     finally { setInstalling(null) }
   }
@@ -126,7 +126,7 @@ export function SkillsSettingsForm({ active }: { active: boolean }) {
           <DialogDescription>{editor === 'link' ? t('skills.linkDescription') : t('skills.localDescription')}</DialogDescription></DialogHeader>
         <form id="skill-source" className="flex flex-col gap-4" onSubmit={(event) => {
           event.preventDefault(); setEditorError(null)
-          void write(editor === 'link' ? '/settings/skills/install' : '/settings/skills/local', editor === 'link' ? { source, ...(skillName.trim() ? { skill: skillName.trim() } : {}) } : { path: source })
+          void (editor === 'link' ? installOff({ source, ...(skillName.trim() ? { skill: skillName.trim() } : {}) }) : write('/settings/skills/local', { path: source }))
             .then(() => { setEditor(null); setTab('installed'); setFilter('') }).catch((error) => setEditorError(message(error)))
         }}><Field><FieldLabel htmlFor="skill-source-input">{editor === 'link' ? t('skills.sourceLink') : t('skills.directoryPath')}</FieldLabel>
           <Input id="skill-source-input" value={source} disabled={busy} onChange={(event) => setSource(event.target.value)} placeholder={editor === 'link' ? 'https://skills.sh/owner/repo/skill' : '/path/to/skills'} /></Field>

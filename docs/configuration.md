@@ -167,8 +167,8 @@ Add MCP servers in **Settings → MCP**, either through the form or by pasting J
 
 Manage skills in **Settings → Skills**:
 
-- **Skill marketplace**: browse the All Time, Trending, and Hot leaderboards on [skills.sh](https://skills.sh), or search all skills. A skill from the marketplace is installed switched off and its details open at once, so you can read `SKILL.md` and the file list before pressing **Enable skill**.
-- **Install from link**: supports skills.sh skill pages, HTTPS repositories or publishing sites, and `owner/repo` shorthand. Specify the skill name when a source contains multiple skills.
+- **Skill marketplace**: browse the All Time, Trending, and Hot leaderboards on [skills.sh](https://skills.sh), or search all skills.
+- **Install from link**: supports skills.sh skill pages, HTTPS repositories or publishing sites, and `owner/repo` shorthand. Specify the skill name when a source contains multiple skills. A skill installed from the marketplace or from a link arrives switched off and its details open at once, so you can read `SKILL.md` and the file list before pressing **Enable skill**.
 - **Import local directory**: reference a local skill directory or a single Markdown file (using an absolute path or a path starting with `~/`).
 - **Installed**: view details, enable or disable, check for updates, and uninstall.
 

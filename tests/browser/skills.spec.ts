@@ -296,3 +296,36 @@ test('market installs by skill identifier and fits light/dark desktop and mobile
     }
   }
 });
+
+test('a skill installed from a link arrives switched off and opens for reading, while a local import stays on', async ({ page }, info) => {
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  const skill = (name: string) => {
+    const folder = join(seed.root, 'link-fixture', name); mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'SKILL.md'), `---\nname: ${name}\ndescription: Fixture for the link form.\n---\nRead this before it runs.`);
+    return folder;
+  };
+  const linked = skill('linked-skill'), imported = skill('imported-skill');
+  const bodies: unknown[] = [];
+  await page.route('**/api/settings/skills/install', (route) => { bodies.push(route.request().postDataJSON()); return route.fallback(); });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Application settings', exact: true }).click();
+  const settings = page.getByRole('region', { name: 'Application settings', exact: true });
+  await settings.getByRole('tab', { name: 'Skills', exact: true }).click();
+  await settings.getByRole('button', { name: 'Install from link', exact: true }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Source link', { exact: true }).fill(linked);
+  await form.getByRole('button', { name: 'Install skill', exact: true }).click();
+  await expect.poll(() => bodies).toEqual([{ source: linked, enabled: false }]);
+  const reading = page.getByRole('dialog', { name: 'linked-skill', exact: true });
+  await expect(reading.getByText('This skill is installed but off. Read it, then enable it.', { exact: true })).toBeVisible();
+  await expect(reading.getByLabel('Skill file content', { exact: true })).toContainText('Read this before it runs.');
+  await reading.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await expect(settings.getByRole('switch', { name: 'Enable linked-skill', exact: true })).not.toBeChecked();
+  // Importing the learner's own local folder is only a reference and stays enabled.
+  await settings.getByRole('button', { name: 'Import local directory', exact: true }).click();
+  await form.getByLabel('Directory or SKILL.md path', { exact: true }).fill(imported);
+  await form.getByRole('button', { name: 'Add directory', exact: true }).click();
+  await expect(settings.getByRole('switch', { name: 'Enable imported-skill', exact: true })).toBeChecked();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
