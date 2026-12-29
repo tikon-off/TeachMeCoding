@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronRight, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { mcpConfigurationSchema, mcpServerEntrySchema, type McpServerConfiguration, type McpServerEntry } from '@remind-me-how-to-code/contracts'
+import { maxMcpServerName, mcpConfigurationSchema, mcpServerEntrySchema, type McpServerConfiguration, type McpServerEntry } from '@remind-me-how-to-code/contracts'
 import { formatNumber } from '@/i18n/format'
 import { formatNotice, notice, type UiNotice } from '@/i18n/notice'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -66,7 +66,8 @@ function parseEntry(name: string, raw: unknown): McpServerEntry {
   const entry = mcpServerEntrySchema.safeParse({ name: name.trim(), configuration: raw })
   if (!entry.success) {
     const path = entry.error.issues[0]!.path
-    if (path[0] === 'name') throw new ConfigurationError(notice('settings', 'mcpEditor.errors.invalidName'))
+    if (path[0] === 'name') throw new ConfigurationError(entry.error.issues[0]!.code === 'too_big'
+      ? notice('settings', 'mcpEditor.errors.nameTooLong', { max: maxMcpServerName }) : notice('settings', 'mcpEditor.errors.invalidName'))
     if (path.includes('url')) throw new ConfigurationError(notice('settings', 'mcpEditor.errors.invalidUrl'))
     if (path.includes('timeout')) throw new ConfigurationError(notice('settings', 'mcpEditor.errors.invalidTimeout'))
     throw new ConfigurationError(notice('settings', 'mcpEditor.errors.mixedTransport'))

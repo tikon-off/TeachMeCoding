@@ -126,7 +126,7 @@ export function McpSettingsForm({ active }: { active: boolean }) {
         finalFocus={restoreFocus} onSave={(next) => write(editor === 'new' ? '/settings/mcp/servers' : serverPath(editor.name), next)} />}
       {deleting && <Dialog open onOpenChange={(open) => { if (!open && !busy) setDeleting(null) }}>
         <DialogContent showCloseButton={!busy} finalFocus={restoreFocus}>
-          <DialogHeader><DialogTitle>{t('mcp.deleteTitle', { name: deleting })}</DialogTitle>
+          <DialogHeader><DialogTitle className="break-all">{t('mcp.deleteTitle', { name: deleting })}</DialogTitle>
             <DialogDescription>{t('mcp.deleteDescription')}</DialogDescription></DialogHeader>
           {deleteError && <Alert variant="destructive"><AlertDescription>{formatNotice(deleteError)}</AlertDescription></Alert>}
           <DialogFooter>

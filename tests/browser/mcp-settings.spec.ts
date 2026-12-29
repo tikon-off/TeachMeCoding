@@ -219,7 +219,51 @@ test('the trust switch of an MCP server is off by default, is saved with the ser
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(trusted).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  // Trust belongs to the program that was trusted: changing the launch command saves the server untrusted, and the switch shows it.
+  const edit = async () => {
+    await settings.getByRole('button', { name: 'Configure trust-check', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  };
+  await edit();
+  await trusted.click(); await expect(trusted).toBeChecked();
+  await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => saved()?.trusted).toBe(true);
+  await edit();
+  await expect(trusted).toBeChecked();
+  await dialog.getByLabel('Launch command', { exact: true }).fill('deno');
+  await expect(trusted).toBeChecked(); // Still the old choice until it is saved.
+  await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => (saved() as { command?: string }).command).toBe('deno');
+  expect(saved().trusted).toBeUndefined();
+  await edit();
+  await expect(trusted).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await settings.getByRole('button', { name: 'Configure trust-check', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Delete server', exact: true }).click();
+  await expect(settings.getByText('No MCP servers configured yet.', { exact: true })).toBeVisible();
+});
+
+test('a server name that is too long to show on the approval card is refused in the dialog with a short message', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Application settings', exact: true }).click();
+  const settings = page.getByRole('region', { name: 'Application settings', exact: true });
+  await settings.getByRole('tab', { name: 'MCP', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await settings.getByRole('button', { name: 'Add MCP Server', exact: true }).click();
+  await dialog.getByLabel('Server name', { exact: true }).fill('n'.repeat(201));
+  await dialog.getByLabel('Launch command', { exact: true }).fill('node');
+  await dialog.getByRole('button', { name: 'Add server', exact: true }).click();
+  await expect(dialog.getByText('The server name can be at most 200 characters long.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/too_big|ZodError|\[\{/)).toHaveCount(0);
+  await dialog.getByLabel('Server name', { exact: true }).fill('n'.repeat(200));
+  await dialog.getByRole('button', { name: 'Add server', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(settings.getByRole('heading', { name: 'n'.repeat(200), exact: true })).toBeVisible();
+  await settings.getByRole('button', { name: `Configure ${'n'.repeat(200)}`, exact: true }).click();
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await dialog.getByRole('button', { name: 'Delete server', exact: true }).click();
   await expect(settings.getByText('No MCP servers configured yet.', { exact: true })).toBeVisible();

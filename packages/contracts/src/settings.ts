@@ -131,7 +131,9 @@ export const mcpServerSchema = z.object({
   }
 });
 const mcpServerNameSchema = z.string().regex(/^[a-zA-Z0-9_-]+$/, 'The server name may contain only letters, digits, underscores and hyphens.');
-export const mcpServerEntrySchema = z.object({ name: mcpServerNameSchema, configuration: mcpServerSchema }).strict();
+/** The longest server name the approval card can show whole. Checked when a server is saved, not when the file is read, so an older longer name still loads. */
+export const maxMcpServerName = 200;
+export const mcpServerEntrySchema = z.object({ name: mcpServerNameSchema.max(maxMcpServerName), configuration: mcpServerSchema }).strict();
 export const mcpConfigurationSchema = z.object({
   mcpServers: z.record(mcpServerNameSchema, mcpServerSchema),
 }).strict();

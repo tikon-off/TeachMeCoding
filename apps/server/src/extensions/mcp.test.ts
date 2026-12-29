@@ -281,7 +281,10 @@ test('legacy environment references fail only their server, reject new reference
     }
     assert.equal(readFileSync(path, 'utf8'), before);
     await service.removeServer('disabled');
-    await service.saveServer({ name: 'legacy', configuration: { ...config, env: { RMHTC_FIXTURE_TOKEN: 'literal-replacement' } } }, 'legacy');
+    const repaired = { ...config, env: { RMHTC_FIXTURE_TOKEN: 'literal-replacement' } };
+    await service.saveServer({ name: 'legacy', configuration: repaired }, 'legacy');
+    assert.equal(service.settings().configuration.mcpServers.legacy!.trusted, undefined, 'a changed target starts untrusted');
+    await service.saveServer({ name: 'legacy', configuration: repaired }, 'legacy');
     const tools = await service.tools(); assert.equal(tools.length, 8);
     const environment = tools.find((tool) => tool.name === mcpToolName('legacy', 'environment'))!;
     const result = await environment.execute('repaired', {});
@@ -318,6 +321,7 @@ test('a stdio server starts in the default folder or an absolute one, and a rela
       assert.equal((await reopened.tools()).length, 4);
       assert.deepEqual(reopened.settings().servers.find((server) => server.name === 'legacy')!.error, { code: 'MCP_CWD_INVALID' });
       await reopened.saveServer({ name: 'healthy', configuration: { ...config, timeout: 9 } }, 'healthy');
+      await reopened.saveServer({ name: 'legacy', configuration: { ...config, cwd: data } }, 'legacy');
       await reopened.saveServer({ name: 'legacy', configuration: { ...config, cwd: data } }, 'legacy');
       assert.equal(await folder(reopened, 'legacy'), data);
     } finally { await reopened.close(); }
@@ -464,5 +468,67 @@ test('a server that hangs while starting does not delay the tools of the ready o
     // The server that outlived one wait window is not waited for again.
     const again = Date.now(); assert.equal((await service.tools()).length, 4);
     assert.ok(Date.now() - again < 250, `the second call waited ${Date.now() - again} ms`);
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('trust is dropped when a trusted server\'s command, arguments, address, folder or environment change, and kept otherwise', async () => {
+  const root = temporary(), data = join(root, 'data');
+  mkdirSync(data);
+  const service = new McpService(join(root, 'mcp.json'), { cwd: root });
+  const trusted = (name: string) => service.settings().configuration.mcpServers[name]?.trusted;
+  // Disabled servers never start; the rule is about what is saved.
+  const stdio = { command: 'node', args: ['one.js'], cwd: data, env: { MODE: 'a' }, enabled: false, trusted: true };
+  const http = { url: 'https://example.invalid/mcp', headers: { Authorization: 'Bearer synthetic' }, enabled: false, trusted: true };
+  try {
+    await service.saveServer({ name: 'local', configuration: stdio });
+    await service.saveServer({ name: 'remote', configuration: http });
+    assert.equal(trusted('local'), true, 'a new server may be saved as trusted');
+    assert.equal(trusted('remote'), true);
+    // Same target: a timeout, a rename, a changed header and an unchanged masked secret all keep it.
+    await service.saveServer({ name: 'local', configuration: { ...stdio, timeout: 9 } }, 'local');
+    assert.equal(trusted('local'), true, 'timeout');
+    await service.saveServer({ name: 'remote', configuration: { ...http, headers: { Authorization: 'Bearer other' } } }, 'remote');
+    assert.equal(trusted('remote'), true, 'headers');
+    const withToken = { ...stdio, env: { MODE: 'a', TOKEN: 'synthetic-secret' } };
+    await service.saveServer({ name: 'local', configuration: { ...withToken, timeout: 9 } }, 'local');
+    assert.equal(trusted('local'), undefined, 'a new environment entry is a changed target');
+    await service.saveServer({ name: 'local', configuration: withToken }, 'local');
+    assert.equal(trusted('local'), true, 'an explicit grant in a save of its own');
+    await service.saveServer({ name: 'local', configuration: { ...withToken, env: { MODE: 'a', TOKEN: '••••••••' } } }, 'local');
+    assert.equal(trusted('local'), true, 'an unchanged masked secret is the same target');
+    await service.saveServer({ name: 'renamed', configuration: { ...withToken, env: { MODE: 'a', TOKEN: '••••••••' } } }, 'local');
+    assert.equal(trusted('renamed'), true, 'the same server under another name stays trusted');
+    // Every part of the target drops it, and the learner can grant it again in the next save.
+    const changes: [string, object][] = [['command', { command: 'deno' }], ['arguments', { args: ['two.js'] }], ['folder', { cwd: root }],
+      ['environment value', { env: { MODE: 'b', TOKEN: 'synthetic-secret' } }], ['environment entry', { env: { MODE: 'a', TOKEN: 'synthetic-secret', PATH: '/tmp' } }],
+      ['removed environment entry', { env: { MODE: 'a' } }]];
+    for (const [what, change] of changes) {
+      await service.saveServer({ name: 'renamed', configuration: { ...withToken, ...change } }, 'renamed');
+      assert.equal(trusted('renamed'), undefined, what);
+      await service.saveServer({ name: 'renamed', configuration: withToken }, 'renamed');
+      assert.equal(trusted('renamed'), true, `${what}: granted again`);
+    }
+    await service.saveServer({ name: 'remote', configuration: { ...http, url: 'https://example.invalid/other' } }, 'remote');
+    assert.equal(trusted('remote'), undefined, 'address');
+    // A server that was not trusted may be trusted together with a change: that is the learner's explicit choice in this save.
+    await service.saveServer({ name: 'remote', configuration: { ...http, url: 'https://example.invalid/third', trusted: true } }, 'remote');
+    assert.equal(trusted('remote'), true);
+    assert.deepEqual(JSON.parse(readFileSync(join(root, 'mcp.json'), 'utf8')).mcpServers.remote.trusted, true, 'the file holds what the switch shows');
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a server name of at most 200 characters is saved; a longer one is refused with a name error and nothing is written', async () => {
+  const root = temporary(), path = join(root, 'mcp.json');
+  const service = new McpService(path, { cwd: root });
+  try {
+    await service.saveServer({ name: 'n'.repeat(200), configuration: { ...config, enabled: false } });
+    const before = readFileSync(path, 'utf8');
+    await assert.rejects(async () => service.saveServer({ name: 'n'.repeat(201), configuration: { ...config, enabled: false } }),
+      (error: { name?: string; issues?: { path: unknown[]; code: string }[] }) => error.name === 'ZodError' && error.issues![0]!.path[0] === 'name' && error.issues![0]!.code === 'too_big');
+    assert.equal(readFileSync(path, 'utf8'), before);
+    // A longer name saved by an older version still loads, so the file never becomes unreadable.
+    writeFileSync(path, JSON.stringify({ mcpServers: { ['m'.repeat(250)]: { ...config, enabled: false } } }));
+    const reopened = new McpService(path, { cwd: root });
+    try { assert.equal(Object.keys(reopened.settings().configuration.mcpServers)[0]!.length, 250); } finally { await reopened.close(); }
   } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
 });

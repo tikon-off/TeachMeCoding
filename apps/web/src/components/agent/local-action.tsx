@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import { formatNotice } from '@/i18n/notice'
+import { formatNumber } from '@/i18n/format'
 import { LanguageDescription } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { structuredPatch } from 'diff'
@@ -127,14 +128,16 @@ function WebAddress({ url }: { url: string }) {
   </>
 }
 
-// The learner approves exactly this call, so the arguments are shown as the host formatted them: whole, wrapping, never in an inner scroll.
+// The learner approves exactly this call, so the arguments are shown whole as the host formatted them, never cut. A long text scrolls
+// inside its own area, and its size is stated so that a scrolled area is not mistaken for the whole.
 function ToolCall({ action }: { action: Extract<ActionProposal['action'], { kind: 'tool' }> }) {
   const { t } = useTranslation('workbench')
   return <>
     <p className="break-all text-xs font-medium text-foreground">
       <span data-testid="tool-server">{t('action.toolServer', { server: action.server })}</span>{' · '}<span data-testid="tool-name">{t('action.toolName', { tool: action.tool })}</span>
     </p>
-    <pre data-testid="tool-arguments" className="whitespace-pre-wrap break-all rounded-lg bg-ide px-3 py-3 font-mono text-[13px] leading-6 text-ide-foreground ring-1 ring-foreground/10"
+    <p data-testid="tool-arguments-size" className="text-xs text-muted-foreground">{t('action.toolArgumentsSize', { count: action.arguments.length, formattedCount: formatNumber(action.arguments.length) })}</p>
+    <pre data-testid="tool-arguments" tabIndex={0} className="max-h-80 overflow-auto overscroll-contain whitespace-pre-wrap break-all rounded-lg bg-ide px-3 py-3 font-mono text-[13px] leading-6 text-ide-foreground ring-1 ring-foreground/10"
       aria-label={t('action.toolArguments')}><code>{action.arguments}</code></pre>
   </>
 }

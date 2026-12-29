@@ -27,6 +27,7 @@ test('an MCP tool call shows its server, tool and arguments, runs only after App
   await expect(card.getByTestId('tool-server')).toHaveText('Server: arithmetic');
   await expect(card.getByTestId('tool-name')).toHaveText('Tool: subtract');
   expect(JSON.parse(await card.getByTestId('tool-arguments').innerText())).toEqual({ left: 31, right: 14 });
+  await expect(card.getByTestId('tool-arguments-size')).toHaveText(/^Arguments: \d+ characters$/);
   // The Agent keeps waiting: the tool has not run and no result has reached the conversation.
   await page.waitForTimeout(500);
   await expect(page.getByText('The tool result was:')).toHaveCount(0);
@@ -54,4 +55,24 @@ test('the auto-run switch lets the Agent call a tool of an untrusted server with
   await expect(page.getByText('The tool result was: 17')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   await autonomous.click(); await expect(autonomous).not.toBeChecked();
+});
+
+test('a long call is shown whole in a scrolling area with its size, and invisible characters are written out', async ({ page }, info) => {
+  test.setTimeout(60000);
+  const { send } = await openUnitAgent(page, `MCP long ${info.project.name}`);
+  await send('MCP-APPROVAL-LONG first');
+  const card = page.getByTestId('local-action').last();
+  const area = card.getByTestId('tool-arguments');
+  await expect(card.getByTestId('tool-arguments-size')).toHaveText(/^Arguments: 30,\d{3} characters$/);
+  // The area scrolls instead of being cut: its text still ends with the last key, and nothing says that a part is hidden.
+  expect(await area.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const text = await area.evaluate((element) => element.textContent ?? '');
+  expect(text).toContain('"last": "LAST-ARGUMENT-VISIBLE"');
+  expect(text).toContain('"note": "cafe\\u{fe0f}\\u{202e}"');
+  expect(text).not.toMatch(/not shown/);
+  expect(text).not.toMatch(/[\ufe0f\u202e]/);
+  await area.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `artifacts/mcp-approval-long-${info.project.name}.png`, animations: 'disabled' });
+  await card.getByRole('button', { name: 'Reject', exact: true }).click();
+  await expect(card.getByRole('status')).toHaveText('Rejected');
 });

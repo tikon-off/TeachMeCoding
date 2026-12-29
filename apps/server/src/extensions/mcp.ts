@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { McpClient, StdioTransport, StreamableHttpTransport, toLlmContent, type LlmContent, type McpTransport } from '@earendil-works/pi-mcp';
 import { Type } from '@earendil-works/pi-ai';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import { escapeHiddenText, mcpConfigurationSchema, mcpServerEntrySchema, type ActionProposal, type McpConfiguration, type McpSettings, type McpServerConfiguration } from '@remind-me-how-to-code/contracts';
+import { escapeHiddenText, mcpConfigurationSchema, toolProposalLimits, mcpServerEntrySchema, type ActionProposal, type McpConfiguration, type McpSettings, type McpServerConfiguration } from '@remind-me-how-to-code/contracts';
 import { terminalEnvironment } from '../runtime/terminal-env.js';
 import { BusinessError } from '../modules/learning.js';
 
@@ -56,13 +56,7 @@ const rejected = 'The learner rejected this MCP tool call, so it was not run. Th
 const unanswered = 'The learner did not answer in time, so this MCP tool call was not run. Do not try again unprompted; ask the learner in your reply if you still need it.';
 const unavailable = 'This MCP tool call needs the learner\'s approval, but this run has no conversation to ask. It was not run. Leave the step to the learner.';
 const cancelled = 'The MCP tool call was cancelled before the learner answered.';
-const maxShownArguments = 10_000;
-/** The arguments as the learner sees them: readable JSON, hidden characters shown as escapes, and cut when very long. */
-function shownArguments(args: unknown) {
-  const text = escapeHiddenText(JSON.stringify(args ?? {}, null, 2));
-  return text.length <= maxShownArguments ? text
-    : `${text.slice(0, maxShownArguments).replace(/[\ud800-\udbff]$/, '')}\n… [${(text.length - maxShownArguments).toLocaleString('en-US')} more characters not shown]`;
-}
+const tooLarge = 'This MCP tool call is too large to show the learner, so no question was asked and it was not run. Do not retry it with the same content. Send less data in smaller calls, or leave the step to the learner.';
 type Connection = { config: McpServerConfiguration; status: McpSettings['servers'][number]; client: McpClient;
   /** The server's tools as they run once a call is allowed; `tools()` puts the learner's approval in front of them. */
   tools: { remote: string; tool: AgentTool }[]; ready: Promise<void>;
@@ -178,8 +172,12 @@ export class McpService {
         const trusted = this.connections.get(server) === entry && this.configuration.mcpServers[server]?.trusted === true;
         if (!trusted && !approval?.autonomous()) {
           if (!approval?.propose) return { content: [{ type: 'text', text: unavailable }], details: {} };
-          const aborted = signal ?? new AbortController().signal;
-          const proposal = await approval.propose({ server, tool: escapeHiddenText(remote).slice(0, 500), arguments: shownArguments(args) }, aborted);
+          // The card shows all of this and never a part: what cannot be shown whole is not sent, and nobody is asked about it.
+          const call = { server: escapeHiddenText(server, false), tool: escapeHiddenText(remote, false), arguments: escapeHiddenText(JSON.stringify(args ?? {}, null, 2)) };
+          if (call.server.length > toolProposalLimits.server || call.tool.length > toolProposalLimits.tool || call.arguments.length > toolProposalLimits.arguments) {
+            return { content: [{ type: 'text', text: tooLarge }], details: {} };
+          }
+          const proposal = await approval.propose(call, signal ?? new AbortController().signal);
           signal?.throwIfAborted();
           if (proposal.state !== 'succeeded') {
             return { content: [{ type: 'text', text: proposal.state === 'rejected' ? rejected : proposal.state === 'expired' ? unanswered : cancelled }], details: {} };
@@ -209,18 +207,23 @@ export class McpService {
     return selected.filter((entry) => this.connections.get(entry.status.name) === entry && entry.status.state === 'connected')
       .flatMap((entry) => entry.tools.map(({ remote, tool }) => this.gated(entry, remote, tool, approval)));
   }
-  /** A masked value stands for the stored secret only while the server it was saved for is unchanged. */
-  private restoreSecrets(config: McpServerConfiguration, previous?: McpServerConfiguration) {
-    // The target is what the secret would be handed to: the address, or the command with its arguments, folder and any other
-    // environment entry (a changed PATH or NODE_OPTIONS runs different code with the same token).
+  /**
+   * Whether a saved server still points at what the stored one did. The target is what a secret would be handed to and what the learner
+   * trusted: the address, or the command with its arguments, folder and any other environment entry (a changed PATH or NODE_OPTIONS runs
+   * different code with the same token). A masked environment value stands for the stored one and is left out.
+   */
+  private sameTarget(config: McpServerConfiguration, previous?: McpServerConfiguration) {
     const hidden = new Set(Object.entries(config.env ?? {}).filter(([, value]) => value === mask).map(([key]) => key));
     const visibleEnv = (env?: Record<string, string>) => JSON.stringify(Object.entries(env ?? {})
       .filter(([key, value]) => !hidden.has(key) && value !== mask).sort(([a], [b]) => a.localeCompare(b)));
-    const sameTarget = previous !== undefined && config.url === previous.url && config.command === previous.command
+    return previous !== undefined && config.url === previous.url && config.command === previous.command
       && JSON.stringify(config.args ?? []) === JSON.stringify(previous.args ?? []) && config.cwd === previous.cwd
       && visibleEnv(config.env) === visibleEnv(previous.env);
+  }
+  /** A masked value stands for the stored secret only while the server it was saved for is unchanged. */
+  private restoreSecrets(config: McpServerConfiguration, sameTarget: boolean, previous?: McpServerConfiguration) {
     for (const field of ['env', 'headers'] as const) for (const [key, value] of Object.entries(config[field] ?? {})) if (value === mask) {
-      const original = sameTarget ? previous[field]?.[key] : undefined;
+      const original = sameTarget ? previous?.[field]?.[key] : undefined;
       if (original === undefined) throw new BusinessError(400, { code: 'MCP_SECRET_REQUIRED' });
       config[field]![key] = original;
     }
@@ -260,7 +263,12 @@ export class McpService {
       const servers = this.configuration.mcpServers;
       if (previousName !== undefined && !Object.hasOwn(servers, previousName)) throw new BusinessError(404, { code: 'MCP_SERVER_NOT_FOUND' });
       if (entry.name !== previousName && Object.hasOwn(servers, entry.name)) throw new BusinessError(409, { code: 'MCP_SERVER_NAME_CONFLICT' });
-      this.restoreSecrets(entry.configuration, previousName === undefined ? undefined : servers[previousName]);
+      const previous = previousName === undefined ? undefined : servers[previousName];
+      const unchanged = this.sameTarget(entry.configuration, previous);
+      this.restoreSecrets(entry.configuration, unchanged, previous);
+      // Trust was given to the program or address that was there. A different target (also through pasted JSON that still says
+      // `trusted`) starts untrusted; the learner turns it on again in a save of its own. A new server may be trusted when added.
+      if (previous?.trusted === true && !unchanged) delete entry.configuration.trusted;
       const next = { ...servers };
       if (previousName !== undefined && previousName !== entry.name) delete next[previousName];
       next[entry.name] = entry.configuration;

@@ -20,10 +20,22 @@ export const commandProposalSchema = z.object({ command: shown(20_000).min(1), r
 // A web page the Agent wants to read from a site the learner has not met in this conversation. The address is shown whole.
 export const fetchProposalSchema = z.object({ url: shown(2048).min(1), reason: shown(2000) }).strict();
 // An MCP tool the Agent wants to call on a server the learner has not trusted. The server and tool names are the real names, and the
-// arguments are the model's JSON as the host formats it (hidden characters shown as escapes, cut when very long), so the card can show them whole.
-export const toolProposalSchema = z.object({ server: shown(200).min(1), tool: shown(500).min(1), arguments: shown(10_200), reason: shown(2000) }).strict();
-/** Shows hidden and bidirectional characters as `\u{...}` escapes, so text the learner approves cannot hide what it says. */
-export const escapeHiddenText = (text: string) => text.replace(new RegExp(hiddenText.source, 'gu'), (char) => `\\u{${char.codePointAt(0)!.toString(16)}}`);
+// arguments are the model's JSON as the host formats it with hidden characters shown as escapes. The card shows all of it and never a part:
+// a call whose text is longer than these limits is refused before the learner is asked, because the rest would be sent unseen.
+export const toolProposalLimits = { server: 200, tool: 500, arguments: 100_000 } as const;
+export const toolProposalSchema = z.object({ server: shown(toolProposalLimits.server).min(1), tool: shown(toolProposalLimits.tool).min(1),
+  arguments: shown(toolProposalLimits.arguments), reason: shown(2000) }).strict();
+// Besides `hiddenText`: everything that has no visible shape and can carry data unseen (variation selectors, tag characters, zero-width and
+// other format characters, joiners, annotation marks) and spaces other than the plain one.
+const invisibleText = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zs}\p{Zl}\p{Zp}]/u;
+/**
+ * Shows every invisible character as a visible `\u{...}` escape, so text the learner approves cannot hide what it carries. Plain spaces
+ * stay; tab and newline stay unless `keepLayout` is false (names, which are one line).
+ */
+export function escapeHiddenText(text: string, keepLayout = true) {
+  return text.replace(new RegExp(`${hiddenText.source}|${invisibleText.source}`, 'gu'), (char) =>
+    char === ' ' || keepLayout && (char === '\n' || char === '\t') ? char : `\\u{${char.codePointAt(0)!.toString(16)}}`);
+}
 export interface ActionProposal {
   id: string; sessionId: string; runId: string; digest: string; createdAt: number; expiresAt: number;
   state: 'pending' | 'running' | 'succeeded' | 'failed' | 'rejected' | 'expired' | 'cancelled' | 'interrupted';
