@@ -112,7 +112,7 @@ There are 13 supported providers: Brave Search, Tavily, Exa, Firecrawl, Parallel
 
 Usage notes:
 
-- The configuration is saved in `search.json` in the data directory (POSIX mode `0600`). Switching providers does not overwrite other providers' settings.
+- The configuration is saved in `search.json` in the data directory (POSIX mode `0600`). Switching providers does not overwrite other providers' settings. **Remove key** next to "Credentials saved" deletes the selected provider's key from that file; other providers' keys stay.
 - **Test search** calls the current provider directly, without going through the teaching model. Both tests and Agent searches may incur charges, and query content is sent to the provider.
 - Turning off the master switch blocks subsequent searches and cancels in-flight requests, but does not affect other ways of accessing the network, such as web fetching or MCP.
 - Provider failures are reported directly; there is no automatic fallback to another provider.

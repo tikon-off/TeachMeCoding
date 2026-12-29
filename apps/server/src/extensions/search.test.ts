@@ -142,6 +142,29 @@ test('a saved configuration from before Codex Hosted Search was removed still lo
   } finally { close(); }
 });
 
+test('apiKey null deletes only the selected provider\'s saved key; empty or omitted keeps it', async () => {
+  const { service, path, close } = fixture();
+  try {
+    await service.save({ provider: 'brave', apiKey: 'synthetic-brave-secret' });
+    await service.save({ provider: 'tavily', apiKey: 'synthetic-tavily-secret', enabled: true });
+    assert.equal((await service.tools()).length, 1);
+    await service.save({ apiKey: '' }); await service.save({ enabled: true });
+    assert.equal((await service.settings()).providers.find((entry) => entry.id === 'tavily')?.configured, 'saved');
+    const settings = await service.save({ apiKey: null });
+    assert.equal(settings.providers.find((entry) => entry.id === 'tavily')?.configured, null);
+    assert.equal(settings.providers.find((entry) => entry.id === 'tavily')?.ready, false);
+    assert.equal(settings.providers.find((entry) => entry.id === 'brave')?.configured, 'saved');
+    assert.deepEqual(await service.tools(), [], 'a provider without a key must not advertise a tool');
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { enabled: true, provider: 'tavily', apiKeys: { brave: 'synthetic-brave-secret' } });
+    assert.doesNotMatch(readFileSync(path, 'utf8'), /synthetic-tavily-secret/);
+    assert.equal(lstatSync(path).mode & 0o777, 0o600);
+    await service.save({ apiKey: null }); // nothing to delete is not an error
+    await service.save({ provider: 'duckduckgo', apiKey: null });
+    const reopened = new SearchService(path);
+    assert.equal((await reopened.settings()).providers.find((entry) => entry.id === 'brave')?.configured, 'saved'); reopened.close();
+  } finally { close(); }
+});
+
 test('search defaults off, keeps provider-specific credentials, and writes a private recoverable configuration', async () => {
   const { service, root, path, close } = fixture();
   try {
@@ -158,7 +181,7 @@ test('search defaults off, keeps provider-specific credentials, and writes a pri
     const reopened = new SearchService(path);
     assert.deepEqual(await reopened.settings(), await service.settings()); reopened.close();
     assert.doesNotMatch(JSON.stringify(await service.settings()), /synthetic-.*-secret/);
-    for (const invalid of [{}, { provider: 'unknown' }, { enabled: 'true' }, { apiKey: 'bad\nheader' }, { apiKey: null }, { enabled: true, extra: 1 }]) {
+    for (const invalid of [{}, { provider: 'unknown' }, { enabled: 'true' }, { apiKey: 'bad\nheader' }, { apiKey: 7 }, { enabled: true, extra: 1 }]) {
       assert.throws(() => service.save(invalid));
     }
     const before = readFileSync(path, 'utf8');

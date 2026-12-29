@@ -65,8 +65,8 @@ export const searchRegionSchema = z.enum(['global', 'cn']);
 export const searchSettingsUpdateSchema = z.object({
   enabled: z.boolean().optional(),
   provider: searchProviderSchema.optional(),
-  /** Omitted or empty retains the selected provider's credential; never returned by GET. */
-  apiKey: z.string().trim().max(4096).regex(/^[^\r\n]*$/).optional(),
+  /** Omitted or empty retains the selected provider's credential; `null` deletes it. Never returned by GET. */
+  apiKey: z.string().trim().max(4096).regex(/^[^\r\n]*$/).nullable().optional(),
   model: searchModelSchema.optional(),
   region: searchRegionSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one setting field.');

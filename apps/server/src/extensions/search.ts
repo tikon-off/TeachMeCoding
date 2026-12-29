@@ -93,9 +93,11 @@ export class SearchService {
     if (input.apiKey && provider.authentication !== 'api_key') throw new BusinessError(422, { code: 'SEARCH_API_KEY_UNSUPPORTED' });
     if (input.model !== undefined && provider.model === undefined) throw new BusinessError(422, { code: 'SEARCH_MODEL_UNSUPPORTED' });
     if (input.region !== undefined && provider.region === undefined) throw new BusinessError(422, { code: 'SEARCH_REGION_UNSUPPORTED' });
+    const { [id]: _removed, ...otherKeys } = this.configuration.apiKeys;
+    const apiKeys = input.apiKey === null ? otherKeys : { ...this.configuration.apiKeys, ...(input.apiKey ? { [id]: input.apiKey } : {}) };
     const changedOptions = input.model !== undefined || input.region !== undefined;
     const next = configurationSchema.parse({ ...this.configuration, enabled: input.enabled ?? this.configuration.enabled, provider: id,
-      apiKeys: { ...this.configuration.apiKeys, ...(input.apiKey ? { [id]: input.apiKey } : {}) },
+      apiKeys,
       ...(changedOptions ? { providerOptions: { ...this.configuration.providerOptions,
         [id]: { ...this.configuration.providerOptions?.[id], ...(input.model !== undefined ? { model: input.model } : {}),
           ...(input.region !== undefined ? { region: input.region } : {}) } } } : {}),

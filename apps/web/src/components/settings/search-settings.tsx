@@ -22,7 +22,7 @@ export function SearchSettingsForm({ active }: { active: boolean }) {
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('')
   const [region, setRegion] = useState<'global' | 'cn' | ''>('')
-  const [busy, setBusy] = useState<'save' | 'toggle' | 'test' | null>(null)
+  const [busy, setBusy] = useState<'save' | 'toggle' | 'test' | 'remove' | null>(null)
   const [error, setError] = useState<Error | UiNotice | null>(null)
   const [result, setResult] = useState<WebSearchResponse | null>(null)
   const requested = useRef(false)
@@ -56,6 +56,12 @@ export function SearchSettingsForm({ active }: { active: boolean }) {
         setModel(selected?.model ?? ''); setRegion(selected?.region ?? '')
       }
     } catch (error) { setError(error instanceof Error ? error : notice('settings', 'errors.saveSearch')) }
+    finally { setBusy(null) }
+  }
+  const removeKey = async () => {
+    setBusy('remove'); setError(null); setResult(null)
+    try { setSettings(await api<SearchSettings>('/settings/search', { provider, apiKey: null })) }
+    catch (error) { setError(error instanceof Error ? error : notice('settings', 'errors.saveSearch')) }
     finally { setBusy(null) }
   }
   const test = async () => {
@@ -111,6 +117,9 @@ export function SearchSettingsForm({ active }: { active: boolean }) {
                   <Badge variant={current?.configured ? 'secondary' : 'outline'} className="font-normal text-muted-foreground">
                     {current?.configured === 'saved' ? t('search.savedCredentials') : t('search.missingCredentials')}
                   </Badge>
+                  {current.configured === 'saved' && <Button variant="ghost" size="xs" disabled={blocked || dirty} onClick={() => void removeKey()}>
+                    {busy === 'remove' && <Spinner />}{t('search.removeKey')}
+                  </Button>}
                   {current.apiKeyUrl && <a href={current.apiKeyUrl} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                     {t('search.getApiKey')}<ExternalLink className="size-3" />
                   </a>}

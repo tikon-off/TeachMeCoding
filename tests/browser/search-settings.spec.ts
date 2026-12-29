@@ -22,7 +22,7 @@ function searchFixture(provider: SearchProvider = 'brave'): SearchSettings {
   ] };
 }
 
-type SearchWrite = { enabled?: boolean; provider?: SearchProvider; apiKey?: string; model?: string; region?: 'global' | 'cn' };
+type SearchWrite = { enabled?: boolean; provider?: SearchProvider; apiKey?: string | null; model?: string; region?: 'global' | 'cn' };
 async function mockSearch(page: Page, initial = searchFixture()) {
   const fixture = { settings: initial, writes: [] as SearchWrite[], failWrite: false, searches: 0 };
   await page.route('**/api/settings/search', async (route) => {
@@ -35,6 +35,7 @@ async function mockSearch(page: Page, initial = searchFixture()) {
       ...(input.provider ? { provider: input.provider } : {}),
       providers: fixture.settings.providers.map((entry) => entry.id === (input.provider ?? fixture.settings.provider) ? {
         ...entry, ...(input.apiKey ? { configured: 'saved' as const, ready: true } : {}),
+        ...(input.apiKey === null ? { configured: null, ready: entry.authentication === 'none' } : {}),
         ...(input.model !== undefined ? { model: input.model } : {}), ...(input.region !== undefined ? { region: input.region } : {}),
       } : entry),
     };
@@ -154,6 +155,12 @@ test('search settings persist per-provider secrets and enable state without chan
   await provider.click(); await page.getByRole('option', { name: 'Brave Search', exact: true }).click();
   await save.click(); await expect(panel.getByText('Credentials saved', { exact: true })).toBeVisible();
   expect(JSON.parse(readFileSync(join(seed.root, 'search.json'), 'utf8')).apiKeys.brave).toBe('synthetic-brave-browser-secret');
+  // Remove key deletes only the selected provider's stored key on the real server; the other provider keeps its key.
+  await panel.getByRole('button', { name: 'Remove key', exact: true }).click();
+  await expect(panel.getByText('No credentials configured', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Remove key', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Test search', exact: true })).toBeDisabled();
+  expect(JSON.parse(readFileSync(join(seed.root, 'search.json'), 'utf8')).apiKeys).toEqual({ tavily: 'synthetic-tavily-browser-secret' });
   expect(await page.evaluate(async () => {
     const { token } = await (await fetch('/api/access', { headers: { 'X-RMHTC-Client': 'browser' } })).json();
     return (await (await fetch('/api/settings/model', { headers: { 'X-RMHTC-Token': token } })).json()).selection;
@@ -161,6 +168,29 @@ test('search settings persist per-provider secrets and enable state without chan
   const bodies = await Promise.all(responses);
   expect(bodies.length).toBeGreaterThan(0); expect(bodies.every((body) => !body.includes('synthetic-'))).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('Remove key appears only for a saved key, deletes just that provider\'s key and keeps drafts and other providers', async ({ page }, info) => {
+  const fixture = await mockSearch(page);
+  const { panel } = await openSearch(page);
+  const remove = panel.getByRole('button', { name: 'Remove key', exact: true });
+  const key = panel.getByLabel('API Key', { exact: true });
+  await expect(panel.getByText('Credentials saved', { exact: true })).toBeVisible(); await expect(remove).toBeEnabled();
+  await page.screenshot({ path: `artifacts/search-13-remove-key-${info.project.name}.png`, animations: 'disabled' });
+  // Typing a new key makes the form dirty: removal waits until it is saved or cleared.
+  await key.fill('synthetic-replacement-key'); await expect(remove).toBeDisabled(); await key.fill(''); await expect(remove).toBeEnabled();
+  // A failed write keeps the key and shows the error.
+  fixture.failWrite = true; await remove.click();
+  await expect(panel.getByRole('alert').first()).toBeVisible(); await expect(panel.getByText('Credentials saved', { exact: true })).toBeVisible();
+  fixture.failWrite = false; await remove.click();
+  await expect(panel.getByText('No credentials configured', { exact: true })).toBeVisible(); await expect(remove).toHaveCount(0);
+  expect(fixture.writes).toEqual([{ provider: 'brave', apiKey: null }, { provider: 'brave', apiKey: null }]);
+  await expect(panel.getByRole('button', { name: 'Test search', exact: true })).toBeDisabled();
+  await expect(panel.getByText('Search is enabled, but the current service has no credentials. Please save an API Key first.', { exact: true })).toBeVisible();
+  // Another provider keeps its own saved key; its action waits until that provider is the saved one. Without a key there is no action.
+  await chooseProvider(page, 'Gemini'); await expect(panel.getByText('Credentials saved', { exact: true })).toBeVisible(); await expect(remove).toBeDisabled();
+  await chooseProvider(page, 'Tavily'); await expect(remove).toHaveCount(0);
+  await chooseProvider(page, 'DuckDuckGo'); await expect(remove).toHaveCount(0);
 });
 
 test('failed search writes keep drafts and toggle state; diagnostics show safe errors, results and genuine empty responses', async ({ page }, info) => {
