@@ -139,3 +139,18 @@ test('Ctrl+C and a new shell discard terminal input waiting for an autosave', as
   }
   await page.getByRole('button', { name: 'Stop terminal', exact: true }).click();
 });
+
+test('editor caret at the start of a line is not hidden under the line numbers', async ({ page }, info) => {
+  const seed = JSON.parse(readFileSync(`artifacts/browser-${info.project.name}.json`, 'utf8')) as ReturnType<typeof seedWorkspaces>;
+  await page.goto(`/?space=${seed.spaceId}&tab=unit&unit=${seed.unitIds[0]}`);
+  await page.getByRole('button', { name: 'IDE and terminal', exact: true }).click();
+  await page.getByRole('treeitem', { name: 'src', exact: true }).press('ArrowRight');
+  await page.getByRole('treeitem', { name: 'main.rs', exact: true }).click();
+  const editor = page.getByRole('textbox', { name: 'Edit main.rs', exact: true }).filter({ visible: true });
+  await editor.click();
+  await editor.press('ControlOrMeta+Home');
+  const ide = page.getByRole('region', { name: 'IDE and terminal', exact: true });
+  const gutter = await ide.locator('.cm-gutters').boundingBox();
+  const caret = await ide.locator('.cm-cursor').boundingBox();
+  expect(caret!.x).toBeGreaterThanOrEqual(gutter!.x + gutter!.width);
+});

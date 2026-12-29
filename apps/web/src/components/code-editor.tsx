@@ -23,7 +23,8 @@ const editorTheme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-mono)', lineHeight: '24px' },
   '.cm-content': { padding: '12px 0', minHeight: '100%' },
-  '.cm-line': { padding: '0 16px 0 0' },
+  // Leave room at the line start: a caret at column 0 would otherwise sit under the line-number gutter.
+  '.cm-line': { padding: '0 16px 0 4px' },
   '&.cm-editor .cm-gutters': { backgroundColor: 'var(--ide)', color: 'color-mix(in srgb, var(--ide-foreground) 40%, transparent)', border: 'none' },
   '.cm-lineNumbers .cm-gutterElement': { minWidth: '40px', padding: '0 12px 0 16px' },
   // The built-in dark theme draws a 1px dark-blue caret that is nearly invisible on this background.
