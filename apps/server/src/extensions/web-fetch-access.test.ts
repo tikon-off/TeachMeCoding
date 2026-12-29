@@ -283,7 +283,7 @@ const searchFrom = (provider: string) => ({ tools: async () => [{ name: 'web_sea
   execute: async () => ({ content: [{ type: 'text' as const, text: '{}' }], details: { sources: [{ kind: 'web', provider, title: 'R', url: 'https://found.example/doc', capturedAt: 1, hash: 'h' }] } }) }] });
 
 test('a result from an index search opens as the exact page; a result written by a language model, or by an unknown provider, asks like any new site', async () => {
-  for (const [provider, opens] of [['brave', true], ['tavily', true], ['duckduckgo', true], ['perplexity', true], ['minimax', true], ['gemini', false], ['grok', false], ['kimi', false], ['codex', false], ['made-up-provider', false]] as const) {
+  for (const [provider, opens] of [['brave', true], ['tavily', true], ['duckduckgo', true], ['perplexity', true], ['minimax', true], ['gemini', false], ['grok', false], ['kimi', false], ['made-up-provider', false]] as const) {
     const t = setup(['search:query', 'https://found.example/doc'], { search: searchFrom(provider) });
     try {
       const run = t.submit();
@@ -343,7 +343,7 @@ test('a background task may open the exact pages its own search returned, not ot
     .run('space', run, request, JSON.stringify({ toolSources: [{ callId: 'c', sources, retention: 'body omitted' }] }));
   add('task', 1, [{ kind: 'web', provider: 'tavily', url: 'https://found.example/doc?a=1#frag' }, { kind: 'web', provider: 'web_fetch', url: 'https://fetched.example/page' },
     { kind: 'reference-lesson', id: 'u', revision: 1 }, { kind: 'web', provider: 'tavily', url: 'https://user@trick.example/' },
-    ...['gemini', 'grok', 'kimi', 'codex', 'made-up-provider'].map((provider) => ({ kind: 'web', provider, url: `https://${provider}.example/answer` }))]);
+    ...['gemini', 'grok', 'kimi', 'made-up-provider'].map((provider) => ({ kind: 'web', provider, url: `https://${provider}.example/answer` }))]);
   add('other-task', 1, [{ kind: 'web', provider: 'brave', url: 'https://elsewhere.example/' }]);
   assert.deepEqual([...runSearchPages(db, 'task_manifests', 'space', 'task')], ['https://found.example/doc?a=1']);
   assert.deepEqual([...runSearchPages(db, 'task_manifests', 'space', 'missing')], []);

@@ -5,7 +5,6 @@ import { BusinessError } from '../modules/learning.js';
 
 export const searchModelDefaults = { gemini: 'gemini-3.6-flash', grok: 'grok-4.7', kimi: 'kimi-k2.6' } as const;
 
-type HttpProvider = Exclude<SearchProvider, 'codex'>;
 type Configuration = { model?: string; region?: 'global' | 'cn' };
 type SearchOutput = { results: WebSearchResult[]; answer?: string };
 type Entry = { title?: unknown; url?: unknown; snippet?: unknown };
@@ -262,7 +261,7 @@ async function kimiResults(apiKey: string, input: { query: string; count: number
 }
 
 /** Fixed official HTTPS transports; no retries, redirects, provider fallback or teaching-model auth. */
-export async function runHttpSearch(provider: HttpProvider, apiKey: string | undefined, input: { query: string; count: number },
+export async function runHttpSearch(provider: SearchProvider, apiKey: string | undefined, input: { query: string; count: number },
   configuration: Configuration, request: typeof fetch, signal: AbortSignal): Promise<SearchOutput> {
   try {
     signal.throwIfAborted();

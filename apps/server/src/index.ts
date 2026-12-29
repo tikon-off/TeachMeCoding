@@ -16,7 +16,6 @@ import { Executions } from './modules/executions.js';
 import { McpService } from './extensions/mcp.js';
 import { SkillService } from './extensions/skills.js';
 import { SearchService } from './extensions/search.js';
-import { codexAuthSource } from './extensions/codex-search.js';
 import { Library } from './modules/library.js';
 import { configureLogger, log, parseLogLevel } from './logging/logger.js';
 
@@ -41,9 +40,7 @@ try {
   catch (error) { log.warn('MCP is unavailable.', error); /* Invalid MCP files remain untouched and their settings API reports unavailable. */ }
   try { skills = new SkillService(data.db, data.root); }
   catch (error) { log.warn('Skills are unavailable.', error); /* Preserve unreadable Skills configuration, rather than resetting it. */ }
-  try { search = new SearchService(join(data.root, 'search.json'), {
-    ...(models ? { codex: codexAuthSource(models.models, credentials) } : {}),
-  }); }
+  try { search = new SearchService(join(data.root, 'search.json')); }
   catch (error) { log.warn('Search is unavailable.', error); /* Invalid search configuration must not block learning or other settings. */ }
   const learning = new Learning(data.db);
   let library: Library | undefined;

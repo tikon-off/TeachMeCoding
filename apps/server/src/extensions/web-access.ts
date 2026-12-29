@@ -67,7 +67,7 @@ function resultPages(rows: { value: string }[]): Set<string> {
   for (const row of rows) {
     const source = JSON.parse(row.value) as { kind?: unknown; provider?: unknown; url?: unknown };
     // Only results of an index search count: `web_fetch` provenance (a page that was read) and answers written by a language
-    // model (gemini, grok, kimi, codex) never allow anything, and neither does a provider the host does not know.
+    // model (gemini, grok, kimi) never allow anything, and neither does a provider the host does not know.
     if (source.kind !== 'web' || typeof source.url !== 'string' || typeof source.provider !== 'string'
       || !Object.hasOwn(searchResultKinds, source.provider) || searchResultKinds[source.provider as keyof typeof searchResultKinds] !== 'index') continue;
     try { const url = new URL(source.url); if (!url.username && !url.password) pages.add(pageOf(url)); } catch { /* Not an address. */ }

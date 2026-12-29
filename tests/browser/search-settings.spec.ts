@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import type { LoginSession, ModelSettings, SearchProvider, SearchSettings } from '../../packages/contracts/src/settings';
+import type { SearchProvider, SearchSettings } from '../../packages/contracts/src/settings';
 import type { seedWorkspaces } from '../seed-workspaces';
 
 function searchFixture(provider: SearchProvider = 'brave'): SearchSettings {
@@ -16,7 +16,6 @@ function searchFixture(provider: SearchProvider = 'brave'): SearchSettings {
     { id: 'gemini', name: 'Gemini', authentication: 'api_key', configured: 'saved', ready: true, model: 'gemini-3.6-flash' },
     { id: 'grok', name: 'Grok', authentication: 'api_key', configured: null, ready: false, model: 'grok-4.7' },
     { id: 'kimi', name: 'Kimi', authentication: 'api_key', configured: 'saved', ready: true, model: 'kimi-k2.6', region: 'global' },
-    { id: 'codex', name: 'Codex Hosted Search', authentication: 'oauth', configured: null, ready: false },
     { id: 'duckduckgo', name: 'DuckDuckGo', authentication: 'none', configured: null, ready: true },
     { id: 'firecrawl-free', name: 'Firecrawl Free', authentication: 'none', configured: null, ready: true },
     { id: 'ollama', name: 'Ollama Web Search', authentication: 'api_key', apiKeyUrl: 'https://ollama.com/settings/keys', configured: null, ready: false },
@@ -222,18 +221,18 @@ test('failed search writes keep drafts and toggle state; diagnostics show safe e
   await expect(panel.getByText('Tavily · 0 results · 37 ms', { exact: true })).toBeVisible(); expect(searches).toBe(3);
 });
 
-test('14-provider metadata controls fields, no-key readiness and concise warnings on desktop/mobile', async ({ page }, info) => {
+test('13-provider metadata controls fields, no-key readiness and concise warnings on desktop/mobile', async ({ page }, info) => {
   const fixture = await mockSearch(page);
   const { panel } = await openSearch(page);
   const provider = panel.getByLabel('Search provider', { exact: true });
   await provider.click();
-  await expect(page.getByRole('option')).toHaveCount(14);
+  await expect(page.getByRole('option')).toHaveCount(13);
   expect(await page.getByRole('option').allTextContents()).toEqual(fixture.settings.providers.map((entry) => entry.name));
-  await page.screenshot({ path: `artifacts/search-14-dropdown-desktop-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-13-dropdown-desktop-${info.project.name}.png`, animations: 'disabled' });
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await provider.click();
-  await page.screenshot({ path: `artifacts/search-14-dropdown-mobile-${info.project.name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/search-13-dropdown-mobile-${info.project.name}.png`, animations: 'disabled' });
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const entry of fixture.settings.providers) {
@@ -266,16 +265,9 @@ test('14-provider metadata controls fields, no-key readiness and concise warning
     await page.setViewportSize({ width, height });
     await panel.evaluate((element) => element.scrollTo(0, 0));
     await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await page.screenshot({ path: `artifacts/search-14-no-key-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/search-13-no-key-${device}-${info.project.name}.png`, animations: 'disabled' });
   }
-  await chooseProvider(page, 'Codex Hosted Search'); await save.click();
-  await expect(panel.getByText('Not signed in · Codex', { exact: true })).toBeVisible();
-  await expect(panel.getByText('Search is enabled, but the current service is not signed in. Please sign in to Codex first.', { exact: true })).toBeVisible();
-  await expect(diagnose).toBeDisabled();
-  await panel.getByRole('switch', { name: 'Enable search services', exact: true }).click();
-  await expect(panel.getByRole('alert')).toHaveCount(0);
   await chooseProvider(page, 'Ollama Web Search'); await save.click();
-  await panel.getByRole('switch', { name: 'Enable search services', exact: true }).click();
   await expect(panel.getByText('Search is enabled, but the current service has no credentials. Please save an API Key first.', { exact: true })).toBeVisible();
   await expect(diagnose).toBeDisabled();
   expect(fixture.searches).toBe(2);
@@ -328,144 +320,22 @@ test('search model and region drafts survive tabs, toggle and failed saves, then
   for (const [device, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]] as const) {
     await page.setViewportSize({ width, height }); await panel.evaluate((element) => element.scrollTo(0, 0));
     await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await page.screenshot({ path: `artifacts/search-14-model-region-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/search-13-model-region-${device}-${info.project.name}.png`, animations: 'disabled' });
   }
 });
 
-async function mockCodex(page: Page, provider: SearchProvider = 'brave') {
-  const search = await mockSearch(page, searchFixture(provider));
-  const teaching: ModelSettings = { selection: { provider: 'synthetic', model: 'teaching-fixture', thinkingLevel: 'high' }, ready: true, issue: null,
-    providers: [{ id: 'synthetic', name: 'Teaching fixture', models: 1, auth: {}, stored: null, configured: { type: 'api_key' } }] };
-  const fixture = { search, teaching, teachingWrites: 0, starts: 0, polls: 0, answers: [] as unknown[], cancellations: [] as string[], logouts: 0,
-    holdStart: false, holdCancelTerminal: false, failTeachingRead: false, releaseStart: undefined as (() => void) | undefined };
-  const sessions = new Map<string, LoginSession>(), cancelled = new Set<string>(), answered = new Set<string>();
-  await page.route('**/api/settings/model', (route) => {
-    if (route.request().method() === 'POST') fixture.teachingWrites++;
-    else if (fixture.failTeachingRead) return route.fulfill({ status: 503, json: { code: 'SETTINGS_READ_FAILED' } });
-    return route.fulfill({ json: teaching });
-  });
-  await page.route('**/api/settings/providers/synthetic/models', (route) => route.fulfill({ json: [
-    { id: 'teaching-fixture', name: 'Teaching fixture', reasoning: true, thinkingLevels: ['low', 'high'], contextWindow: 128000, maxTokens: 8192, input: ['text'] },
-  ] }));
-  const setAccount = (configured: 'account' | null) => {
-    search.settings = { ...search.settings, providers: search.settings.providers.map((entry) => entry.id === 'codex' ? { ...entry, configured, ready: !!configured } : entry) };
-  };
-  await page.route('**/api/settings/providers/openai-codex/login', async (route) => {
-    expect(route.request().method()).toBe('POST'); expect(route.request().postDataJSON()).toEqual({ type: 'oauth' });
-    const id = `00000000-0000-4000-8000-${String(++fixture.starts).padStart(12, '0')}`;
-    const session: LoginSession = { id, providerId: 'openai-codex', type: 'oauth', state: 'running', error: null,
-      events: [{ type: 'auth_url', url: 'https://auth.example.test/codex', instructions: 'Complete sign-in on the synthetic authorization page.' }],
-      prompt: { id: '00000000-0000-4000-8000-000000000099', type: 'manual_code', message: 'Enter the synthetic authorization code', placeholder: 'Synthetic authorization code' } };
-    sessions.set(id, session);
-    if (fixture.holdStart) await new Promise<void>((resolve) => { fixture.releaseStart = resolve; });
-    return route.fulfill({ json: session });
-  });
-  await page.route('**/api/settings/login/**', async (route) => {
-    const path = new URL(route.request().url()).pathname, id = path.split('/')[4]!;
-    const session = sessions.get(id)!;
-    expect(session).toBeDefined();
-    if (path.endsWith('/answer')) {
-      expect(route.request().method()).toBe('POST');
-      fixture.answers.push(route.request().postDataJSON()); answered.add(id);
-      return route.fulfill({ json: { ...session, prompt: null } });
-    }
-    if (path.endsWith('/cancel')) {
-      expect(route.request().method()).toBe('POST'); expect(route.request().postDataJSON()).toEqual({});
-      fixture.cancellations.push(id); cancelled.add(id);
-      return route.fulfill({ json: session });
-    }
-    expect(route.request().method()).toBe('GET'); fixture.polls++;
-    if (cancelled.has(id) && !fixture.holdCancelTerminal) return route.fulfill({ json: { ...session, state: 'cancelled', prompt: null } });
-    if (answered.has(id)) { setAccount('account'); return route.fulfill({ json: { ...session, state: 'succeeded', prompt: null } }); }
-    return route.fulfill({ json: session });
-  });
-  await page.route('**/api/settings/providers/openai-codex/logout', (route) => {
-    expect(route.request().method()).toBe('POST'); expect(route.request().postDataJSON()).toEqual({});
-    fixture.logouts++; setAccount(null); return route.fulfill({ json: teaching });
-  });
-  return fixture;
-}
-
-test('returning to settings refreshes shared account readiness without replacing model/search drafts', async ({ page }) => {
-  const fixture = await mockCodex(page, 'codex');
-  const { region, panel } = await openSearch(page);
-  await expect(panel.getByText('Not signed in · Codex', { exact: true })).toBeVisible();
-  const diagnose = panel.getByRole('button', { name: 'Test search', exact: true });
-  await expect(diagnose).toBeDisabled();
-  await chooseProvider(page, 'Kimi');
-  await panel.getByLabel('Search model', { exact: true }).fill('kimi-preserved-draft');
-  await panel.getByLabel('API Key', { exact: true }).fill('synthetic-preserved-key');
-  await panel.getByLabel('Service region', { exact: true }).click(); await page.getByRole('option', { name: 'China', exact: true }).click();
-  // Model login/logout updates this same server-side account while the search form is inactive.
-  await region.getByRole('tab', { name: 'Model configuration', exact: true }).click();
-  await expect(region.getByLabel('Model', { exact: true })).toHaveText('Teaching fixture');
-  fixture.search.settings.providers = fixture.search.settings.providers.map((entry) => entry.id === 'codex'
-    ? { ...entry, configured: 'account', ready: true } : entry.id === 'kimi' ? { ...entry, configured: null, ready: false } : entry);
-  fixture.teaching.providers[0]!.configured = null;
-  fixture.teaching.ready = false; fixture.teaching.issue = { code: 'MODEL_CREDENTIALS_MISSING' };
-  await region.getByRole('tab', { name: 'Search services', exact: true }).click();
-  await expect(panel.getByLabel('Search model', { exact: true })).toHaveValue('kimi-preserved-draft');
-  await expect(panel.getByLabel('API Key', { exact: true })).toHaveValue('synthetic-preserved-key');
-  await expect(panel.getByLabel('Service region', { exact: true }).locator('[data-slot="select-value"]')).toHaveText('China');
-  await expect(panel.getByText('No credentials configured', { exact: true })).toBeVisible();
-  await chooseProvider(page, 'Codex Hosted Search');
-  await expect(panel.getByText('Signed in · Codex', { exact: true })).toBeVisible(); await expect(diagnose).toBeEnabled();
-  await region.getByRole('tab', { name: 'Model configuration', exact: true }).click();
-  await expect(region.getByText('The selected provider has no credentials configured. Sign in or configure an API key in Settings.', { exact: true })).toBeVisible();
-  await expect(region.getByLabel('Model', { exact: true })).toHaveText('Teaching fixture');
-  await expect(region.getByRole('button', { name: 'Save selection', exact: true })).toBeDisabled();
-  fixture.search.settings.providers = fixture.search.settings.providers.map((entry) => entry.id === 'codex' ? { ...entry, configured: null, ready: false } : entry);
-  await region.getByRole('tab', { name: 'Search services', exact: true }).click();
-  await expect(panel.getByText('Not signed in · Codex', { exact: true })).toBeVisible(); await expect(diagnose).toBeDisabled();
-  await region.getByRole('tab', { name: 'Model configuration', exact: true }).click();
-  const level = region.getByLabel('Reasoning effort', { exact: true });
-  await level.click(); await page.getByRole('option', { name: 'Low', exact: true }).click();
-  fixture.failTeachingRead = true;
-  await region.getByRole('tab', { name: 'Search services', exact: true }).click();
-  await region.getByRole('tab', { name: 'Model configuration', exact: true }).click();
-  await expect(region.getByText('Unable to save or read settings. Check data directory permissions and configuration files.', { exact: true })).toBeVisible();
-  await expect(region.getByLabel('Model', { exact: true })).toHaveText('Teaching fixture');
-  await expect(level.locator('[data-slot="select-value"]')).toHaveText('Low');
-  await expect(region.getByRole('button', { name: 'Save selection', exact: true })).toBeEnabled();
-  expect(fixture.starts).toBe(0); expect(fixture.teachingWrites).toBe(0); expect(fixture.search.writes).toEqual([]);
-});
-
-test('Codex OAuth uses existing login routes without selecting a teaching model; answers and sources are safe text', async ({ page }, info) => {
-  const fixture = await mockCodex(page);
+test('answers and sources from an answer-style provider are rendered as safe text', async ({ page }, info) => {
+  await mockSearch(page, searchFixture('gemini'));
   const errors: string[] = [], remoteImages: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('request', (request) => { if (request.url().startsWith('https://evil.example/')) remoteImages.push(request.url()); });
-  const { region, panel } = await openSearch(page);
-  await chooseProvider(page, 'Codex Hosted Search');
-  const login = panel.getByRole('button', { name: 'Sign in to Codex', exact: true });
-  const save = panel.getByRole('button', { name: 'Save configuration', exact: true });
+  const { panel } = await openSearch(page);
   const diagnose = panel.getByRole('button', { name: 'Test search', exact: true });
-  await login.click();
-  await expect(panel.getByRole('link', { name: 'Open authorization page', exact: true })).toHaveAttribute('href', 'https://auth.example.test/codex');
-  await expect(login).toBeDisabled(); await expect(save).toBeDisabled(); await expect(diagnose).toBeDisabled();
-  await expect(panel.getByRole('switch', { name: 'Enable search services', exact: true })).toBeDisabled();
-  await expect.poll(() => fixture.polls).toBeGreaterThan(0); expect(fixture.starts).toBe(1);
-  for (const [device, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]] as const) {
-    await page.setViewportSize({ width, height });
-    await expect(page.locator('section[aria-label="Application settings"]')).toHaveCount(1);
-    await expect(region.getByRole('tablist')).toHaveAttribute('data-orientation', width >= 768 ? 'vertical' : 'horizontal');
-    await expect.poll(() => region.boundingBox()).toEqual({ x: 0, y: 0, width, height });
-    await panel.evaluate((element) => element.scrollTo(0, 0));
-    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    await page.screenshot({ path: `artifacts/search-14-codex-login-${device}-${info.project.name}.png`, animations: 'disabled' });
-  }
-  await panel.getByPlaceholder('Synthetic authorization code', { exact: true }).fill('synthetic-oauth-answer');
-  await panel.getByRole('button', { name: 'Submit', exact: true }).click();
-  await expect(panel.getByText('Signed in · Codex', { exact: true })).toBeVisible();
-  await expect(save).toBeEnabled(); await expect(diagnose).toBeDisabled(); // Codex remains an unsaved search provider draft.
-  await expect(panel.getByLabel('Search provider', { exact: true }).locator('[data-slot="select-value"]')).toHaveText('Codex Hosted Search');
-  expect(fixture.search.settings.provider).toBe('brave'); expect(fixture.search.writes).toEqual([]);
-  expect(fixture.answers).toEqual([{ promptId: '00000000-0000-4000-8000-000000000099', value: 'synthetic-oauth-answer' }]);
-  await save.click(); await expect(diagnose).toBeEnabled();
+  await expect(diagnose).toBeEnabled();
   let withSources = true, securityPayload = true;
   const answer = 'Synthetic search answer\n  Keep indentation and line breaks.\n<script>window.searchAnswerExecuted=true</script>\n<img src="https://evil.example/track.png" onerror="window.searchAnswerExecuted=true">\n![tracking image](https://evil.example/markdown.png)\n' + 'long-unbroken-answer-'.repeat(35);
   const previewAnswer = 'The official Rust documentation mainly consists of The Rust Programming Language and the standard library API documentation.\n\nBeginners can start with the Rust Book and then look up standard library types and methods as needed.';
-  await page.route('**/api/settings/search/test', (route) => route.fulfill({ json: { provider: 'codex', query: 'Rust official documentation', tookMs: 23, untrusted: true,
+  await page.route('**/api/settings/search/test', (route) => route.fulfill({ json: { provider: 'gemini', query: 'Rust official documentation', tookMs: 23, untrusted: true,
     answer: securityPayload ? answer : previewAnswer,
     results: withSources ? [
       { title: 'Official Rust source', url: 'https://doc.rust-lang.org/book/', snippet: securityPayload ? '<img src="https://evil.example/snippet.png">Shown as text only' : 'Rust Book: from basic concepts to real projects.' },
@@ -476,7 +346,7 @@ test('Codex OAuth uses existing login routes without selecting a teaching model;
   const answerText = panel.getByText(answer, { exact: true });
   await expect(answerText).toBeVisible(); expect(await answerText.textContent()).toBe(answer);
   await expect(answerText).toHaveCSS('white-space', 'pre-wrap');
-  await expect(panel.getByText('Codex Hosted Search · Answer generated · 2 sources · 23 ms', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Gemini · Answer generated · 2 sources · 23 ms', { exact: true })).toBeVisible();
   await expect(panel.getByText('23 ms', { exact: true })).toHaveCSS('white-space', 'nowrap');
   await expect(panel.getByRole('link', { name: 'Official Rust source', exact: true })).toHaveAttribute('href', 'https://doc.rust-lang.org/book/');
   await expect(panel.getByText('Unsafe protocol source', { exact: true }).locator('..')).not.toHaveAttribute('href');
@@ -491,70 +361,14 @@ test('Codex OAuth uses existing login routes without selecting a teaching model;
     await page.setViewportSize({ width, height });
     await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await resultCard.evaluate((element) => element.scrollIntoView({ block: 'start' }));
-    await page.screenshot({ path: `artifacts/search-14-codex-result-${device}-${info.project.name}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `artifacts/search-13-gemini-result-${device}-${info.project.name}.png`, animations: 'disabled' });
     if (device === 'mobile') {
       await panel.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-      await page.screenshot({ path: `artifacts/search-14-codex-sources-mobile-${info.project.name}.png`, animations: 'disabled' });
+      await page.screenshot({ path: `artifacts/search-13-gemini-sources-mobile-${info.project.name}.png`, animations: 'disabled' });
     }
   }
   withSources = false; await diagnose.click();
-  await expect(panel.getByText('Codex Hosted Search · Answer generated · 0 sources · 23 ms', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Gemini · Answer generated · 0 sources · 23 ms', { exact: true })).toBeVisible();
   await expect(panel.getByText('The service responded, but no matching results were found.', { exact: true })).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(panel.getByText('Not signed in · Codex', { exact: true })).toBeVisible(); await expect(diagnose).toBeDisabled(); expect(fixture.logouts).toBe(1);
-  await region.getByRole('tab', { name: 'Model configuration', exact: true }).click();
-  await expect(region.getByLabel('Model', { exact: true })).toHaveText('Teaching fixture');
-  await expect(region.getByRole('button', { name: 'Save selection', exact: true })).toBeDisabled();
-  expect(fixture.teachingWrites).toBe(0); expect(errors).toEqual([]);
+  expect(errors).toEqual([]);
 });
-
-test('Codex cancellation waits for terminal state and cancels on provider switch, inactivity and unmount', async ({ page }) => {
-  const fixture = await mockCodex(page, 'codex');
-  const { region, panel } = await openSearch(page);
-  const login = panel.getByRole('button', { name: 'Sign in to Codex', exact: true });
-  fixture.holdCancelTerminal = true;
-  await login.click(); await panel.getByRole('button', { name: 'Cancel sign-in', exact: true }).click();
-  await expect.poll(() => fixture.cancellations.length).toBe(1);
-  await expect.poll(() => fixture.polls).toBeGreaterThan(0); await expect(login).toBeDisabled();
-  await panel.getByPlaceholder('Synthetic authorization code', { exact: true }).fill('must-not-submit-while-cancelling');
-  await expect(panel.getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();
-  await panel.getByRole('button', { name: 'Cancel sign-in', exact: true }).click();
-  expect(fixture.cancellations).toHaveLength(1); expect(fixture.answers).toEqual([]);
-  fixture.holdCancelTerminal = false;
-  await expect(panel.getByText('Cancelled.', { exact: true })).toBeVisible(); await expect(login).toBeEnabled();
-  const terminalPolls = fixture.polls; await page.waitForTimeout(1000); expect(fixture.polls).toBe(terminalPolls);
-
-  await login.click(); await expect(panel.getByPlaceholder('Synthetic authorization code', { exact: true })).toBeVisible();
-  await chooseProvider(page, 'Kimi'); await expect.poll(() => fixture.cancellations.length).toBe(2);
-  await expect(panel.getByLabel('Search model', { exact: true })).toHaveValue('kimi-k2.6');
-  const switchedPolls = fixture.polls; await page.waitForTimeout(1000); expect(fixture.polls).toBe(switchedPolls);
-  await chooseProvider(page, 'Codex Hosted Search'); await login.click();
-  await expect(panel.getByPlaceholder('Synthetic authorization code', { exact: true })).toBeVisible();
-  await region.getByRole('tab', { name: 'MCP', exact: true }).click(); await expect.poll(() => fixture.cancellations.length).toBe(3);
-  const inactivePolls = fixture.polls; await page.waitForTimeout(1000); expect(fixture.polls).toBe(inactivePolls);
-  await region.getByRole('tab', { name: 'Search services', exact: true }).click();
-  await expect(panel.getByPlaceholder('Synthetic authorization code', { exact: true })).toHaveCount(0);
-  await login.click(); await expect(panel.getByPlaceholder('Synthetic authorization code', { exact: true })).toBeVisible();
-  await region.getByRole('button', { name: 'Back', exact: true }).click(); await expect.poll(() => fixture.cancellations.length).toBe(4);
-  const unmountedPolls = fixture.polls; await page.waitForTimeout(1000); expect(fixture.polls).toBe(unmountedPolls);
-  expect(fixture.teachingWrites).toBe(0); expect(fixture.search.writes).toEqual([]);
-});
-
-for (const leave of ['provider', 'tab', 'unmount'] as const) {
-  test(`Codex late login-start response is cancelled after ${leave} departure`, async ({ page }) => {
-    const fixture = await mockCodex(page, 'codex'); fixture.holdStart = true;
-    const { region, panel } = await openSearch(page);
-    await panel.getByRole('button', { name: 'Sign in to Codex', exact: true }).click();
-    await expect.poll(() => fixture.starts).toBe(1);
-    await expect(panel.getByRole('button', { name: 'Sign in to Codex', exact: true })).toBeDisabled();
-    if (leave === 'provider') await chooseProvider(page, 'DuckDuckGo');
-    if (leave === 'tab') await region.getByRole('tab', { name: 'MCP', exact: true }).click();
-    if (leave === 'unmount') await region.getByRole('button', { name: 'Back', exact: true }).click();
-    fixture.releaseStart!();
-    await expect.poll(() => fixture.cancellations.length).toBe(1);
-    await page.waitForTimeout(1000); expect(fixture.polls).toBe(0);
-    if (leave === 'tab') await region.getByRole('tab', { name: 'Search services', exact: true }).click();
-    if (leave !== 'unmount') await expect(panel.getByPlaceholder('Synthetic authorization code', { exact: true })).toHaveCount(0);
-    expect(fixture.teachingWrites).toBe(0); expect(fixture.search.writes).toEqual([]);
-  });
-}

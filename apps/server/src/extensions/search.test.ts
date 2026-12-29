@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type { SearchProvider } from '@remind-me-how-to-code/contracts';
 import { SearchService } from './search.js';
-import type { CodexAuthSource } from './codex-search.js';
 import { TeachingRuntime } from '../agents/runtime.js';
 import { reply, response, syntheticSource, teachingModel } from '../agents/test-support.js';
 import { BusinessError, Learning } from '../modules/learning.js';
@@ -25,18 +22,18 @@ test('all requested providers are registered, no-key services are ready without 
   try {
     const settings = await service.settings();
     assert.deepEqual(settings.providers.map((entry) => entry.id), ['brave', 'tavily', 'exa', 'firecrawl', 'parallel', 'perplexity', 'minimax',
-      'gemini', 'grok', 'kimi', 'codex', 'duckduckgo', 'firecrawl-free', 'ollama']);
+      'gemini', 'grok', 'kimi', 'duckduckgo', 'firecrawl-free', 'ollama']);
     assert.deepEqual(settings.providers.map((entry) => entry.name), ['Brave Search', 'Tavily', 'Exa', 'Firecrawl', 'Parallel', 'Perplexity Search',
-      'MiniMax Search', 'Gemini', 'Grok', 'Kimi', 'Codex Hosted Search', 'DuckDuckGo', 'Firecrawl Free', 'Ollama Web Search']);
+      'MiniMax Search', 'Gemini', 'Grok', 'Kimi', 'DuckDuckGo', 'Firecrawl Free', 'Ollama Web Search']);
     for (const entry of settings.providers) {
-      assert.equal(entry.authentication, entry.id === 'codex' ? 'oauth' : ['duckduckgo', 'firecrawl-free'].includes(entry.id) ? 'none' : 'api_key');
+      assert.equal(entry.authentication, ['duckduckgo', 'firecrawl-free'].includes(entry.id) ? 'none' : 'api_key');
       assert.equal(entry.ready, ['duckduckgo', 'firecrawl-free'].includes(entry.id));
       assert.equal(entry.configured, null);
       await service.save({ provider: entry.id, enabled: true });
       assert.equal((await service.tools()).length, entry.ready ? 1 : 0);
     }
     assert.doesNotMatch(JSON.stringify(settings), /teaching-only-secret/);
-    for (const provider of ['duckduckgo', 'firecrawl-free', 'codex']) {
+    for (const provider of ['duckduckgo', 'firecrawl-free']) {
       assert.throws(() => service.save({ provider, apiKey: 'must-not-save' }), { message: 'SEARCH_API_KEY_UNSUPPORTED' });
     }
   } finally { close(); }
@@ -66,7 +63,7 @@ test('HTTP services dispatch saved configuration through ordinary tools, includi
     }
   });
   try {
-    for (const entry of (await service.settings()).providers.filter((entry) => entry.id !== 'codex')) {
+    for (const entry of (await service.settings()).providers) {
       provider = entry.id;
       await service.save({ provider, enabled: false, ...(entry.authentication === 'api_key' ? { apiKey: `synthetic-${provider}-key` } : {}) });
       const diagnostic = await service.test({ query: 'Rust', count: 1 });
@@ -112,7 +109,7 @@ test('provider model/region options persist independently and tools freeze their
     assert.equal(metadata.find((entry) => entry.id === 'grok')?.model, 'grok-4.7');
     const reopened = new SearchService(path);
     assert.deepEqual(await reopened.settings(), await service.settings()); reopened.close();
-    for (const input of [{ provider: 'brave', model: 'wrong' }, { provider: 'grok', region: 'cn' }, { provider: 'codex', model: 'wrong' },
+    for (const input of [{ provider: 'brave', model: 'wrong' }, { provider: 'grok', region: 'cn' },
       { provider: 'gemini', model: '../private' }, { provider: 'kimi', region: 'private' }]) assert.throws(() => service.save(input));
     assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), stored);
     await service.save({ provider: 'parallel', apiKey: 'synthetic-parallel-key' });
@@ -121,52 +118,28 @@ test('provider model/region options persist independently and tools freeze their
   } finally { close(); }
 });
 
-test('Codex readiness follows login, executes a private hosted worker, and the master switch interrupts it', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'rmhtc-codex-service-'));
-  let loggedIn = false, mode = 'early', privateRoot = '', entered!: () => void;
-  const children: ChildProcessWithoutNullStreams[] = [];
-  const payload = Buffer.from(JSON.stringify({ 'https://api.openai.com/auth': { chatgpt_account_id: 'account-one' } })).toString('base64url');
-  const auth: CodexAuthSource = { checkAuth: async () => loggedIn ? { type: 'oauth' } : undefined,
-    getAuth: async () => loggedIn ? { source: 'OAuth', auth: { apiKey: `eyJhbGciOiJub25lIn0.${payload}.c3ludGhldGlj` } } : undefined };
-  const service = new SearchService(join(root, 'search.json'), { codex: auth,
-    fetch: async () => { throw new Error('Codex must not use HTTP search or teaching-model requests'); },
-    codexLaunch: { launch(command, args, options) {
-      privateRoot = dirname(String(options.cwd));
-      const child = spawn(command, [fileURLToPath(new URL('../../../../tests/fixtures/codex-search.mjs', import.meta.url)), mode, ...args.slice(1)], { ...options, stdio: 'pipe' });
-      children.push(child);
-      let buffer = '';
-      child.stdout.on('data', (data: Buffer) => {
-        buffer += data.toString(); let end: number;
-        while ((end = buffer.indexOf('\n')) !== -1) {
-          const value = JSON.parse(buffer.slice(0, end)); buffer = buffer.slice(end + 1);
-          if (value.method === 'fixture/request' && value.params.method === 'turn/start') entered?.();
-        }
-      });
-      return child;
-    } },
-  });
+test('a saved configuration from before Codex Hosted Search was removed still loads, with search off and other providers untouched', async () => {
+  const { root, close } = fixture();
   try {
-    await service.save({ provider: 'codex', enabled: true }); assert.deepEqual(await service.tools(), []);
-    await assert.rejects(service.test({ query: 'Rust' }), { message: 'SEARCH_CODEX_LOGIN_REQUIRED', detail: { code: 'SEARCH_CODEX_LOGIN_REQUIRED', params: { provider: 'Codex Hosted Search' } } });
-    assert.equal(children.length, 0);
-    loggedIn = true;
+    const path = join(root, 'legacy.json');
+    writeFileSync(path, JSON.stringify({ enabled: true, provider: 'codex', apiKeys: { tavily: 'synthetic-tavily-secret' },
+      providerOptions: { codex: {}, gemini: { model: 'gemini-synthetic' } } }), { mode: 0o600 });
+    const service = new SearchService(path);
     const settings = await service.settings();
-    assert.deepEqual(settings.providers.find((entry) => entry.id === 'codex'), { id: 'codex', name: 'Codex Hosted Search', authentication: 'oauth', configured: 'account', ready: true });
-    const tool = (await service.tools())[0]!, output = await tool.execute('hosted', { query: 'Rust', count: 2 });
-    const result = JSON.parse((output.content[0] as { text: string }).text);
-    assert.equal(result.provider, 'codex'); assert.match(result.answer, /Rust Book/);
-    assert.deepEqual(result.results.map((row: { url: string }) => row.url), ['https://doc.rust-lang.org/book/', 'https://example.org/reference']);
-    assert.equal(lstatSync(privateRoot, { throwIfNoEntry: false }), undefined);
-    mode = 'cancel-after-ack';
-    const started = new Promise<void>((resolve) => { entered = resolve; });
-    const pending = tool.execute('cancel', { query: 'Rust' }); await started;
-    await service.save({ enabled: false }); await assert.rejects(pending, { message: 'SEARCH_CANCELLED' });
-    assert.equal(lstatSync(privateRoot, { throwIfNoEntry: false }), undefined);
-    const completed = children.at(-1)!;
-    assert.ok(completed.signalCode || completed.exitCode !== null);
-    loggedIn = false; await service.save({ enabled: true }); assert.deepEqual(await service.tools(), []);
-    assert.doesNotMatch(JSON.stringify(await service.settings()), /eyJhbGci|account-one/);
-  } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+    assert.equal(settings.enabled, false); assert.equal(settings.provider, 'brave');
+    assert.equal(settings.providers.find((entry) => entry.id === 'tavily')?.configured, 'saved');
+    assert.equal(settings.providers.find((entry) => entry.id === 'gemini')?.model, 'gemini-synthetic');
+    assert.deepEqual(await service.tools(), []);
+    assert.throws(() => service.save({ provider: 'codex' }));
+    await service.save({ provider: 'duckduckgo', enabled: true });
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { enabled: true, provider: 'duckduckgo',
+      apiKeys: { tavily: 'synthetic-tavily-secret' }, providerOptions: { gemini: { model: 'gemini-synthetic' } } });
+    service.close();
+    // Only the selection is reset: a file that kept another provider selected stays enabled, minus any codex entries.
+    writeFileSync(path, JSON.stringify({ enabled: true, provider: 'tavily', apiKeys: { tavily: 'synthetic-tavily-secret', codex: 'x' } }), { mode: 0o600 });
+    const kept = new SearchService(path);
+    assert.equal((await kept.settings()).enabled, true); assert.equal((await kept.settings()).provider, 'tavily'); kept.close();
+  } finally { close(); }
 });
 
 test('search defaults off, keeps provider-specific credentials, and writes a private recoverable configuration', async () => {

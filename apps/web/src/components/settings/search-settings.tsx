@@ -1,12 +1,10 @@
-import { ExternalLink, LogIn, LogOut } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ExternalLink } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { LoginSession, SearchProvider, SearchSettings, WebSearchResponse } from '@remind-me-how-to-code/contracts'
+import type { SearchProvider, SearchSettings, WebSearchResponse } from '@remind-me-how-to-code/contracts'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/i18n/format'
 import { formatNotice, notice, type UiNotice } from '@/i18n/notice'
-import { useApp } from '@/app/context'
-import { LoginFlow } from './model-settings'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,32 +17,14 @@ import { Switch } from '@/components/ui/switch'
 
 export function SearchSettingsForm({ active }: { active: boolean }) {
   const { t } = useTranslation('settings')
-  const { refreshCapabilities } = useApp()
   const [settings, setSettings] = useState<SearchSettings | null>(null)
   const [provider, setProvider] = useState<SearchProvider>('brave')
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('')
   const [region, setRegion] = useState<'global' | 'cn' | ''>('')
-  const [busy, setBusy] = useState<'save' | 'toggle' | 'test' | 'logout' | 'cancel' | null>(null)
+  const [busy, setBusy] = useState<'save' | 'toggle' | 'test' | null>(null)
   const [error, setError] = useState<Error | UiNotice | null>(null)
   const [result, setResult] = useState<WebSearchResponse | null>(null)
-  const [login, setLogin] = useState<LoginSession | null>(null)
-  const [startingLogin, setStartingLogin] = useState(false)
-  const [answering, setAnswering] = useState(false)
-  const [refreshingAuth, setRefreshingAuth] = useState(false)
-  const [cancellingLogin, setCancellingLogin] = useState(false)
-  const loginRef = useRef<LoginSession | null>(null)
-  const loginGeneration = useRef(0)
-  const startingRef = useRef(false)
-  const poll = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const updateLogin = useCallback((session: LoginSession | null) => {
-    loginRef.current = session
-    setLogin(session)
-  }, [])
-  const stopPoll = useCallback(() => {
-    clearTimeout(poll.current)
-    poll.current = undefined
-  }, [])
   const requested = useRef(false)
   const load = async () => {
     setError(null)
@@ -57,124 +37,14 @@ export function SearchSettingsForm({ active }: { active: boolean }) {
   }
   useEffect(() => {
     if (active && !requested.current) { requested.current = true; void load() }
-    else if (active) {
-      const generation = loginGeneration.current
-      void refreshAuth(generation).catch((error: unknown) => {
-        if (generation === loginGeneration.current) setError(error instanceof Error ? error : notice('settings', 'errors.loadSearch'))
-      })
-    }
   }, [active])
-
-  useEffect(() => {
-    if (!active) return
-    return () => {
-      loginGeneration.current++
-      stopPoll()
-      const current = loginRef.current
-      updateLogin(null)
-      setAnswering(false); setCancellingLogin(false)
-      if (current?.state === 'running') void api(`/settings/login/${current.id}/cancel`, {}).catch(() => {})
-    }
-  }, [active, provider, stopPoll, updateLogin])
 
   const current = settings?.providers.find((entry) => entry.id === provider)
   const saved = settings?.providers.find((entry) => entry.id === settings.provider)
-  const loggingIn = startingLogin || login?.state === 'running'
-  const blocked = !!busy || loggingIn || answering || refreshingAuth
+  const blocked = !!busy
   const dirty = !!settings && (provider !== settings.provider || !!apiKey.trim()
     || current?.model !== undefined && model !== current.model
     || current?.region !== undefined && region !== current.region)
-  // Auth refreshes only replace saved metadata, never the search form's drafts.
-  const refreshAuth = async (generation: number) => {
-    setRefreshingAuth(true)
-    try {
-      const next = await api<SearchSettings>('/settings/search')
-      if (generation !== loginGeneration.current) return
-      setSettings(next)
-      refreshCapabilities()
-    } finally { setRefreshingAuth(false) }
-  }
-  const acceptLogin = async (session: LoginSession, generation: number) => {
-    if (generation !== loginGeneration.current) return
-    updateLogin(session)
-    if (session.state !== 'running') {
-      stopPoll(); setCancellingLogin(false)
-      if (session.state === 'succeeded') await refreshAuth(generation)
-    }
-  }
-  const watchLogin = (id: string, generation: number) => {
-    stopPoll()
-    const tick = async () => {
-      if (generation !== loginGeneration.current || loginRef.current?.id !== id || loginRef.current.state !== 'running') return
-      try {
-        const next = await api<LoginSession>(`/settings/login/${id}`)
-        if (generation !== loginGeneration.current || loginRef.current?.state !== 'running') return
-        await acceptLogin(next, generation)
-      } catch (error) {
-        if (generation === loginGeneration.current) setError(error instanceof Error ? error : notice('settings', 'errors.loadLogin'))
-      }
-      if (generation === loginGeneration.current && loginRef.current?.state === 'running') poll.current = setTimeout(tick, 800)
-    }
-    poll.current = setTimeout(tick, 800)
-  }
-  const startLogin = async () => {
-    if (startingRef.current || loginRef.current?.state === 'running' || busy || !active) return
-    const generation = loginGeneration.current
-    startingRef.current = true
-    setStartingLogin(true); setError(null); setResult(null)
-    try {
-      const session = await api<LoginSession>('/settings/providers/openai-codex/login', { type: 'oauth' })
-      if (generation !== loginGeneration.current) {
-        await api(`/settings/login/${session.id}/cancel`, {})
-        return
-      }
-      await acceptLogin(session, generation)
-      if (session.state === 'running') watchLogin(session.id, generation)
-    } catch (error) {
-      if (generation === loginGeneration.current) setError(error instanceof Error ? error : notice('settings', 'errors.startLogin'))
-    } finally {
-      startingRef.current = false; setStartingLogin(false)
-    }
-  }
-  const answerLogin = async (promptId: string, value: string) => {
-    const session = loginRef.current
-    if (!session || answering || busy || cancellingLogin) return
-    const generation = loginGeneration.current
-    setAnswering(true)
-    try {
-      const next = await api<LoginSession>(`/settings/login/${session.id}/answer`, { promptId, value })
-      if (loginRef.current?.id === session.id && loginRef.current.state === 'running') await acceptLogin(next, generation)
-    } catch (error) {
-      if (generation === loginGeneration.current) setError(error instanceof Error ? error : notice('settings', 'errors.answerLogin'))
-    } finally { if (generation === loginGeneration.current) setAnswering(false) }
-  }
-  const cancelLogin = async () => {
-    const session = loginRef.current
-    if (!session || busy || cancellingLogin) return
-    const generation = ++loginGeneration.current
-    stopPoll(); setAnswering(false); setCancellingLogin(true); setBusy('cancel')
-    try {
-      const next = await api<LoginSession>(`/settings/login/${session.id}/cancel`, {})
-      await acceptLogin(next, generation)
-      // Abort can be acknowledged before the server's login promise settles.
-      if (generation === loginGeneration.current && next.state === 'running') watchLogin(session.id, generation)
-    }
-    catch (error) {
-      if (generation === loginGeneration.current) {
-        setCancellingLogin(false)
-        setError(error instanceof Error ? error : notice('settings', 'errors.cancelLogin'))
-        updateLogin(session); watchLogin(session.id, generation)
-      }
-    } finally { setBusy(null) }
-  }
-  const logout = async () => {
-    setBusy('logout'); setError(null); setResult(null); updateLogin(null)
-    try {
-      await api('/settings/providers/openai-codex/logout', {})
-      await refreshAuth(loginGeneration.current)
-    } catch (error) { setError(error instanceof Error ? error : notice('settings', 'errors.logout')) }
-    finally { setBusy(null) }
-  }
   const write = async (action: 'save' | 'toggle', input: unknown) => {
     setBusy(action); setError(null); setResult(null)
     try {
@@ -216,7 +86,7 @@ export function SearchSettingsForm({ active }: { active: boolean }) {
           </CardContent>
         </Card>
         {settings.enabled && !saved?.ready && <Alert><AlertDescription>
-          {saved?.authentication === 'oauth' ? t('search.needsLogin') : t('search.needsCredentials')}
+          {t('search.needsCredentials')}
         </AlertDescription></Alert>}
         <Card>
           <CardHeader><CardTitle><h3>{t('search.configuration')}</h3></CardTitle></CardHeader>
@@ -250,21 +120,6 @@ export function SearchSettingsForm({ active }: { active: boolean }) {
                   onChange={(event) => { setApiKey(event.target.value); setResult(null) }} />
               </Field>}
               {current?.authentication === 'none' && <div><Badge variant="secondary" className="font-normal text-muted-foreground">{t('search.noApiKey')}</Badge></div>}
-              {current?.authentication === 'oauth' && <Field>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={current.configured ? 'secondary' : 'outline'} className="font-normal text-muted-foreground">
-                    {current.configured === 'account' ? t('search.signedIn') : t('search.signedOut')}
-                  </Badge>
-                  <Button variant="outline" disabled={blocked} onClick={() => void startLogin()}>
-                    {startingLogin ? <Spinner aria-hidden="true" /> : <LogIn data-icon="inline-start" />}{t('search.signIn')}
-                  </Button>
-                  {current.configured === 'account' && <Button variant="ghost" disabled={blocked} onClick={() => void logout()}>
-                    <LogOut data-icon="inline-start" />{t('search.signOut')}
-                  </Button>}
-                </div>
-                {login && login.state !== 'succeeded' && <LoginFlow key={login.id} session={login} answering={answering || cancellingLogin}
-                  onAnswer={(id, value) => void answerLogin(id, value)} onCancel={() => void cancelLogin()} />}
-              </Field>}
               {current?.model !== undefined && <Field>
                 <FieldLabel htmlFor="search-model">{t('search.model')}</FieldLabel>
                 <Input id="search-model" value={model} maxLength={100} disabled={blocked}
