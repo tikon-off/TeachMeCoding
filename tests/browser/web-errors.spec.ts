@@ -55,6 +55,7 @@ test('a file that changed on disk is kept apart from the editor text until the l
   await expect(status(/^Changed on disk$/)).toBeVisible();
   await expect(ide.getByRole('tab', { name: /changed-after-failure\.rs/ }).getByRole('img', { name: 'Changed on disk' })).toBeVisible();
   await expect(tree.getByRole('treeitem', { name: 'changed-after-failure.rs', exact: true }).getByRole('img', { name: 'Changed on disk' })).toBeVisible();
+  await page.screenshot({ path: `artifacts/web-errors-conflict-${info.project.name}.png` });
   await editor.pressSequentially(' and more');
   await expect(editor).toHaveText('// mine 1 and more', { useInnerText: true });
   await page.waitForTimeout(1500);
